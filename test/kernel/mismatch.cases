@@ -1,0 +1,3 @@
+nested-value|1|19 vs 20|build/langc check test/kernel/bad-index.lang
+old-value|1|20 vs 19|build/langc check test/kernel/bad-refl.lang
+component-value|1|0 vs payload|build/langc check test/kernel/bad-eta.lang

@@ -1,0 +1,12 @@
+words|0|=ok|build/langc check test/kernel/words.lang
+no-evidence|1|REFUSE_TRAP|build/langc check test/kernel/bad-add.lang
+operand|1|REFUSE_TRAP|build/langc check test/kernel/bad-open.lang
+mul|1|REFUSE_TRAP|build/langc check test/kernel/bad-mul.lang
+add|1|REFUSE_TRAP|build/langc check test/kernel/bad-overflow.lang
+div|1|REFUSE_PARTIAL|build/langc check test/kernel/bad-div.lang
+index|1|REFUSE_INDEX|build/langc check test/kernel/bad-fin.lang
+rec|1|REFUSE_REC|build/langc check test/check/rec.lang
+self|1|REFUSE_REC|build/langc check test/check/self.lang
+later|1|REFUSE_REC|build/langc check test/check/later.lang
+postulate|1|REFUSE_AXIOM|build/langc check test/check/axiom.lang
+family|1|REFUSE_DATA|build/langc check probe/kit/families.lang

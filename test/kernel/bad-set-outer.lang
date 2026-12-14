@@ -1,0 +1,3 @@
+def S := SetTrunc Nat
+def bad : S -> S := fun t => setInd Nat (fun z => S) (fun x => setInc Nat x)
+  (fun x y p q u v left right i j => left @ j) t

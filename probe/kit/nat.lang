@@ -1,0 +1,6 @@
+def equal : Flag := natEq 2 2
+def leq : Flag := natLe 8 3
+def highest : Nat := 18446744073709551615
+def diff : Nat := natSub 2 9
+def three : List Nat := unfold (fun (n : Nat) => some (pair n n)) 3 5
+def folded : Nat := fold (fun (n acc : Nat) => natAdd n acc) 0 three

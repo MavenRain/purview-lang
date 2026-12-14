@@ -1,0 +1,33 @@
+-- Reflexivity and conversion of directed schemas inside outer directed blocks.
+def K := fun (x : Nat) => (b : D 1) -> Path Nat x x
+
+def idK : (a : D 1) -> (x : Nat) -> K x -> K x := fun a x h => h
+
+def idK2 : (g : (a : D 1) -> Nat) -> (a : D 1) -> K (g a) -> K (g a) :=
+  fun g a h => h
+
+def S : Nat -> (e : D 1) -> Nat := fun u e => u
+
+def idP : (P : ((e : D 1) -> Nat) -> Type 0) -> (d : D 1) -> (x : Nat) ->
+  P (S x) -> P (S x) := fun P d x p => p
+
+def idP2 : (P : ((e : D 1) -> Nat) -> Type 0) -> (d : D 1) ->
+  P (S (hcomp Nat (on (d0 d 0) (fun _ => 0) emptySys) 0)) ->
+  P (S (hcomp Nat (on (d0 d 0) (fun _ => 0) emptySys) 0)) := fun P d p => p
+
+def reflS : (F : ((e : D 1) -> Nat) -> Nat) -> (d : D 1) -> (x : Nat) ->
+  Path Nat (F (S x)) (F (S x)) := fun F d x => refl
+
+def T := fun (u : Nat) => (e : D 1) -> Fin u
+
+def idT : (d : D 1) -> (x : Nat) -> T x -> T x := fun d x f => f
+
+-- Simultaneous outer and inner directed faces must not collide.
+def H2 : Nat -> (e : D 1) -> Nat :=
+  fun u e => hcomp Nat (on (d0 e 0) (fun _ => u) emptySys) u
+
+def nestedFace : (F : ((e : D 1) -> Nat) -> Nat) -> (d : D 1) ->
+  Path Nat
+    (F (H2 (hcomp Nat (on (d0 d 0) (fun _ => 0) emptySys) 0)))
+    (F (H2 (hcomp Nat (on (d0 d 0) (fun _ => 0) emptySys) 0))) :=
+  fun F d => refl

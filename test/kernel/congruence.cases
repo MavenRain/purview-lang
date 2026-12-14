@@ -1,0 +1,12 @@
+eta-tube|0|=ok|build/langc check test/kernel/eta-tube.lang
+eta-via|0|=ok|build/langc check test/kernel/eta-via.lang
+eta-intro|0|=ok|build/langc check test/kernel/eta-intro.lang
+eta-cap|0|=ok|build/langc check test/kernel/eta-cap.lang
+eta-line|0|=ok|build/langc check test/kernel/eta-line.lang
+eta-argument|0|=ok|build/langc check test/kernel/eta-arg.lang
+eta-arg-changed|1|TYPE_MISMATCH|build/langc check test/kernel/bad-eta-arg.lang
+schema-transp|0|=ok|build/langc check test/kernel/schema-transp.lang
+schema-mismatch|1|TYPE_MISMATCH|build/langc check test/kernel/bad-schema-mismatch.lang
+eta-congruence|0|=ok|build/langc check test/kernel/eta-cong.lang
+eta-cong-changed|1|TYPE_REFL|build/langc check test/kernel/bad-eta-cong.lang
+eta-neutral|0|=ok|build/langc check test/kernel/eta-neutral.lang

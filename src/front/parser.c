@@ -8,7 +8,9 @@
               | group ('->' | '*') term
               | app ('->' term)?
      app     := atom atom*
-     atom    := NAME | NAT | 'Type' NAT | 'Sigma' group atom | '(' term ')' */
+     atom    := NAME | NAT | 'Type' NAT | 'Sigma' group atom | '(' term ')'
+   The Purview kernel permits an inferred def and infix path operators
+   between application and arrow. The comparison kit keeps its grammar. */
 #include <string.h>
 
 #include "front/parser.h"
@@ -106,6 +108,12 @@ static Term *make_term(Parser *p, TermKind kind, int line, int col) {
   term->kind = kind;
   term->line = line;
   term->col = col;
+#ifdef PURVIEW_KERNEL
+  const Token *last = kind == TERM_VAR || kind == TERM_NAT || kind == TERM_UNIV || !p->pos
+                      ? cur(p) : p->toks+p->pos-1;
+  term->end_line = last->line;
+  term->end_col = last->col + (int)last->len;
+#endif
   return term;
 }
 
@@ -139,6 +147,9 @@ static int starts_atom(TokKind kind) {
     case TOK_FATARROW:
     case TOK_STAR:
     case TOK_BAR:
+#ifdef PURVIEW_KERNEL
+    case TOK_AT: case TOK_MEET: case TOK_JOIN:
+#endif
     case TOK_KW_DEF:
     case TOK_KW_REC:
     case TOK_KW_FUN:
@@ -298,6 +309,9 @@ static const Term *parse_atom(Parser *p) {
     case TOK_FATARROW:
     case TOK_STAR:
     case TOK_BAR:
+#ifdef PURVIEW_KERNEL
+    case TOK_AT: case TOK_MEET: case TOK_JOIN:
+#endif
     case TOK_KW_DEF:
     case TOK_KW_REC:
     case TOK_KW_FUN:
@@ -322,10 +336,48 @@ static const Term *parse_app(Parser *p) {
   return head;
 }
 
+#ifdef PURVIEW_KERNEL
+/* Adapted from errand eeb80ab, parser.c:418-445. Use internal heads
+   that cannot be shadowed. There is no interval reversal operator. */
+static const Term *parse_chain(Parser *p, int rank) {
+  static const TokKind op[] = { TOK_AT, TOK_MEET, TOK_JOIN };
+  static const char *const head[] = { "$at", "$meet", "$join" };
+  if (rank < 0) return parse_app(p);
+  const Term *a = parse_chain(p, rank-1);
+  while (a && at(p,op[rank])) {
+    const Token *t = cur(p);
+    bump(p);
+    const Term *b = parse_chain(p, rank-1);
+    if (!b) return NULL;
+    Term *h = make_term(p, TERM_VAR, t->line, t->col);
+    Term *f = make_term(p, TERM_APP, t->line, t->col);
+    Term *v = make_term(p, TERM_APP, t->line, t->col);
+    if (!h || !f || !v) return NULL;
+    h->name = head[rank];
+    h->end_line = t->line;
+    h->end_col = t->col + (int)t->len;
+    f->line = v->line = a->line;
+    f->col = v->col = a->col;
+    f->end_line = h->end_line;
+    f->end_col = h->end_col;
+    f->left = h;
+    f->right = a;
+    v->left = f;
+    v->right = b;
+    a = v;
+  }
+  return a;
+}
+#endif
+
 static const Term *parse_term_body(Parser *p) {
   if (at(p, TOK_KW_FUN)) return parse_fun(p);
   if (at_binder_group(p)) return parse_binder_type(p);
+#ifdef PURVIEW_KERNEL
+  const Term *head = parse_chain(p, 2);
+#else
   const Term *head = parse_app(p);
+#endif
   if (head == NULL || !at(p, TOK_ARROW)) return head;
   const Token *arrow = cur(p);
   bump(p);
@@ -373,6 +425,13 @@ static int parse_def(Parser *p, Decl *d) {
   d->name = take_name(p, "a definition name");
   if (d->name == NULL) return 0;
   p->def = d->name;
+#ifdef PURVIEW_KERNEL
+  if (eat(p, TOK_DEFINE)) {
+    d->type = NULL;
+    d->body = parse_term(p);
+    return d->body != NULL;
+  }
+#endif
   if (!expect(p, TOK_COLON, "':'")) return 0;
   d->type = parse_term(p);
   if (d->type == NULL || !expect(p, TOK_DEFINE, "':='")) return 0;
@@ -437,6 +496,9 @@ static int parse_decl(Parser *p, Decl *d) {
     case TOK_FATARROW:
     case TOK_STAR:
     case TOK_BAR:
+#ifdef PURVIEW_KERNEL
+    case TOK_AT: case TOK_MEET: case TOK_JOIN:
+#endif
     case TOK_KW_REC:
     case TOK_KW_FUN:
     case TOK_KW_TYPE:

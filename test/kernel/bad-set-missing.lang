@@ -1,0 +1,1 @@
+def bad := setInd Nat (fun z => Unit) (fun n => unit) (setInc Nat 0)

@@ -1,9 +1,11 @@
 # TinyCC Wasm host capability
 
-This file holds host facts only. Put the facts of your domain in the
-`probe/CAPABILITY.md` of your language. Paths are relative to the host
-kit, or to the root of a generated language. The numbers were measured
-on 2026-10-08 on AArch64 Darwin.
+These kit measurements date from 2026-10-08 on AArch64 Darwin.
+The [Purview probes](../../probe/CAPABILITY.md) reproduced the module
+size, gate counts, runtime limits on tree and closure lowering and
+arithmetic traps on December 13. The earlier resource exhaustion
+examples below remain historical observations. Paths are relative
+to the Purview root.
 
 ## Toolchain
 
@@ -13,7 +15,7 @@ on 2026-10-08 on AArch64 Darwin.
   sources (`make check-clang`, `Makefile:5`). Each switch on an enum names
   every case and has no default arm.
 - `tcc -run gen/embed.c` turns `domain/domain.lang` into `build/domain.c`
-  at build time (`Makefile:17`). The domain is part of the executable.
+  at build time (`Makefile:18`). The domain is part of the executable.
 - The kit uses the C99 `uint64_t` type for `Nat`. Unsigned arithmetic in
   C wraps modulo 2^64, so the evaluator and the IR use explicit carry
   tests to find an overflow.
@@ -73,8 +75,8 @@ on 2026-10-08 on AArch64 Darwin.
 
 - `make check` runs 813 differential cases on 13 modules, with
   0 mismatches.
-- `langc build examples/entries.lang` writes a module of 1366 bytes for ten
-  entries.
+- `build/langc build examples/entries.lang -o build/entries.wasm`
+  writes a module of 1366 bytes for ten entries.
 
 ## HOST-LIMIT reasons
 

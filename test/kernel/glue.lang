@@ -1,0 +1,22 @@
+-- The base is available everywhere. No term of the partial type leaks.
+def G : (i : I) -> Type 0 := fun i =>
+  Glue Nat (on (at0 i) (via Nat (idEquiv Nat)) emptySys)
+def intro : (i : I) -> Nat -> G i := fun i x =>
+  glue (G i) (on (at0 i) x emptySys) x
+def out : (i : I) -> G i -> Nat := fun i x => unglue (G i) x
+def faces : (x : Nat) -> Path (Prod Nat (Prod Nat Nat))
+  (pair (intro i0 x) (pair (out i0 x) (out i1 (intro i1 x)))) (pair x (pair x x)) :=
+  fun x => refl
+def beta : (i : I) -> (x : Nat) -> Path Nat (out i (intro i x)) x := fun i x => refl
+def eta : (i : I) -> (x : G i) ->
+  Path (G i) (glue (G i) (on (at0 i) x emptySys) (out i x)) x := fun i x => refl
+
+def H : (d : D 2) -> (i : I) -> Type 0 :=
+  fun d i => Glue Nat
+    (on (union (d1 d 1) (at0 i)) (via Nat (idEquiv Nat))
+      (on (d0 d 0) (via Nat (idEquiv Nat)) emptySys))
+def valid : (d : D 2) -> (i : I) -> H d i :=
+  fun d i => glue (H d i)
+    (on (d1 d 1) 3 (on (union (at0 i) (d0 d 0)) 3 emptySys)) 3
+def orient : (d : D 1) -> (i : I) -> Path Nat (valid (dmap d m0x) i) 3 :=
+  fun d i => refl

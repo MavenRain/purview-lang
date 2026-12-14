@@ -1,0 +1,14 @@
+def sum : Nat := natAdd 19 23 fits
+def scale : Nat := natMul 6 7 fits
+def guarded : (x y : Nat) -> AddFits x y -> Nat := fun x y p => natAdd x y p
+def total : Nat -> Nat -> Option Nat := fun x y => checkedAdd x y
+def limits : Path (Prod Nat (Prod Nat (Prod (Option Nat) (Prod (Option Nat) (Prod (Option Nat) (Option Nat))))))
+  (pair sum (pair scale (pair (total 18446744073709551615 1)
+    (pair (checkedMul 4294967296 4294967296) (pair (checkedDiv 3 0) (checkedMod 3 2))))))
+  (pair 42 (pair 42 (pair none (pair none (pair none (some 1)))))) := refl
+def maximum : Nat := natAdd 18446744073709551615 0 fits
+def fitsBody : AddFits 19 23 := fits
+def withBody : Path Nat (guarded 19 23 fitsBody) 42 := refl
+def small : Fin 2 := 1
+def last : Nat := finValue small
+def below : Path Nat last 1 := refl

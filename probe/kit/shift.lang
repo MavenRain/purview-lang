@@ -1,0 +1,2 @@
+def price := flagYes
+def ordinary : Nat := natAdd price 23

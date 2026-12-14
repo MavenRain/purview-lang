@@ -1,0 +1,1 @@
+def hidden : (i : I) -> Unit := option (fun i => unit) (fun z => z) none

@@ -1,0 +1,1 @@
+def wrong : Option Unit := second (flagIf flagNo (pair unit none) (pair 42 none))

@@ -1,0 +1,20 @@
+def all : (A : (d : D 2) -> (i j : I) -> Type 0) ->
+  (d : D 2) -> (i j : I) -> A d i j -> A d i j :=
+  fun A d i j v => v
+
+def bothOrders : (A : (d : D 2) -> (i j : I) -> Type 0) ->
+  (d : D 1) -> (i j : I) -> (x : A (dmap d m0x) (j /\ i) (j \/ i)) ->
+  Path (A (dmap d m0x) (i /\ j) (i \/ j))
+    (all A (dmap d m0x) (i /\ j) (j \/ i) x)
+    ((fun (l : I) => all A (dmap d m0x) (l /\ i) (l \/ i)) j x) :=
+  fun A d i j x => refl
+
+def outer : (a b : Nat) -> Nat -> Prod Nat (Prod Nat Nat) :=
+  fun a b a2 => pair b (pair a2 a)
+def nested : (a b : Nat) ->
+  Path (Nat -> Prod Nat (Prod Nat Nat)) (outer b a) (fun b1 => pair a (pair b1 b)) :=
+  fun a b => refl
+
+def apply : ((d : D 1) -> Nat) -> (d : D 1) -> Nat := fun f d => f d
+def distinct : (v : (e : D 1) -> Nat) -> (d : D 1) ->
+  Path Nat (apply (fun e => v e) d) (v d) := fun v d => refl

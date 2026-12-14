@@ -1,0 +1,3 @@
+def wrong : (p : (d : D 2) -> Path Nat 0 0) -> (d : D 2) -> (i : I) -> Nat :=
+  fun p d i => hcomp Nat (on (d0 d 0) (fun r => p d @ r)
+    (on (at1 i) (fun r => p (vertex m00) @ r) emptySys)) 0

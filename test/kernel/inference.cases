@@ -1,0 +1,13 @@
+infer-positive|0|=ok|build/langc check test/kernel/universe-infer.lang
+infer-option|1|UNIVERSE|build/langc check test/kernel/bad-infer-option.lang
+infer-pair|1|UNIVERSE|build/langc check test/kernel/bad-infer-pair.lang
+infer-projection|1|UNIVERSE|build/langc check test/kernel/bad-infer-projection.lang
+infer-identity|1|UNIVERSE|build/langc check test/kernel/bad-infer-identity.lang
+infer-external|1|UNIVERSE|build/langc check test/kernel/bad-infer-external.lang
+infer-top|1|UNIVERSE|build/langc check test/kernel/bad-infer-top.lang
+infer-neutral|1|UNIVERSE|build/langc check test/kernel/bad-infer-neutral.lang
+branch-schema|1|UNIVERSE|build/langc check test/kernel/bad-branch-pi.lang
+infer-beta|1|UNIVERSE|build/langc check test/kernel/bad-infer-beta.lang
+infer-beta-prod|1|UNIVERSE|build/langc check test/kernel/bad-infer-beta-prod.lang
+infer-beta-head|1|UNIVERSE|build/langc check test/kernel/bad-infer-beta-head.lang
+infer-opt-step|1|UNIVERSE|build/langc check test/kernel/bad-infer-opt-step.lang

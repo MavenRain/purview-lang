@@ -1,0 +1,8 @@
+def typePath : Path (Type 0) Nat Nat := ua Nat Nat (idEquiv Nat)
+def higher : Path (Type 1) (Type 0) (Type 0) := ua1 (Type 0) (Type 0) (idEquiv1 (Type 0))
+def coePath : (A B : Type 0) -> (e : Equiv A B) -> (x : A) ->
+  Path B (transp (fun i => ua A B e @ i) bot x) (witness e x) :=
+  fun A B e x => uaBeta A B e x
+def atHigher : (A B : Type 1) -> (e : Equiv A B) -> (x : A) ->
+  Path B (transp (fun i => ua1 A B e @ i) bot x) (witness e x) :=
+  fun A B e x => uaBeta1 A B e x

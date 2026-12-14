@@ -1,0 +1,5 @@
+def price := 19
+def ordinary := natAdd price 23 fits
+def law : Path Nat price 19 := refl
+def priceTest := natEq ordinary 42
+def priceLimit := natLe price 19

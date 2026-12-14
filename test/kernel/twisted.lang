@@ -1,0 +1,20 @@
+def mixedBox : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  (d : D 2) -> (i : I) -> A :=
+  fun A x y p d i =>
+    hcomp A (on (both (d0 d 0) (at0 i)) (fun r => p @ r)
+      (on (union (d1 d 1) (at1 i)) (fun r => p @ r) emptySys)) x
+def mixedFace : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  (d : D 1) -> (i : I) ->
+  Path (Prod A A)
+    (pair (mixedBox A x y p (dmap d m0x) i0) (mixedBox A x y p (vertex m01) i))
+    (pair y y) := fun A x y p d i => refl
+-- Pull a tube on the second coordinate through the flipped inclusion.
+def corner : (d : D 2) -> Nat :=
+  fun d => hcomp Nat (on (d1 d 1) (fun r => 0) emptySys) 0
+def flipOnLeft : (d : D 1) -> Path Nat (corner (dmap d m0x))
+  (hcomp Nat (on (d0 d 0) (fun r => 0) emptySys) 0) :=
+  fun d => refl
+def genericOverlap : (v : (d : D 2) -> Nat) -> (d : D 2) -> (j : I) -> Nat :=
+  fun v d j => hcomp Nat
+    (on (d0 d 0) (fun r => v d)
+      (on (at1 j) (fun r => v (dmap d mxx)) emptySys)) (v d)

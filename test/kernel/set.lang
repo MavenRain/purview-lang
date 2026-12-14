@@ -1,0 +1,27 @@
+def S := SetTrunc Nat
+def setMap : S -> S :=
+  fun t => setInd Nat (fun z => S) (fun x => setInc Nat x)
+    (fun x y p q u v left right => squash2 Nat u v left right) t
+
+def point : (n : Nat) -> Path S (setMap (setInc Nat n)) (setInc Nat n) := fun n => refl
+def sides : (x y : S) -> (p q : Path S x y) -> (i j : I) ->
+  Path (Prod (Prod S S) (Prod S S))
+    (pair (pair (squash2 Nat x y p q @ i0 @ j) (squash2 Nat x y p q @ i1 @ j))
+          (pair (squash2 Nat x y p q @ i @ i0) (squash2 Nat x y p q @ i @ i1)))
+    (pair (pair (p @ j) (q @ j)) (pair x y)) := fun x y p q i j => refl
+
+def square : (x y : S) -> (p q : Path S x y) -> (i j : I) ->
+  Path S (setMap (squash2 Nat x y p q @ i @ j))
+    (squash2 Nat (setMap x) (setMap y) (fun l => setMap (p @ l)) (fun l => setMap (q @ l)) @ i @ j) :=
+  fun x y p q i j => refl
+
+def dependent : (P : S -> Type 0) -> (b : (a : Nat) -> P (setInc Nat a)) ->
+  (c : (x y : S) -> (p q : Path S x y) -> (u : P x) -> (v : P y) ->
+    (left : PathP (fun j => P (p @ j)) u v) ->
+    (right : PathP (fun j => P (q @ j)) u v) ->
+      PathP (fun i => PathP (fun j => P (squash2 Nat x y p q @ i @ j)) u v) left right) ->
+  (x y : S) -> (p q : Path S x y) -> (i j : I) -> Path (P (squash2 Nat x y p q @ i @ j))
+    (setInd Nat P b c (squash2 Nat x y p q @ i @ j))
+    (c x y p q (setInd Nat P b c x) (setInd Nat P b c y)
+      (fun r => setInd Nat P b c (p @ r)) (fun r => setInd Nat P b c (q @ r)) @ i @ j) :=
+  fun P b c x y p q i j => refl

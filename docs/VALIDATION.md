@@ -1,8 +1,274 @@
-# S0 validation
+# Purview validation
 
-On 2026-12-13, `make check` passed on AArch64 Darwin using the
-[versions in PIN](../PIN). TinyCC built the compiler and front end
-test tool. Clang checked both with warnings treated as errors.
+Measured on 2026-12-13 Pacific time on AArch64 Darwin (`Darwin 25.4.0 arm64`)
+using [PIN](../PIN) with TinyCC `0.9.28rc 2026-09-04 mob@0fb54300`,
+Apple clang `21.0.0`, Node `v23.10.0`, WABT `1.0.39` and Python `3.15.2`.
+All guarded runs use `probe/guard.py` and verify guard verdict `exit`
+separately from the child exit status. A caught trap, timeout, memory
+kill or finite sample never counts as a proof.
+
+## S3 program database
+
+S3 ran on macOS 26.4, Darwin 25.4.0 ARM64, with the tools above,
+GNU Make 3.81 and [pinned SQLite 3.54.1](../vendor/sqlite/README.md).
+Use a fresh absolute directory `$D` outside the checkout. Each row
+uses the following command with its own arguments and limits.
+
+```text
+env TMPDIR=$D python3 probe/guard.py --rss-mb 4096 --timeout 600 -- COMMAND
+```
+
+The last guard line gives wall seconds and peak child and polled MiB.
+All rows had guard verdict `exit`. Expected success requires child
+exit 0 and the stated assertions. Each negative CLI case also checks
+the refusal or diagnostic. A timeout or killed child fails the gate.
+
+| Command | Expected and observed | Wall s | Child MiB | Polled MiB |
+|---|---|---:|---:|---:|
+| `make check` before S3 edits, 300 s limit | S2 kernel and isolated kit baseline, exit 0 | 45.526 | 91.2 | 94.0 |
+| `make check` with S3 | Clang, kernel, database, kit, exit 0 | 221.179 | 116.3 | 116.9 |
+| `make check-sanitize SAN_DIR=$D/san-final` | Fresh Clang build, ASan and UBSan, exit 0 | 126.823 | 773.7 | 789.0 |
+| `tcc -std=c99 -Wall -Werror -o $D/models probe/models.c probe/directed.c probe/lattice.c probe/histories.c probe/updates.c` | Independent models build, exit 0 | 0.085 | 6.7 | 4.9 |
+| `$D/models` | Independent models pass, exit 0 | 4.691 | 1.4 | 1.4 |
+
+The last two rows use 1024 MiB and 30 seconds. Times are individual
+observations with other work on the host. The sanitizer run includes
+the pinned amalgamation, `-O1 -fsanitize=address,undefined`,
+`-fno-sanitize-recover=all` and frame pointers. It matched the kernel
+and database results with zero sanitizer reports.
+
+### What each gate checked
+
+- **Kernel.** [The S2 suites](#s2-purview-kernel-buildlangc) still
+  reported 67 accepts, 132 expected refusals and zero failures across
+  199 CLI cases. The dimension, machine (26 checks) and raw evidence
+  (16 definitions) drivers passed. Unsupported target commands still
+  fail with `REFUSE_TARGET`.
+- **Database.** `make check-db` runs [C tests](../test/db) against
+  TinyCC. The three wire fixtures, fixed hashes and permutation lanes,
+  length boundaries, malformed input, alpha and position invariance,
+  all binder sorts and preserved type inputs passed before any database
+  tests. The store confirmed its SQLite source ID and options. A forced
+  collision on bytes, kind or type link rolled back in all three cases.
+- **Replay.** The 26 paired comparisons in `replay.c` drop the original
+  arena and compare against checking fresh text. Outcomes matched.
+  Each success also matched all fresh definition hashes. Reopening
+  all 29 accepted S2 files yielded 221 definitions, 3215 replayed
+  comparisons and zero ordinary rechecks. Counts of comparisons here
+  include reference type checks.
+- **Updates.** The 147 transaction commands included independent stores,
+  alias isolation, direct and transitive queries, changed branch support,
+  equal and unequal edits, explicit and implicit failures, tests,
+  contracts, proofs and a 42-binding diagnostic path. All 15 incomplete
+  diamond subsets failed. The full diamond checked five declarations.
+  Changing a selector also changed an inferred projection at the second
+  hop. Omitting that declaration or any subset of its two required
+  callers failed. The full submission matched a fresh store.
+- **Integrity and CLI.** Thirteen damaged snapshots were rejected before
+  checking submissions. Crossing the record count or byte budget rolled
+  back in two further cases. The [CLI manifest](../test/db/cli.cases)
+  passed 13 positive and 5 negative cases, including a missing receipt,
+  a duplicate transaction ID, rename, export, reopen and refusal to overwrite.
+- **S1 kit.** The separate binary checked 10 examples, 9 parse and 19
+  check refusals, 32 evaluations, 10 IR outputs, 13 valid modules and
+  813 differential cases with zero mismatches. Review and domain
+  regressions passed. Matching traps are only kit evidence.
+- **Independent models.** The unmodified S1 enumerations passed,
+  including 160000 substitutions, 9720 mixed comparisons, 4096 ordered
+  patch pairs, 157464 stability cases and 15 incomplete update closures.
+  These are finite models, distinct from actual store and kernel tests.
+
+### Publication and rename
+
+The [reader test](../test/db/isolation.c) held generation 1 across
+a failed replay, writes, rollbacks and a successful commit. New readers
+moved from 1 to 2 only after commit. In 36 boundary observations there
+were 27 blocked writes, 6 injected rollbacks and zero mixed or dangling
+results. A stale writer lost the root race. Reopening resolved the
+transaction after a lost commit reply. Seven process exits tested
+recovery on both sides of publication. These were process interruptions.
+Power loss and storage hardware failures remain untested.
+
+[Rename](../test/db/rename.c) fixed 66 program names plus the prelude.
+Each row covers five renames. The counter sums `SQLITE_STMTSTATUS_VM_STEP`
+on explicit prepared statements. The driver compares records, evidence,
+hashes and edges in both directions with `EXCEPT`. All stayed identical.
+
+| Callers | VM steps per rename | Five renames in microseconds |
+|---:|---:|---:|
+| 0 | 244 | 12521 |
+| 1 | 244 | 12903 |
+| 16 | 244 | 15652 |
+| 64 | 244 | 15076 |
+
+The unchanged [rollback-journal probe](../probe/visibility.c) exercises
+a busy commit and retry. Use 1024 MiB and 30 seconds per command.
+Each build exited 0. The system mixed-mode failure was expected and
+reproduced. Both version and compile options differ. These observations
+isolate a working build without attributing the system fault to one
+particular change.
+
+```text
+tcc -std=c99 -Wall -Werror -DMIXED_READER -o $D/mac-mixed probe/visibility.c -lsqlite3
+$D/mac-mixed $D/mac-mixed.db
+tcc -std=c99 -Wall -Werror -Ibuild/sqlite -o $D/normal build/sqlite3.o probe/visibility.c
+$D/normal $D/normal.db
+tcc -std=c99 -Wall -Werror -DMIXED_READER -Ibuild/sqlite -o $D/mixed build/sqlite3.o probe/visibility.c
+$D/mixed $D/mixed.db
+```
+
+| Library and live reader | Build s / child / polled | Run s / child / polled | Expected and observed |
+|---|---|---|---|
+| System 3.51.0 read-only | 0.049 / 6.7 / 4.7 | 0.245 / 3.0 / 0.0 | Exit 1 at `BEGIN IMMEDIATE`, 3850, errno 9 |
+| Pinned read-write with query-only | 0.059 / 7.8 / 11.0 | 0.263 / 4.2 / 0.0 | Exit 0, old reader, rollback, busy commit, retry, reopen |
+| Pinned read-only | 0.078 / 8.3 / 13.2 | 0.279 / 4.5 / 0.0 | Exit 0, same checks |
+
+### Single-file transfer across builds and systems
+
+The working ARM64 compiler used TinyCC. A second macOS binary used
+Clang for x86-64 under Rosetta. Linux ran on a separate local ARM64
+virtual machine on the same physical Mac, kernel `6.10.11-linuxkit`,
+Alpine 3.22, GCC 14.2.0 and musl. The temporary container had no host
+mounts and no network during the test. It was capped at 1 GiB and
+two CPUs. The peak cgroup reading including setup was 517320704 bytes.
+Nothing here tests a second physical host or a big-endian system.
+
+Use the five [SQLite defines](../vendor/sqlite/README.md) as `FLAGS`
+below, with each define prefixed by `-D`. `SOURCES` stands for
+`src/front/base.c src/front/lexer.c src/front/parser.c src/kernel/*.c
+src/db/*.c build/prelude.c` with the files expanded by name.
+These are build recipes, with each command run separately. For the
+host and Docker client, the guard limits were 4096 MiB and 300 s.
+
+```text
+cc -arch x86_64 -std=c99 -O1 -w FLAGS -Isrc -DPURVIEW_KERNEL -Ibuild/sqlite SOURCES build/sqlite/sqlite3.c -o $D/langc-x86
+build/langc --db $D/native.db --tx arm01 add test/kernel/support.lang
+build/langc --db $D/native.db export $D/peer.db
+$D/langc-x86 --db $D/peer.db verify
+$D/langc-x86 --db $D/peer.db --tx reject update test/db/changed.lang
+$D/langc-x86 --db $D/peer.db --tx intel02 update test/db/equivalent.lang
+$D/langc-x86 --db $D/peer.db export $D/returned.db
+build/langc --db $D/returned.db verify
+```
+
+The rejection at `test/kernel/support.lang:5:27-5:32` identified
+`tagged`, both hashes, `TYPE_MISMATCH`, expected `Fin 20`, observed
+`Fin 19` and `price -> tagged`. The equivalent edit checked one
+submission, rechecked zero dependents, rebound ten, replayed 54
+comparisons and 55 head demands and checked one fit and three proofs.
+The five-definition [CLI case](../test/db/start.lang) separately
+exercises a test, a contract and a proof with four rebindings.
+
+Only `returned.db` moved into Linux as database input. The fixture
+sources and compiler inputs were copied separately. The following
+commands ran as an unprivileged user in a fresh VM directory.
+
+```text
+gcc -O1 -std=c99 -D_GNU_SOURCE FLAGS -c build/sqlite/sqlite3.c -o sqlite3.o
+gcc -O1 -std=c99 -D_GNU_SOURCE -Wall -Wextra -Werror -Wswitch-enum -Isrc -DPURVIEW_KERNEL -Ibuild/sqlite SOURCES sqlite3.o -o langc
+./langc --db returned.db verify
+./langc --db returned.db --tx vm-no update test/db/changed.lang
+./langc --db returned.db --tx linux03 update test/kernel/support.lang
+busybox time -v ./langc --db returned.db export linux.db
+```
+
+Linux also rejected the same bad edit. A fresh check of all 16
+original definitions produced generation 3 and restored generation
+1's root. The [wire](../test/db/records.c), transaction and isolation
+drivers, built by replacing `src/kernel/main.c` with the corresponding
+test source, passed independently on Linux. Copying only `linux.db`
+back and running `build/langc --db $D/linux.db verify` gave 79
+comparisons, 100 heads, one index, one fit, four proofs and zero
+ordinary checks. The SHA-256 values matched across each transfer.
+
+| File at export | Generation | File SHA-256 |
+|---|---:|---|
+| `peer.db` | 1 | `c69a4e6a12fc97c053c88c4cc31aafe6c7385882d0b7eaaae5a1f0c0bb430c74` |
+| `returned.db` | 2 | `db00cf3baf54567e4f9033a1c7b0e13af0e49d456845c9c12d3779c85d69c754` |
+| `linux.db` | 3 | `d7c831d5f87e21b5148d85b75744c19b84c494aed29224fddf01c151fdefc370` |
+
+Both negative edits exited 1 as expected. All other commands exited
+0. All guard verdicts were `exit`. Measurements below use wall seconds
+and peak child / polled MiB. VM rows measure the Docker client from
+the host. Guest `time -v` reported 9888 KiB for export, 6476 KiB for
+wire tests, 9760 KiB for transactions and 10284 KiB for isolation.
+
+| Step | Wall s / child / polled |
+|---|---|
+| Clang x86-64 build | 9.850 / 221.1 / 235.5 |
+| ARM64 add, export | 3.011 / 21.8 / 21.7 and 2.983 / 15.9 / 15.5 |
+| x86-64 verify, reject | 1.533 / 18.3 / 16.9 and 0.723 / 18.8 / 16.9 |
+| x86-64 accept, export | 0.648 / 21.0 / 20.0 and 0.667 / 19.0 / 17.8 |
+| ARM64 verify after x86-64 | 3.307 / 14.7 / 14.2 |
+| Linux SQLite and compiler builds | 14.429 / 27.4 / 27.4 and 2.485 / 27.5 / 27.1 |
+| Linux verify, reject | 0.937 / 27.6 / 26.6 and 0.947 / 27.8 / 27.6 |
+| Linux accept, export | 1.023 / 28.0 / 28.0 and 0.828 / 28.8 / 27.4 |
+| ARM64 verify after Linux | 2.940 / 15.6 / 15.5 |
+
+### Proof status
+
+[The induction over S2 derivations](TRANSACTIONS.md#derivation-reuse-argument)
+assumes an intact checked starting store, faithful recording and the
+stated kernel metatheory. The comparisons support this argument on the
+tested fragment. The C correspondence, normalization, confluence,
+subject reduction and presheaf soundness remain unmechanized. The
+checksums provide local consistency, with no adversarial authentication
+or proof of execution. D1 to D8 and target work retain their own gates.
+
+## S2 historical gate
+
+| Suite | Command | Exit / verdict | Limits | Wall s / peak child / polled MiB | Observed counts |
+|---|---|---|---|---|---|
+| Clean full gate | `make check` (`check-clang`, `check-kernel`, `kit`) | 0 / `exit` | 4096 MiB, 300 s | 13.715 / 91.3 / 94.6 | Clang clean on kernel, kit and fronttool; S2 kernel and S1 kit all 0 failures |
+| S2 kernel + Clang | `make check-clang check-kernel` | 0 / `exit` | 4096 MiB, 300 s | 4.300 / 91.2 / 94.2 | `maps`, `machine`, `evidence` and 199 CLI cases (67 accepted, 132 refused, 0 failures) |
+| S2 ASan + UBSan | `make check-sanitize SAN_DIR=$D/san1` | 0 / `exit` | 4096 MiB, 300 s | 45.302 / 103.8 / 108.4 | Clang `-O1 -fsanitize=address,undefined -fno-sanitize-recover=all`; all 4 S2 binaries and 199 CLI cases passed with 0 sanitizer reports |
+| Independent S1 models | `tcc -std=c99 -Wall -Werror -o $D/models probe/{models,directed,lattice,histories,updates}.c` then `$D/models` | 0 / `exit` | 1024 MiB, 30 s | build 0.095 / 6.6 / 8.6; run 5.419 / 1.4 / 1.4 | All S1 finite checks passed (`S1 finite checks passed`) |
+
+## S2 Purview kernel (`build/langc`)
+
+TinyCC builds `build/langc` with `-std=c99 -Wall -Werror -DPURVIEW_KERNEL`
+and embeds `kernel/prelude.lang` via `gen/embed.c`. Clang checks the
+same kernel sources and `test/kernel/*.c` with
+`-std=c99 -Wall -Wextra -Wswitch-enum -Werror -fsyntax-only`.
+
+| Component | Exact check | Observed result |
+|---|---|---|
+| `build/maps` | Cross-check `src/kernel/dim.c` against S1 graph and Dedekind oracles, local word composition and dim 4-6 / mixed functoriality | 126 graph maps, 4,822 composites (vertex and word rule agree), 185,635 associative triples, 160,000 path substitutions, 9,720 mixed cases, 114,048 forcing checks, 15 dim 4-6 word checks, 324 mixed functoriality checks; printed equation (48) `00 -> 01` counterexample rejected |
+| `build/machine` | Independent scalar plan inspection and pre-entry loader checks (`src/kernel/machine.c`) | 26 checks passed (valid execution, step/stack/memory/encoding/tag/index/type/plan/trap/arity refusals, output untouched on refusal) |
+| `build/evidence` | Direct in-memory audit of `Event` trace on `test/kernel/support.lang` | 16 definitions audited: raw unreduced comparisons, local binder scopes, face restrictions, old reference values, implicit index conversion, unforced branch support, speculative fallback, erased fit proof, simultaneous swap (`open_many`) |
+| `build/kernel-cli` | 22 `.cases` suites (`test/kernel/*.cases`) invoking `build/langc` with 30 s per-call alarm and output cap | 67 accepted (exit 0), 132 expected refusals (exit 1), 0 failures |
+
+Selected S2 CLI behavior (positive and negative controls):
+
+- **R1 arithmetic and encoding:** `eval test/kernel/entries.lang plus 19 23`
+  returns `ok some 42` (exit 0); `plus 18446744073709551615 1` returns
+  `ok none` (exit 0, no trap); `eval-hex` validates canonical lowercase
+  hex bytes and rejects truncated, surplus, uppercase, bad-tag and
+  out-of-range `Fin` inputs (`codec.cases`, 22 cases); `bad-add.lang`,
+  `bad-overflow.lang`, `bad-mul.lang`, `bad-open.lang` refuse with
+  `REFUSE_TRAP`, `bad-div.lang` with `REFUSE_PARTIAL`, `bad-fin.lang`
+  with `REFUSE_INDEX` (`words.cases`, `refuse.cases`).
+- **Unsupported targets and constructs:** `build`, `js`, `evm`, `ir` and
+  `abi` all refuse with `REFUSE_TARGET` (exit 1). Higher-order entries,
+  compound entry layouts, dependent entry layouts, unlowered Kan terms,
+  dead uncertified branches and entries exceeding 256 steps or 8 inputs
+  refuse before execution (`refuse.cases`, 25 cases).
+- **Directed cubes, Dedekind paths, Kan, Glue, HITs, D1 and D3:**
+  `kan.cases` (13), `glue.cases` (12), `univalence.cases` (3, including
+  `Type 0` and `Type 1` contractions), `coeq.cases` (6), `prop.cases` (4),
+  `set.cases` (6), `view.cases` (6, D1 `ext`/`at` and `List (Fin 256)`
+  length `<= 1024`), `d3.cases` + `action.lang` (D3 `actionComputes` and
+  `d3Computes` by `refl` at generic `i : I`), `congruence.cases` (11,
+  including typed eta congruence under constructors, eliminators and
+  reductions plus `schema-transp` and `bad-schema-mismatch`),
+  `inference.cases` (9), `substitute.cases` (8), `thinning.cases` (2),
+  `maps.cases` (5), `core.cases` (8), `elab.cases` (4), `eta-type.cases`
+  (2), `mismatch.cases` (3), `evidence.cases` (12).
+
+## S1 comparison kit (`make kit`)
+
+Preserved unchanged from S1 in `build/kit/build/langc` (no Purview
+kernel flags). `make kit` passed with zero mismatches:
 
 | Check | Result |
 |---|---|
@@ -15,12 +281,42 @@ test tool. Clang checked both with warnings treated as errors.
 | Evaluator compared with Wasm | 813 cases, 0 mismatches |
 | Review and domain regressions | Both passed |
 
-The [README example](../README.md#try-the-sample) returned `42`
-in the evaluator and in Wasm. With inputs `18446744073709551615`
-and `1`, both reported `trap`. Matching traps count as agreement in
-this gate. The future checker must rule out run-time errors.
+In this baseline, `addPrice 19 23` returns `42` and
+`addPrice 18446744073709551615 1` reports `trap` in both the kit
+evaluator and Wasm (recorded in [S1 capability](../probe/CAPABILITY.md)).
+Matching traps check the kit baseline only; they do not satisfy R1.
 
-The dash check skips only the verbatim [design](../design/DESIGN.md).
-The design body was compared byte for byte with the supplied text.
-Its SHA-256 is
-`ce00b4531ab9102426c8c5bbb9d4bb138d2a6471b09bbe2b855a8636969688fc`.
+## Independent models, proofs and remaining gaps
+
+- **Independent S1 C models (`probe/models`):** Re-run unmodified against
+  the S2 tree and passed (`S1 finite checks passed`). Keep these
+  bounded enumerations distinct from the kernel and from general proofs.
+- **Loader vs caller preconditions:** `machine_run` validates the plan,
+  step budget, frame count, buffer capacity, exact input byte length,
+  canonical tags and `Fin` bounds before executing. Callers of the C
+  entry point remain responsible for supplying distinct, aligned buffers
+  of the stated capacity; the CLI owns its own `Frame` and validates
+  decimal/hex arguments before calling `machine_run`.
+- **Proof status and open gaps:** [INTERVALS.md](INTERVALS.md) supplies
+  an all-dimensions mathematical proof for directed graph maps, ternary
+  word bijection, exact principal face pullbacks and mixed substitution
+  commutation. Global subject reduction, strong normalization, confluence
+  of the mixed cubical kernel and a presheaf soundness proof remain
+  informal/unmechanized obligations. S3 adds the [program database](#s3-program-database).
+  Authenticated views and mode families (S4 to S8), general cell monads,
+  duals and finite quotients (S5), Wasm/JS/EVM targets (S6, S9, S10) and
+  post-quantum execution proofs (S11) remain open for their slices.
+
+## Design and request integrity
+
+The dash and trailing-space checks skip only the verbatim
+[design](../design/DESIGN.md). Both comparisons still match:
+
+- `design/DESIGN.md` compares byte-equal to seed commit
+  `a3988180d451502c5bbe33b0b31c6570b6569b86` with SHA-256
+  `7fd186cfcc45b99a560f45482c8b5300c38c7f7badb5a75491da096638b4247b`.
+- `design/DESIGN.md` from line 18 compares byte-equal to
+  `W/s0/design-body.md` with SHA-256
+  `ce00b4531ab9102426c8c5bbb9d4bb138d2a6471b09bbe2b855a8636969688fc`.
+- `W/USER-ASK.md` matches SHA-256
+  `51f5db341e745202023123e2ae63d85cc755f45e848a0b2aafd9015e25f67e3e`.

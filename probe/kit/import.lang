@@ -1,0 +1,2 @@
+import base
+def incremented : Nat := natAdd base 1

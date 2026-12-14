@@ -1,0 +1,5 @@
+mixed|0|=ok|build/langc check test/kernel/mixed.lang
+reverse|1|DIM_MAP|build/langc check test/kernel/bad-reverse.lang
+swap|1|DIM_MAP|build/langc check test/kernel/bad-swap.lang
+diagonal|1|DIM_MAP|build/langc check test/kernel/bad-diagonal.lang
+drop|1|DIM_MAP|build/langc check test/kernel/bad-drop.lang

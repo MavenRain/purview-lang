@@ -1,0 +1,2 @@
+def foo : ((i : I) -> Nat) -> Nat := fun f => f i0
+def bad : Nat := option 42 foo none

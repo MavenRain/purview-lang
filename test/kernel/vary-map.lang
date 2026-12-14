@@ -1,0 +1,3 @@
+def bad : (A : Type 0) -> (p : Path (Type 0) A A) -> (x : Map A Nat) ->
+  Path (Map A Nat) (transp (fun i => Map (p @ i) Nat) bot x) x :=
+  fun A p x => refl

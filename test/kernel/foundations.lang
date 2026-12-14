@@ -1,0 +1,24 @@
+-- Projections use an expected component, including under a branch.
+def pickNone : Flag -> Option Nat :=
+  fun b => first (flagIf b (pair none unit) (pair (some 1) unit))
+def secondNone : Option Unit := second (pair 1 none)
+def right : Nat :=
+  either (fun (x : Nat) => x) (fun (y : Option Unit) => 0) (inr none)
+def left : Nat :=
+  either (fun (x : Nat) => x) (fun (y : Option Unit) => 0) (inl 42)
+def missing : Nat := option 42 (fun (x : Unit) => 0) none
+def missingId : Nat := option 42 (fun x => x) none
+def branchResults : Path (Prod (Option Nat) (Prod (Option Unit) (Prod Nat (Prod Nat (Prod Nat Nat)))))
+  (pair (pickNone flagYes) (pair secondNone (pair right (pair left (pair missing missingId)))))
+  (pair none (pair none (pair 0 (pair 42 (pair 42 42))))) := refl
+
+def general : (A : Type 0) -> (B : A -> Type 0) -> (s : Sigma (x : A) (B x)) ->
+  Path (Sigma (x : A) (B x)) (pack (witness s) (payload s)) s :=
+  fun A B s => refl
+def inferred := 19
+def token : Fin inferred := 7
+def byBody : Path Nat inferred 19 := refl
+def byIndex : Fin 19 := token
+def binder : (P : Nat -> Type 0) -> P inferred -> P 19 := fun P x => x
+def named : Nat := (fun (x : Nat) => (fun (x : Nat) => x) 42) 19
+def scope : Path Nat named 42 := refl

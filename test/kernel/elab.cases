@@ -1,0 +1,4 @@
+elab|0|=ok|build/langc check test/kernel/elab.lang
+either|1|TYPE_MISMATCH|build/langc check test/kernel/bad-either.lang
+option|1|TYPE_MISMATCH|build/langc check test/kernel/bad-option.lang
+cond|1|TYPE_MISMATCH|build/langc check test/kernel/bad-cond.lang

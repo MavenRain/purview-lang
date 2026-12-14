@@ -1,0 +1,2 @@
+def inType : (A B : Type 0) -> (F : Prod A B -> Type 0) -> (x : Prod A B) ->
+  F x -> F (pair (first x) (second x)) := fun A B F x z => z

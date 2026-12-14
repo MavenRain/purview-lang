@@ -1,0 +1,3 @@
+def reveal : Trunc Nat -> Nat :=
+  fun t => truncInd Nat (fun x => Nat) (fun n => n)
+    (fun x y u v => refl) t

@@ -1,0 +1,2 @@
+def wrong : (n : Nat) -> (p : Path Nat n n) -> Fin n -> (j : I) -> Fin (p @ j) :=
+  fun n p x j => transp (fun i => Fin (p @ (i /\ j))) (union (at0 j) (at1 j)) x

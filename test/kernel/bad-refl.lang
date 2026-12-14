@@ -1,0 +1,2 @@
+def price := 20
+def stale : Path Nat price 19 := refl

@@ -1,0 +1,6 @@
+def samePart : (A B : Type 0) -> (x : Prod A B) -> (i j : I) ->
+  Glue (Prod A B) (on (union (at0 i) (at1 j))
+    (via (Prod A B) (idEquiv (Prod A B))) emptySys) :=
+  fun A B x i j => glue (Glue (Prod A B) (on (union (at0 i) (at1 j))
+    (via (Prod A B) (idEquiv (Prod A B))) emptySys))
+    (on (at0 i) x (on (at1 j) (pair (first x) (second x)) emptySys)) x

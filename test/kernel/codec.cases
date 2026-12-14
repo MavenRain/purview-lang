@@ -1,0 +1,22 @@
+hex-option|0|=0x0001000000000000002a|build/langc eval-hex test/kernel/entries.lang plus 0x00000000000000130000000000000017
+hex-overflow|0|=0x0000|build/langc eval-hex test/kernel/entries.lang plus 0xffffffffffffffff0000000000000001
+hex-fin|0|=0x000000000000000002|build/langc eval-hex test/kernel/entries.lang choose 0x000000000000000001
+hex-flag|0|=0x0001|build/langc eval-hex test/kernel/entries.lang equal 0xffffffffffffffffffffffffffffffff
+hex-unit|0|=0x00|build/langc eval-hex test/kernel/entries.lang done 0x
+hex-short|1|REFUSE_ENCODING|build/langc eval-hex test/kernel/entries.lang choose 0x0000000000000000
+hex-long|1|REFUSE_ENCODING|build/langc eval-hex test/kernel/entries.lang choose 0x00000000000000000100
+hex-tag|1|REFUSE_TAG|build/langc eval-hex test/kernel/entries.lang choose 0x020000000000000001
+hex-index|1|REFUSE_INDEX|build/langc eval-hex test/kernel/entries.lang choose 0x010000000000000003
+hex-letter|1|REFUSE_ENCODING|build/langc eval-hex test/kernel/entries.lang fromIndex 0x000000000000000G
+hex-upper|1|REFUSE_ENCODING|build/langc eval-hex test/kernel/entries.lang minus 0x00000000000000AB0000000000000000
+hex-incomplete|1|REFUSE_ENCODING|build/langc eval-hex test/kernel/entries.lang fromIndex 0x000000000000000
+big|1|REFUSE_ENCODING|build/langc eval test/kernel/entries.lang plus 18446744073709551616 0
+trailing|1|REFUSE_ENCODING|build/langc eval test/kernel/entries.lang minus 2f 1
+negative|1|REFUSE_ENCODING|build/langc eval test/kernel/entries.lang minus -1 1
+leading|1|REFUSE_ENCODING|build/langc eval test/kernel/entries.lang plus 00 0
+truncate|1|REFUSE_ARGS|build/langc eval test/kernel/entries.lang plus 1
+surplus|1|REFUSE_ARGS|build/langc eval test/kernel/entries.lang plus 1 2 3
+bad-tag|1|REFUSE_TAG|build/langc eval test/kernel/entries.lang maybe 2 42
+narrow-tag|1|REFUSE_TAG|build/langc eval test/kernel/entries.lang maybe 256 42
+bad-index|1|REFUSE_INDEX|build/langc eval test/kernel/entries.lang fromIndex 3
+bad-unit|1|REFUSE_ENCODING|build/langc eval test/kernel/entries.lang done 0

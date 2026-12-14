@@ -1,0 +1,87 @@
+-- Neutral eliminator head eta congruence, subject reduction and typed generated nodes.
+def eqPath : (c : Flag) -> (f g : Nat -> Nat) ->
+  Path (Nat -> Nat) (flagIf c f g)
+    (flagIf c (fun (x : Nat) => f x) (fun (x : Nat) => g x)) :=
+  fun c f g => refl
+
+def appCong : (c : Flag) -> (f g : Nat -> Nat) ->
+  Path Nat (flagIf c f g 0)
+    (flagIf c (fun (x : Nat) => f x) (fun (x : Nat) => g x) 0) :=
+  fun c f g => refl
+
+def cast : (P : Nat -> Type 0) -> (c : Flag) -> (f g : Nat -> Nat) ->
+  P (flagIf c f g 0) ->
+  P (flagIf c (fun (x : Nat) => f x) (fun (x : Nat) => g x) 0) :=
+  fun P c f g u => transp (fun i => P ((eqPath c f g @ i) 0)) top u
+
+def badPath : (c : Flag) -> (f g : Nat -> Nat) ->
+  Path Nat (flagIf c f g 0)
+    (flagIf c (fun (x : Nat) => f x) (fun (x : Nat) => g x) 0) :=
+  fun c f g =>
+    transp (fun i => Path Nat (flagIf c f g 0) ((eqPath c f g @ i) 0)) top refl
+
+def eqLines : (L : (I -> Nat) -> Nat) -> (c : Flag) -> (f g : Nat -> Nat) ->
+  Path Nat (L (fun (j : I) => badPath c f g @ j))
+           (L (fun (j : I) => flagIf c f g 0)) :=
+  fun L c f g => refl
+
+def optCong : (o : Option Nat) -> (f : Nat -> Nat) -> (g : Nat -> Nat -> Nat) ->
+  Path Nat (option f g o 0)
+    (option (fun (x : Nat) => f x) (fun (n : Nat) (x : Nat) => g n x) o 0) :=
+  fun o f g => refl
+
+def eitherCong : (s : Sum Nat Nat) -> (f g : Nat -> Nat -> Nat) ->
+  Path Nat (either f g s 0)
+    (either (fun (n : Nat) (x : Nat) => f n x) (fun (n : Nat) (x : Nat) => g n x) s 0) :=
+  fun s f g => refl
+
+def ab : (f g : (Nat -> Nat) -> Nat) -> (h : Nat -> Nat) ->
+  Path (Coeq (Nat -> Nat) Nat f g)
+       (link (Coeq (Nat -> Nat) Nat f g) h @ i0)
+       (classOf (Coeq (Nat -> Nat) Nat f g) (f h)) :=
+  fun f g h => refl
+
+def bc : (f g : (Nat -> Nat) -> Nat) -> (h : Nat -> Nat) ->
+  Path (Coeq (Nat -> Nat) Nat f g)
+       (classOf (Coeq (Nat -> Nat) Nat f g) (f h))
+       (link (Coeq (Nat -> Nat) Nat f g) (fun n => h n) @ i0) :=
+  fun f g h => refl
+
+def ac : (f g : (Nat -> Nat) -> Nat) -> (h : Nat -> Nat) ->
+  Path (Coeq (Nat -> Nat) Nat f g)
+       (link (Coeq (Nat -> Nat) Nat f g) h @ i0)
+       (link (Coeq (Nat -> Nat) Nat f g) (fun n => h n) @ i0) :=
+  fun f g h => refl
+
+def listIndCong : (p : List (Prod Nat Nat) -> Type 0) -> (z : p nil) ->
+  (f : (x : Prod Nat Nat) -> (xs : List (Prod Nat Nat)) -> p xs -> p (cons x xs)) ->
+  (u : Prod Nat Nat) ->
+  Path (p (cons u (cons u nil)))
+       (listInd (Prod Nat Nat) p z f (cons u (cons (pair (first u) (second u)) nil)))
+       (listInd (Prod Nat Nat) p z f (cons u (cons u nil))) :=
+  fun p z f u => refl
+
+def g1 : (A B : Type 0) -> Flag -> Equiv A B -> Equiv A B -> I -> Type 0 :=
+  fun A B c e1 e2 i => Glue B (on (at0 i) (via A (flagIf c e1 e2)) emptySys)
+
+def g2 : (A B : Type 0) -> Flag -> Equiv A B -> Equiv A B -> I -> Type 0 :=
+  fun A B c e1 e2 i =>
+    Glue B (on (at0 i) (via A (flagIf c (pack (witness e1) (payload e1)) e2)) emptySys)
+
+def ugUU : (A B : Type 0) -> (c : Flag) -> (e1 e2 : Equiv A B) -> (x : A) ->
+  Path B (unglue (g1 A B c e1 e2 i0) x) (unglue (g2 A B c e1 e2 i0) x) :=
+  fun A B c e1 e2 x => refl
+
+def glueBoundary : (A B : Type 0) -> (c : Flag) -> (e1 e2 : Equiv A B) -> (x : A) -> (i : I) ->
+  g2 A B c e1 e2 i :=
+  fun A B c e1 e2 x i =>
+    glue (g2 A B c e1 e2 i) (on (at0 i) x emptySys) (unglue (g1 A B c e1 e2 i0) x)
+
+def truncCong : (m : Trunc Nat -> Type 0) -> (b : (n : Nat) -> m (inc Nat n)) ->
+  (c : (x y : Trunc Nat) -> (u : m x) -> (v : m y) ->
+       PathP (fun i => m (squash Nat x y @ i)) u v) ->
+  (f : Nat -> Trunc Nat) -> (o : Option Nat) -> (y : Trunc Nat) -> (j : I) ->
+  Path (m (squash Nat (option (inc Nat 0) f o) y @ j))
+       (truncInd Nat m b c (squash Nat (option (inc Nat 0) (fun n => f n) o) y @ j))
+       (truncInd Nat m b c (squash Nat (option (inc Nat 0) f o) y @ j)) :=
+  fun m b c f o y j => refl

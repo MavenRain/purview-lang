@@ -1,0 +1,71 @@
+01-check|0|=ok|build/langc check examples/entries.lang
+01-nf|0|makeLot|build/langc eval examples/inventory.lang lot
+01-nf-command|2|usage|build/langc nf examples/inventory.lang lot
+01-build|0|=|build/langc build examples/entries.lang -o @/entries.wasm
+01-valid|0|=|wasm-validate @/entries.wasm
+01-bytes|0|1366|wc -c @/entries.wasm
+01-eval|0|=42|build/langc eval examples/entries.lang addPrice 19 23
+01-run|0|=42|node test/run-wasm.mjs @/entries.wasm addPrice 19 23
+02-several|2|USAGE|build/langc check probe/kit/base.lang probe/kit/use.lang
+02-import|1|PARSE_EXPECT|build/langc check probe/kit/import.lang
+02-order|0|=42|build/langc eval @/joined.lang incremented
+02-reverse|1|REFUSE_REC|build/langc check @/reverse.lang
+03-explicit|1|REFUSE_REC|build/langc check test/check/rec.lang
+03-self|1|REFUSE_REC|build/langc check test/check/self.lang
+03-later|1|REFUSE_REC|build/langc check test/check/later.lang
+03-fold|0|=49|build/langc eval examples/algebra.lang square 7
+03-unfold|0|=15|build/langc eval probe/kit/nat.lang folded
+03-tree|0|=ok|build/langc check test/ir/tree.lang
+03-tree-build|1|REFUSE_RUNTIME_TREE|build/langc build test/ir/tree.lang -o @/tree.wasm
+03-closure|0|=ok|build/langc check test/ir/closure.lang
+03-closure-build|1|REFUSE_RUNTIME_CLOSURE|build/langc build test/ir/closure.lang -o @/closure.wasm
+04-sub|0|=0|build/langc eval probe/kit/nat.lang diff
+04-eq|0|=1|build/langc eval probe/kit/nat.lang equal
+04-le|0|=0|build/langc eval probe/kit/nat.lang leq
+04-max|0|=18446744073709551615|build/langc eval probe/kit/nat.lang highest
+04-too-big|1|LEX_NAT_RANGE|build/langc check test/parse/nat-range.lang
+04-division|1|NAME_UNKNOWN|build/langc check probe/kit/div.lang
+04-mul|0|=42|build/langc eval examples/entries.lang scale 7 6
+04-mul-trap|0|=trap|build/langc eval examples/entries.lang scale 4294967296 4294967296
+04-run-mul-trap|0|=trap|node test/run-wasm.mjs @/entries.wasm scale 4294967296 4294967296
+05-max|0|=18446744073709551615|node test/run-wasm.mjs @/entries.wasm addPrice 18446744073709551615 0
+05-abi|0|addPrice|build/langc abi examples/entries.lang
+05-eval-overflow|0|=trap|build/langc eval examples/entries.lang addPrice 18446744073709551615 1
+05-run-overflow|0|=trap|node test/run-wasm.mjs @/entries.wasm addPrice 18446744073709551615 1
+05-tag|2|EVAL_ARGS|build/langc eval examples/entries.lang pick 2 4 9
+05-run-tag|0|=trap|node test/run-wasm.mjs @/entries.wasm pick 2 4 9
+05-bad-input|2|EVAL_ARGS|build/langc eval examples/entries.lang addPrice x 1
+05-too-large|2|EVAL_ARGS|build/langc eval examples/entries.lang addPrice 18446744073709551616 1
+05-run-too-large|0|=1|node test/run-wasm.mjs @/entries.wasm addPrice 18446744073709551616 1
+06-check100|0|=ok|build/langc check @/100.lang
+06-build100|0|=|build/langc build @/100.lang -o @/100.wasm
+06-validate100|0|=|wasm-validate @/100.wasm
+06-run100|0|=100|node test/run-wasm.mjs @/100.wasm sample100
+06-check1000|0|=ok|build/langc check @/1000.lang
+06-build1000|0|=|build/langc build @/1000.lang -o @/1000.wasm
+06-validate1000|0|=|wasm-validate @/1000.wasm
+06-run1000|0|=1000|node test/run-wasm.mjs @/1000.wasm sample1000
+07-family|1|REFUSE_DATA|build/langc check probe/kit/families.lang
+07-lot|0|=250|build/langc eval examples/inventory.lang lotCost
+07-index|1|TYPE_MISMATCH|build/langc check probe/kit/bad-index.lang
+08-project|0|=ok|build/langc check examples/sigma.lang
+08-witness|0|=1200|build/langc eval examples/sigma.lang offered
+08-payload|0|refl|build/langc eval examples/sigma.lang proof
+08-pattern|1|PARSE_EXPECT|build/langc check probe/kit/pattern.lang
+08-eta|0|=ok|build/langc check probe/kit/eta.lang
+08-not-eta|1|TYPE_REFL|build/langc check probe/kit/not-eta.lang
+09-equality|0|=ok|build/langc check examples/equality.lang
+09-poly|0|=91|build/langc eval probe/kit/equality.lang amount
+09-bad|1|TYPE_REFL|build/langc check test/check/bad-refl.lang
+09-path|1|NAME_UNKNOWN|build/langc check probe/kit/path.lang
+10-clean|0|=ok|build/langc check probe/kit/base.lang
+10-axiom|1|REFUSE_AXIOM|build/langc check test/check/axiom.lang
+10-list-clean|2|usage|build/langc axioms probe/kit/base.lang
+10-list-axiom|2|usage|build/langc axioms test/check/axiom.lang
+db-before|0|=42|build/langc eval probe/kit/old.lang ordinary
+db-after|1|TYPE_REFL|build/langc check probe/kit/changed.lang
+db-equal|0|=42|build/langc eval probe/kit/equivalent.lang ordinary
+db-implicit|0|=7|build/langc eval probe/kit/implicit.lang extracted
+db-implicit-change|1|TYPE_MISMATCH|build/langc check probe/kit/implicit-changed.lang
+db-inferred|1|PARSE_EXPECT|build/langc check probe/kit/inferred.lang
+db-shift|1|PARSE_EXPECT|build/langc check probe/kit/shift.lang

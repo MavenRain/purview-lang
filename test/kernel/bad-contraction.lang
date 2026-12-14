@@ -1,0 +1,3 @@
+def wrong : (B : Type 0) -> (z : Sigma (X : Type 0) (Equiv X B)) ->
+  Path (Sigma (X : Type 0) (Equiv X B)) (pack B (idEquiv B)) z :=
+  fun B z => refl

@@ -20,6 +20,9 @@ struct Term {
   TermKind kind;
   int line;
   int col;
+#ifdef PURVIEW_KERNEL
+  int end_line, end_col; /* exclusive, at the last consumed token */
+#endif
   const char *name;
   uint64_t nat;
   const Term *left;

@@ -1,0 +1,13 @@
+kan|0|=ok|build/langc check test/kernel/kan.lang
+twisted|0|=ok|build/langc check test/kernel/twisted.lang
+cap|1|HCOMP_CAP|build/langc check test/kernel/bad-cap.lang
+overlap|1|FACE_OVERLAP|build/langc check test/kernel/bad-overlap.lang
+mixed-overlap|1|FACE_OVERLAP|build/langc check test/kernel/bad-mixed-overlap.lang
+constancy|1|TRANSP_CONST|build/langc check test/kernel/bad-transport.lang
+union-constancy|1|TRANSP_CONST|build/langc check test/kernel/bad-transp-face.lang
+generic|1|TYPE_REFL|build/langc check test/kernel/bad-discrete.lang
+vary-fin|1|TYPE_REFL|build/langc check test/kernel/vary-fin.lang
+vary-map|1|TYPE_REFL|build/langc check test/kernel/vary-map.lang
+vary-nonzero|1|TYPE_REFL|build/langc check test/kernel/vary-nonzero.lang
+vary-add|1|TYPE_REFL|build/langc check test/kernel/vary-add.lang
+vary-mul|1|TYPE_REFL|build/langc check test/kernel/vary-mul.lang

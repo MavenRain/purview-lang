@@ -1,0 +1,2 @@
+def price := 20
+def choose := flagIf flagYes price 19

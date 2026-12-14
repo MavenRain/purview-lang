@@ -1,0 +1,1 @@
+def price := natAdd 10 9 fits

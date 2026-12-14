@@ -1,0 +1,4 @@
+def badOptStep : (c : Flag) ->
+  (x : option ((i : I) -> Nat) (flagIf c (fun (n : Nat) => (i : I) -> Nat) (fun (n : Nat) => (i : I) -> Nat)) (some 0)) ->
+  option ((i : I) -> Nat) (flagIf c (fun (n : Nat) => (i : I) -> Nat) (fun (n : Nat) => (i : I) -> Nat)) (some 0) :=
+  fun c x => option x (fun z => z) none

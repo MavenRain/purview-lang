@@ -1,0 +1,37 @@
+-- D1 for arbitrary keys and values. Both inverse laws are judgemental.
+def ext : (K V : Type 0) -> (m n : Map K V) ->
+  ((k : K) -> Path (Option V) (m k) (n k)) -> Path (Map K V) m n :=
+  fun K V m n p (i : I) k => p k @ i
+def at : (K V : Type 0) -> (m n : Map K V) ->
+  Path (Map K V) m n -> (k : K) -> Path (Option V) (m k) (n k) :=
+  fun K V m n p k (i : I) => (p @ i) k
+def atExt : (K V : Type 0) -> (m n : Map K V) ->
+  (p : (k : K) -> Path (Option V) (m k) (n k)) ->
+  Path ((k : K) -> Path (Option V) (m k) (n k)) (at K V m n (ext K V m n p)) p :=
+  fun K V m n p => refl
+def extAt : (K V : Type 0) -> (m n : Map K V) -> (p : Path (Map K V) m n) ->
+  Path (Path (Map K V) m n) (ext K V m n (at K V m n p)) p := fun K V m n p => refl
+
+def Byte : Type 0 := Fin 256
+def Bytes : Type 0 := List Byte
+-- Test length <= limit without counting up in a fixed word.
+def fitsLen : Bytes -> Nat -> Flag :=
+  fun xs => listInd Byte (fun ys => Nat -> Flag) (fun n => flagYes)
+    (fun b tail ih n => flagIf (natLe 1 n) (ih (natSub n 1)) flagNo) xs
+def decr : (b : Byte) -> (xs : Bytes) -> (n : Nat) ->
+  Path (Prod Flag Flag)
+    (pair (fitsLen (cons b xs) n) (fitsLen (cons b xs) 0))
+    (pair (flagIf (natLe 1 n) (fitsLen xs (natSub n 1)) flagNo) flagNo) :=
+  fun b xs n => refl
+def Key := Sigma (xs : Bytes) (Path Flag (fitsLen xs 1024) flagYes)
+def emptyKey : Key := pack nil refl
+def one : Key := pack (cons 255 nil) refl
+def State := Map Key Bytes
+def empty : State := fun k => none
+def view : State := fun k => flagIf (fitsLen (witness k) 0) (some nil) none
+def sameView : Path State view view := ext Key Bytes view view (fun k => refl)
+def look : (i : I) ->
+  Path (Prod (Option Bytes) (Prod (Option Bytes) (Option Bytes)))
+    (pair (at Key Bytes view view sameView emptyKey @ i)
+          (pair ((sameView @ i) one) (empty emptyKey)))
+    (pair (some nil) (pair none none)) := fun i => refl

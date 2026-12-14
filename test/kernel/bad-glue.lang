@@ -1,0 +1,1 @@
+def wrong : (i : I) -> Type 0 := fun i => Glue Nat (on (at1 i) (via Nat unit) emptySys)

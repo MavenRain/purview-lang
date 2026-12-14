@@ -1,0 +1,2 @@
+def bad : (A : (d : D 1) -> Type 0) -> (e : D 1) -> A e -> A e :=
+  fun A e x => (fun (d : D 1) => x) e

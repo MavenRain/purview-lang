@@ -1,0 +1,2 @@
+def bad : List Nat -> Unit := fun xs =>
+  listInd Nat (fun ys => Unit) unit (fun n tail ih => 0) xs

@@ -1,0 +1,2 @@
+def G : (i : I) -> Type 0 := fun i => Glue Nat (on (at0 i) (via Nat (idEquiv Nat)) emptySys)
+def wrong : (i : I) -> G i := fun i => glue (G i) (on (at0 i) 1 emptySys) 0

@@ -1,0 +1,35 @@
+def plus : Nat -> Nat -> Option Nat := fun x y => checkedAdd x y
+def times : Nat -> Nat -> Option Nat := fun x y => checkedMul x y
+def divide : Nat -> Nat -> Option Nat := fun x y => checkedDiv x y
+def modulo : Nat -> Nat -> Option Nat := fun x y => checkedMod x y
+def minus : Nat -> Nat -> Nat := fun x y => natSub x y
+def lessEq := fun (x y : Nat) => natLe x y
+def equal := fun (x y : Nat) => natEq x y
+def answer := natAdd 19 23 fits
+def double : Nat := natMul answer 2 fits
+def ticket : Fin 3 := 2
+def fromIndex : Fin 3 -> Nat := fun i => finValue i
+def choose : Flag -> Fin 3 -> Fin 3 := fun t i => flagIf t i ticket
+def done : Unit -> Unit := fun x => x
+def maybe : Flag -> Nat -> Option Nat := fun t n => flagIf t (some n) none
+def chooseOp : Flag -> Nat -> Nat -> Option Nat :=
+  fun t x y => flagIf t (checkedAdd x y) (checkedDiv x y)
+def any : (n : Nat) -> Fin n -> Nat := fun n i => finValue i
+def noInputs : Fin 0 -> Nat := fun i => finValue i
+def pairOut := pair 1 2
+def higher : (Nat -> Nat) -> Nat := fun f => f 19
+def demand : Nat := higher (fun x => x)
+def residual : Nat := hcomp Nat emptySys 19
+def proof : Path Nat answer 42 := refl
+def guarded : (x y : Nat) -> AddFits x y -> Nat := fun x y p => natAdd x y p
+def unused : Flag -> Nat := fun x => flagIf flagYes 42 residual
+def a0 : Nat := 19
+def a1 := natSub a0 a0
+def a2 := natSub a1 a1
+def a3 := natSub a2 a2
+def a4 := natSub a3 a3
+def a5 := natSub a4 a4
+def a6 := natSub a5 a5
+def a7 := natSub a6 a6
+def a8 := natSub a7 a7
+def tooMany := fun (a b c d e f g h i : Nat) => a

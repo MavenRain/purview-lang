@@ -1,0 +1,78 @@
+-- D3. This works for every checked equivalence, observation and state.
+def runHist : (Hist Patch State : Type 0) -> Equiv Hist Patch ->
+  (Patch -> State -> State) -> Hist -> State -> State :=
+  fun Hist Patch State e apply z => apply (witness e z)
+def actionPath : (Hist Patch State : Type 0) -> (e : Equiv Hist Patch) ->
+  (apply : Patch -> State -> State) ->
+  PathP (fun i => (ua Hist Patch e @ i) -> State -> State)
+    (runHist Hist Patch State e apply) apply :=
+  fun Hist Patch State e apply (i : I) z => apply (uaOut Hist Patch e i z)
+def actionComputes : (Hist Patch State : Type 0) -> (e : Equiv Hist Patch) ->
+  (apply : Patch -> State -> State) -> (z : Hist) -> (i : I) ->
+  Path (State -> State) ((actionPath Hist Patch State e apply @ i) (along Hist Patch e z @ i))
+    (runHist Hist Patch State e apply z) :=
+  fun Hist Patch State e apply z i => refl
+def ends : (Hist Patch State : Type 0) -> (e : Equiv Hist Patch) ->
+  (apply : Patch -> State -> State) -> (z : Hist) ->
+  Path (Prod (Prod Hist Patch) (Prod (Hist -> State -> State) (Patch -> State -> State)))
+    (pair (pair (along Hist Patch e z @ i0) (along Hist Patch e z @ i1))
+          (pair (actionPath Hist Patch State e apply @ i0) (actionPath Hist Patch State e apply @ i1)))
+    (pair (pair z (witness e z)) (pair (runHist Hist Patch State e apply) apply)) :=
+  fun Hist Patch State e apply z => refl
+
+-- Assemble the equivalence in the guest. Only equality paths are
+-- inverted, using a box. The interval has no reversal operation.
+def pathBack : (Y : Type 0) -> (x y : Y) -> Path Y x y -> Path Y y x :=
+  fun Y x y p (i : I) =>
+    hcomp Y (on (at0 i) (fun r => p @ r) (on (at1 i) (fun r => x) emptySys)) x
+
+def spine : (X Y : Type 0) -> (f : X -> Y) -> (g : Y -> X) ->
+  ((x : X) -> Path X (g (f x)) x) ->
+  (y : Y) -> (x : X) -> Path Y y (f x) -> Path X (g y) x :=
+  fun X Y f g ret y x p (i : I) =>
+    hcomp X (on (at0 i) (fun r => g y) (on (at1 i) (fun r => ret x @ r) emptySys))
+      (g (p @ i))
+
+-- The moving right edge is d. The left edge stays at y.
+def loose : (Y : Type 0) -> (y : Y) -> (d : (i : I) -> Y) ->
+  Path Y y (d i0) -> (i : I) -> Path Y y (d i) :=
+  fun Y y d a i (j : I) =>
+    hcomp Y (on (at0 j) (fun r => y) (on (at1 j) (fun r => d (i /\ r)) emptySys)) (a @ j)
+
+-- Setness fixes the two end paths without a regularity equation for hcomp.
+def adjust : (Y : Type 0) ->
+  ((x y : Y) -> (p q : Path Y x y) -> Path (Path Y x y) p q) ->
+  (y : Y) -> (d : (i : I) -> Y) ->
+  Path Y y (d i0) -> Path Y y (d i1) -> (i : I) -> Path Y y (d i) :=
+  fun Y s y d a b i =>
+    hcomp (Path Y y (d i))
+      (on (at0 i) (fun r => s y (d i0) (loose Y y d a i0) a @ r)
+      (on (at1 i) (fun r => s y (d i1) (loose Y y d a i1) b @ r) emptySys))
+      (loose Y y d a i)
+
+def change : (X Y : Type 0) -> (f : X -> Y) -> (g : Y -> X) ->
+  ((y : Y) -> Path Y (f (g y)) y) ->
+  ((x : X) -> Path X (g (f x)) x) ->
+  ((x y : Y) -> (p q : Path Y x y) -> Path (Path Y x y) p q) ->
+  Equiv X Y :=
+  fun X Y f g sec ret s => pack f (fun y =>
+    pack (pack (g y) (pathBack Y (f (g y)) y (sec y)))
+      (fun w (i : I) =>
+        pack (spine X Y f g ret y (witness w) (payload w) @ i)
+          (adjust Y s y (fun j => f (spine X Y f g ret y (witness w) (payload w) @ j))
+            (pathBack Y (f (g y)) y (sec y)) (payload w) i)))
+
+-- D3 section and roundtrip have the orientations of the design.
+-- The domain-specific proofs of these hypotheses belong to the quotient.
+def d3Computes : (Hist Patch State : Type 0) ->
+  (normal : Hist -> Patch) -> (realize : Patch -> Hist) ->
+  (section : (p : Patch) -> Path Patch (normal (realize p)) p) ->
+  (roundtrip : (z : Hist) -> Path Hist (realize (normal z)) z) ->
+  (patchSet : (x y : Patch) -> (p q : Path Patch x y) -> Path (Path Patch x y) p q) ->
+  (apply : Patch -> State -> State) -> (z : Hist) -> (i : I) ->
+  Path (State -> State)
+    ((actionPath Hist Patch State
+      (change Hist Patch normal realize section roundtrip patchSet) apply @ i)
+      (along Hist Patch (change Hist Patch normal realize section roundtrip patchSet) z @ i))
+    (apply (normal z)) :=
+  fun Hist Patch State normal realize section roundtrip patchSet apply z i => refl

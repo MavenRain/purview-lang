@@ -1,0 +1,3 @@
+def wrong : (A B : Type 0) -> (e : Equiv A B) -> (a : A) ->
+  Path B (transp (fun i => ua A B e @ i) bot a) (witness e a) :=
+  fun A B e a => refl

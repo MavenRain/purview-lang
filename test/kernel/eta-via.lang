@@ -1,0 +1,4 @@
+def bothWays : (A B : Type 0) -> (e : Equiv A B) -> (i j : I) -> Type 0 :=
+  fun A B e i j => Glue B
+    (on (at0 i) (via A e)
+      (on (at1 j) (via A (pack (witness e) (payload e))) emptySys))

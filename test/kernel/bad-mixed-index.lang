@@ -1,0 +1,3 @@
+def wrong : (A : (d : D 2) -> (i j : I) -> Type 0) ->
+  (d : D 1) -> (i j : I) -> A (dmap d m0x) i j -> A (dmap d m0x) j i :=
+  fun A d i j x => x

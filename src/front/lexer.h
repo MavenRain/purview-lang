@@ -16,6 +16,11 @@ typedef enum {
   TOK_FATARROW, /* => */
   TOK_STAR,
   TOK_BAR,
+#ifdef PURVIEW_KERNEL
+  TOK_AT,
+  TOK_MEET,
+  TOK_JOIN,
+#endif
   TOK_KW_DEF,
   TOK_KW_REC,
   TOK_KW_FUN,

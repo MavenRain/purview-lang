@@ -1,0 +1,12 @@
+glue|0|=ok|build/langc check test/kernel/glue.lang
+ua|0|=ok|build/langc check test/kernel/ua.lang
+action|0|=ok|build/langc check test/kernel/action.lang
+false-equiv|1|TYPE_REFL|build/langc check test/kernel/bad-equiv.lang
+glue-equiv|1|TYPE_MISMATCH|build/langc check test/kernel/bad-glue.lang
+glue-boundary|1|GLUE_BOUNDARY|build/langc check test/kernel/bad-glue-cap.lang
+glue-coverage|1|GLUE_COVER|build/langc check test/kernel/bad-glue-cover.lang
+glue-overlap|1|FACE_OVERLAP|build/langc check test/kernel/bad-glue-overlap.lang
+glue-level|1|UNIVERSE|build/langc check test/kernel/bad-glue-level.lang
+level|1|TYPE_MISMATCH|build/langc check test/kernel/bad-level.lang
+unglue-type|1|GLUE_TYPE|build/langc check test/kernel/bad-unglue.lang
+ua-no-shortcut|1|TYPE_REFL|build/langc check test/kernel/bad-ua-refl.lang

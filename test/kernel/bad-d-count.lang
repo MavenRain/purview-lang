@@ -1,0 +1,1 @@
+def out : (d : D 7) -> Nat := fun d => 7

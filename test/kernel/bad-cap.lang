@@ -1,0 +1,1 @@
+def wrong : (i : I) -> Nat := fun i => hcomp Nat (on (at0 i) (fun r => 1) emptySys) 0

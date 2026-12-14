@@ -1,0 +1,18 @@
+add|0|generation=1|build/langc --db $DB --tx start add test/db/start.lang --test priceTest --contract priceLimit --proof law
+edit-refused|1|chain=price -> law|build/langc --db $DB --tx rejected update test/db/changed.lang
+rolled-back|0|generation=1|build/langc --db $DB query details price
+no-receipt|1|DB_UNKNOWN|build/langc --db $DB query transaction rejected
+updated|0|ordinary=1 dependent=0 rebindings=4|build/langc --db $DB --tx second update test/db/equivalent.lang
+receipt|0|generation=2|build/langc --db $DB query transaction second
+duplicate-id|1|DB_TX|build/langc --db $DB --tx second update test/db/equivalent.lang
+rename|0|generation=3|build/langc --db $DB rename price charge
+refs|0|charge hash=|build/langc --db $DB query references ordinary
+callers|0|ordinary hash=|build/langc --db $DB query callers charge
+transitive|0|priceTest hash=|build/langc --db $DB query dependents charge
+signature|0|ordinary hash=|build/langc --db $DB query signature Nat
+evidence|0|rule=TYPE_REFL|build/langc --db $DB query evidence law
+retired|1|DB_UNKNOWN|build/langc --db $DB query type price
+verify|0|generation=3|build/langc --db $DB verify
+export|0|generation=3|build/langc --db $DB export $COPY
+copy|0|type=Nat|build/langc --db $COPY query type charge
+overwrite|1|DB_EXPORT|build/langc --db $DB export $COPY

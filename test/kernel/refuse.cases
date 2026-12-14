@@ -1,0 +1,30 @@
+no-import|1|PARSE_EXPECT|build/langc eval probe/kit/import.lang run
+no-forward|1|REFUSE_REC|build/langc eval test/check/later.lang run
+no-rec|1|REFUSE_REC|build/langc eval test/check/rec.lang run
+no-demand|1|NAME_UNKNOWN|build/langc eval test/kernel/bad-demand.lang unbounded 7
+no-raw-add|1|REFUSE_TRAP|build/langc eval test/kernel/bad-add.lang sum 1 2
+no-raw-div|1|REFUSE_PARTIAL|build/langc eval test/kernel/bad-div.lang unsafe 7 1
+no-stale|1|TYPE_REFL|build/langc eval test/kernel/bad-refl.lang price
+no-postulate|1|REFUSE_AXIOM|build/langc certify test/check/axiom.lang f
+no-entry|1|REFUSE_ENTRY|build/langc eval test/kernel/entries.lang absent
+no-proof-api|1|REFUSE_TYPE|build/langc eval test/kernel/entries.lang guarded 19 23 1
+no-component|1|REFUSE_TYPE|build/langc eval test/kernel/entries.lang pairOut
+no-path|1|REFUSE_TYPE|build/langc eval test/kernel/entries.lang proof
+no-higher|1|REFUSE_TYPE|build/langc certify test/kernel/entries.lang higher
+no-call|1|REFUSE_DEMAND|build/langc eval test/kernel/entries.lang demand
+no-dependency|1|REFUSE_TYPE|build/langc eval test/kernel/entries.lang any 3 1
+no-empty|1|REFUSE_INDEX|build/langc certify test/kernel/entries.lang noInputs
+no-kan|1|REFUSE_DEMAND|build/langc eval test/kernel/entries.lang residual
+no-dead-code|1|REFUSE_DEMAND|build/langc eval test/kernel/entries.lang unused 1
+no-size|1|REFUSE_STEPS|build/langc certify test/kernel/entries.lang a8
+no-args|1|REFUSE_ARGS|build/langc certify test/kernel/entries.lang tooMany
+no-wasm|1|REFUSE_TARGET|build/langc build test/kernel/entries.lang answer
+no-js|1|REFUSE_TARGET|build/langc js test/kernel/entries.lang plus
+no-evm|1|REFUSE_TARGET|build/langc evm test/kernel/entries.lang plus
+no-lowering|1|REFUSE_TARGET|build/langc ir test/kernel/entries.lang plus
+no-abi|1|REFUSE_TARGET|build/langc abi test/kernel/entries.lang plus
+check-extra|1|REFUSE_ARGS|build/langc check test/kernel/entries.lang extra
+evidence-missing|1|REFUSE_ARGS|build/langc evidence test/kernel/support.lang
+evidence-extra|1|REFUSE_ARGS|build/langc evidence test/kernel/support.lang tagged extra
+unknown-cmd|2|usage:|build/langc bogus test/kernel/support.lang
+unknown-flag|2|usage:|build/langc --unknown foo

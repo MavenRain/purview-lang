@@ -1,0 +1,4 @@
+def within : List (Fin 256) -> Nat -> Flag :=
+  fun xs => listInd (Fin 256) (fun ys => Nat -> Flag) (fun n => flagYes)
+    (fun b tail ih n => flagIf (natLe 1 n) (ih (natSub n 1)) flagNo) xs
+def bad : Path Flag (within (cons 0 nil) 0) flagYes := refl

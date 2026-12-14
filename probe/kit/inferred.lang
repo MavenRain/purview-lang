@@ -1,0 +1,2 @@
+def price := 19
+def ordinary : Nat := natAdd price 23

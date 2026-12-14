@@ -1,0 +1,3 @@
+def big : (f : (i : I) -> Nat) -> (a b c d e f1 g h i j k l m n : I) -> Nat :=
+  fun f a b c d e f1 g h i j k l m n =>
+    f ((a \/ b) /\ (c \/ d) /\ (e \/ f1) /\ (g \/ h) /\ (i \/ j) /\ (k \/ l) /\ (m \/ n))

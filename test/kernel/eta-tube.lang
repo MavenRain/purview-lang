@@ -1,0 +1,4 @@
+def tube : (A B : Type 0) -> (x : Prod A B) -> (i j : I) -> Prod A B :=
+  fun A B x i j => hcomp (Prod A B)
+    (on (at0 i) (fun r => x)
+      (on (at1 j) (fun r => pair (first x) (second x)) emptySys)) x

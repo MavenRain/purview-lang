@@ -1,0 +1,4 @@
+prop|0|=ok|build/langc check test/kernel/prop.lang
+prop-hidden|1|TYPE_REFL|build/langc check test/kernel/bad-prop.lang
+prop-motive|1|UNIVERSE|build/langc check test/kernel/bad-prop-motive.lang
+prop-local|1|TYPE_MISMATCH|build/langc check test/kernel/bad-prop-local.lang

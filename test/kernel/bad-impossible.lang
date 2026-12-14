@@ -1,0 +1,2 @@
+def impossible := fun (i : I) =>
+  hcomp Nat (on (both (at0 i) (at1 i)) (fun r => 0) emptySys) 0

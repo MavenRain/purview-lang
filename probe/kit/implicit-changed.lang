@@ -1,0 +1,3 @@
+def price : Nat := 20
+def tagged : Lot price := makeLot 19 7
+def extracted : Nat := lotPrice tagged

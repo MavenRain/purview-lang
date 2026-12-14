@@ -1,0 +1,1 @@
+def wrong : Equiv Nat Nat := pack (fun x => 0) (fun y => pack (pack 0 refl) (fun w => refl))

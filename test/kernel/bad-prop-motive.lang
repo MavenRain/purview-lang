@@ -1,0 +1,2 @@
+def bad := truncInd Nat (fun x => unit)
+  (fun n => unit) (fun x y u v => refl) (inc Nat 0)

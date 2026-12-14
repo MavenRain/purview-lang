@@ -1,0 +1,19 @@
+def hide : (A : Type 0) -> Trunc A -> Trunc A :=
+  fun A z => truncInd A (fun x => Trunc A) (fun a => inc A a)
+    (fun x y u v => squash A u v) z
+
+def propLaw : (A : Type 0) -> (a : A) -> (x y : Trunc A) -> (i : I) ->
+  Path (Prod (Trunc A) (Prod (Trunc A) (Prod (Trunc A) (Trunc A))))
+    (pair (hide A (inc A a)) (pair (squash A x y @ i0)
+      (pair (squash A x y @ i1) (hide A (squash A x y @ i)))))
+    (pair (inc A a) (pair x (pair y (squash A (hide A x) (hide A y) @ i)))) :=
+  fun A a x y i => refl
+
+def dependent : (A : Type 1) -> (P : Trunc A -> Type 0) ->
+  (b : (a : A) -> P (inc A a)) ->
+  (c : (x y : Trunc A) -> (u : P x) -> (v : P y) ->
+    PathP (fun i => P (squash A x y @ i)) u v) ->
+  (x y : Trunc A) -> (i : I) -> Path (P (squash A x y @ i))
+    (truncInd A P b c (squash A x y @ i))
+    (c x y (truncInd A P b c x) (truncInd A P b c y) @ i) :=
+  fun A P b c x y i => refl

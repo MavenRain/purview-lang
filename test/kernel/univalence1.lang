@@ -1,0 +1,62 @@
+-- Lift the given fibre contractions along the Glue line. At each end
+-- they must be exactly the contractions in the input equivalences.
+def fiber : (A B : Type 1) -> (A -> B) -> B -> Type 1 :=
+  fun A B f y => Sigma (x : A) (Path B y (f x))
+
+def proj : (A B : Type 1) -> (e : Equiv A B) -> (i : I) ->
+  uaLine1 A B e i -> B :=
+  fun A B e i x => unglue (uaLine1 A B e i) x
+
+-- Fill from y to the image of the centre on both ends.
+def fillCenter : (A B : Type 1) -> Equiv A B -> (i : I) -> B -> (l : I) -> B :=
+  fun A B e i y l => hcomp B
+    (on (at0 i) (fun r => payload (witness (payload e y)) @ (l /\ r))
+    (on (at1 i) (fun r => y)
+    (on (at0 l) (fun r => y) emptySys))) y
+
+def center : (A B : Type 1) -> (e : Equiv A B) -> (i : I) -> (y : B) ->
+  fiber (uaLine1 A B e i) B (proj A B e i) y :=
+  fun A B e i y => pack
+    (glue (uaLine1 A B e i)
+      (on (at0 i) (witness (witness (payload e y))) (on (at1 i) y emptySys))
+      (fillCenter A B e i y i1))
+    (fun l => fillCenter A B e i y l)
+
+-- The two extra sides specify the centre and the other point, including
+-- their paths in the fibre. The fifth side fixes the start of each path.
+def fillSquare : (A B : Type 1) -> (e : Equiv A B) -> (i : I) -> (y : B) ->
+  fiber (uaLine1 A B e i) B (proj A B e i) y -> (j l : I) -> B :=
+  fun A B e i y w j l => hcomp B
+    (on (at0 i) (fun r => payload (payload (payload e y) w @ j) @ (l /\ r))
+    (on (at1 i) (fun r => payload (payload (payload (idEquiv1 B) y) w @ j) @ (l /\ r))
+    (on (at0 j) (fun r => fillCenter A B e i y (l /\ r))
+    (on (at1 j) (fun r => payload w @ (l /\ r))
+    (on (at0 l) (fun r => y) emptySys))))) y
+
+def contract : (A B : Type 1) -> (e : Equiv A B) -> (i : I) -> (y : B) ->
+  (w : fiber (uaLine1 A B e i) B (proj A B e i) y) ->
+  Path (fiber (uaLine1 A B e i) B (proj A B e i) y) (center A B e i y) w :=
+  fun A B e i y w (j : I) => pack
+    (glue (uaLine1 A B e i)
+      (on (at0 i) (witness (payload (payload e y) w @ j))
+      (on (at1 i) (witness (payload (payload (idEquiv1 B) y) w @ j)) emptySys))
+      (fillSquare A B e i y w j i1))
+    (fun l => fillSquare A B e i y w j l)
+
+def over : (A B : Type 1) -> (e : Equiv A B) -> (i : I) ->
+  Equiv (uaLine1 A B e i) B :=
+  fun A B e i => pack (proj A B e i) (fun y =>
+    pack (center A B e i y) (contract A B e i y))
+
+def toCenter : (B : Type 1) -> (z : Sigma (X : Type 1) (Equiv X B)) ->
+  Path (Sigma (X : Type 1) (Equiv X B)) z (pack B (idEquiv1 B)) :=
+  fun B z (i : I) => pack (uaLine1 (witness z) B (payload z) i)
+    (over (witness z) B (payload z) i)
+-- The same contraction one universe higher. No cumulativity.
+def univalence : (B : Type 1) ->
+  Sigma (c : Sigma (X : Type 1) (Equiv X B))
+    ((z : Sigma (X : Type 1) (Equiv X B)) ->
+      Path (Sigma (X : Type 1) (Equiv X B)) c z) :=
+  fun B => pack (pack B (idEquiv1 B)) (fun z (i : I) =>
+    hcomp (Sigma (X : Type 1) (Equiv X B))
+      (on (at0 i) (fun r => toCenter B z @ r) (on (at1 i) (fun r => z) emptySys)) z)

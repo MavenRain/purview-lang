@@ -1,0 +1,7 @@
+def use : (A : Type 0) -> (B : A -> Type 1) -> (x : A) -> B x ->
+  Prod (Option (B x)) A :=
+  fun A B x y => pair (some y) x
+def hidden : (A : Type 0) -> (B : A -> Type 1) -> (x : A) -> B x -> A :=
+  fun A B x y => second (pair (some y) x)
+def good : Option (Nat -> Nat) := some (fun n => n)
+def raw := pair (some (fun (n : Nat) => n)) (fun (X : Type 0) => X)

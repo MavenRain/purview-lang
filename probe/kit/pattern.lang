@@ -1,0 +1,1 @@
+def project : (s : Sigma (n : Nat) Nat) -> Nat := fun (pack n p) => n

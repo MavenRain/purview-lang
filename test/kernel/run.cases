@@ -1,0 +1,25 @@
+checked-entry|0|=ok|build/langc check test/kernel/entries.lang
+bound|0|inputs=2 instructions=3 frames=1|build/langc certify test/kernel/entries.lang plus
+proof-fit|0|=ok 42|build/langc eval test/kernel/entries.lang answer
+nested-fit|0|=ok 84|build/langc eval test/kernel/entries.lang double
+total-add|0|=ok some 42|build/langc eval test/kernel/entries.lang plus 19 23
+max|0|=ok some 18446744073709551615|build/langc eval test/kernel/entries.lang plus 18446744073709551615 0
+add-over|0|=ok none|build/langc eval test/kernel/entries.lang plus 18446744073709551615 1
+mul-over|0|=ok none|build/langc eval test/kernel/entries.lang times 4294967296 4294967296
+mul-limit|0|=ok some 18446744073709551615|build/langc eval test/kernel/entries.lang times 6148914691236517205 3
+mul-zero|0|=ok some 0|build/langc eval test/kernel/entries.lang times 18446744073709551615 0
+div-zero|0|=ok none|build/langc eval test/kernel/entries.lang divide 4 0
+mod-zero|0|=ok none|build/langc eval test/kernel/entries.lang modulo 4 0
+division|0|=ok some 7|build/langc eval test/kernel/entries.lang divide 23 3
+modulus|0|=ok some 2|build/langc eval test/kernel/entries.lang modulo 23 3
+subtract|0|=ok 0|build/langc eval test/kernel/entries.lang minus 0 18446744073709551615
+le|0|=ok 1|build/langc eval test/kernel/entries.lang lessEq 3 3
+eq|0|=ok 0|build/langc eval test/kernel/entries.lang equal 4 5
+fin-value|0|=ok 2|build/langc eval test/kernel/entries.lang fromIndex 2
+constant-index|0|=ok 2|build/langc eval test/kernel/entries.lang choose 0 1
+param-index|0|=ok 1|build/langc eval test/kernel/entries.lang choose 1 1
+unit|0|=ok unit|build/langc eval test/kernel/entries.lang done unit
+tag-yes|0|=ok some 10|build/langc eval test/kernel/entries.lang maybe 1 10
+tag-no|0|=ok none|build/langc eval test/kernel/entries.lang maybe 0 10
+eager-total|0|=ok some 19|build/langc eval test/kernel/entries.lang chooseOp 1 19 0
+size-limit|0|=ok 0|build/langc eval test/kernel/entries.lang a7

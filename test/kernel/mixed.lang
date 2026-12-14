@@ -1,0 +1,18 @@
+-- A varies over the shape and u moves in the path direction.
+def reindex : (A : (d : D 2) -> Type 0) ->
+  (u : (d : D 2) -> Path (Type 0) (A d) (A d)) ->
+  (v : (d : D 2) -> (i : I) -> u d @ i) ->
+  (d : D 1) -> (i j : I) -> u (dmap d m0x) @ (j /\ i) :=
+  fun A u v d i j => v (dmap d m0x) (i /\ j)
+def order : (v : (d : D 2) -> (i j : I) -> Nat) -> (d : D 1) -> (i j : I) ->
+  Path Nat
+    ((fun (a : I) => v (dmap d m0x) a j) i)
+    ((fun (e : D 2) => v e i j) (dmap d m0x)) :=
+  fun v d i j => refl
+def oriented : (v : (d : D 2) -> Nat) ->
+  Path (Prod Nat Nat)
+    (pair (v (dmap (vertex m0) m0x)) (v (dmap (vertex m1) m0x)))
+    (pair (v (vertex m01)) (v (vertex m00))) :=
+  fun v => refl
+def weaken : (v : (d : D 1) -> Nat) -> (d : D 2) ->
+  Path Nat (v (dmap d mx)) (v (dtable d 1 v0101)) := fun v d => refl

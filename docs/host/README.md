@@ -5,39 +5,18 @@ One C99 program, `build/langc`, holds the parser, the checker, the
 evaluator, the lowering to a first-order IR and the Wasm writer.
 TinyCC builds it.
 
-## Shared files
-
-This kit and `hosts/tcc-evm` share these files. `TCC_SHARED` in the root
-`Makefile` lists them:
-
-- the source: the front end (`src/front/`), `src/ir.h`, `src/target.h`
-  and `src/main.c`
-- the domain and its embed tool: `domain/` and `gen/`
-- the examples: `examples/`
-- the shared tests: `test/parse/`, `test/check/`, `test/eval/`, `test/ir/`,
-  `test/grid.awk`, `test/review.sh` and `test/fronttool.c`
-- `.gitignore`
-
-`make check` at the template root compares each shared entry in the two
-kits with `diff -r`. It fails when a shared file is different in the two
-kits or is missing from one kit. When you change a shared file, make the
-same change in `hosts/tcc-evm`.
-
-These files are specific to this kit:
-
-- the target file: `src/wasm.c`
-- the target test file: `test/run-wasm.mjs`
-- the build and gate files: `Makefile`, `test/gate.sh` and `PIN`
-- the docs: `README.md`, `FORMERS.md` and `docs/CAPABILITY.md`
+Purview contains the Wasm kit from the [pinned template](../../probe/SOURCES.md#targets-and-hashes).
+Its EVM and JS siblings are external references. The
+[S1 report](../../probe/CAPABILITY.md) gives the current measurements.
 
 ## Build
 
-From the template root:
+Run these commands from the Purview root.
 
 ```sh
-make -C hosts/tcc-wasm build
-make -C hosts/tcc-wasm check
-make -C hosts/tcc-wasm check-clang
+make build
+make check
+make check-clang
 ```
 
 `build` runs `tcc -run gen/embed.c` to copy `domain/domain.lang` into
@@ -61,9 +40,11 @@ pure map bind fold unfold filter pack witness payload refl symm trans
 transport cong`, Nat operations `natAdd natSub natMul natEq natLe`, and the
 Flag eliminator `flagIf b yes no`. `Type 0 : Type 1` is the universe
 chain. `Sigma (x : A) B` and `(x : A) * B` are dependent pairs.
-`FORMERS.md` gives the status of each former.
+[The former table](../../formers/tcc-wasm.md) gives the kit status.
 
-The compiler enforces these rules:
+These rule numbers belong to the kit. The
+[project requirements](../PLAN.md#1-requirements-and-fixed-choices)
+use a separate numbering scheme.
 
 | Rule | Code | The compiler refuses |
 |---|---|---|
@@ -112,7 +93,7 @@ each entry with the parameters as free variables. Types and universes erase.
 Proof contents erase, while their trap flags remain. A lambda stays only as the direct function argument of
 `fold`, `unfold`, `map`, `bind`, `filter`, `either` or `option`. The
 lowering puts its body into a loop or a branch. The lowering refuses two
-programs with a HOST-LIMIT code (see `docs/CAPABILITY.md`):
+programs with a [HOST-LIMIT code](CAPABILITY.md#host-limit-reasons).
 
 - `REFUSE_RUNTIME_CLOSURE`: a function value must exist at run time.
 - `REFUSE_RUNTIME_TREE`: a fold walks a tree that exists only at run time.
@@ -134,8 +115,8 @@ terms that are not read, for example `first (pair a b)` gives `a`. The
 evaluator also computes both arms of `flagIf`. A strict trap would fire
 in a term that the program does not use.
 
-Decision record: the kit builder (Claude) made this decision. The
-repository owner has not ruled on it.
+This describes the kit. The [R1 contract](../../probe/CAPABILITY.md#r1-refusal-table)
+rules out reachable traps for a certified entry.
 
 ## Wasm layout
 
@@ -159,7 +140,7 @@ how to replace the sample domain.
 
 ## Gate
 
-`make -C hosts/tcc-wasm check` prints these lines when it is GREEN:
+A passing `make check` includes the following lines.
 
 | Line | What the gate does |
 |---|---|
@@ -176,8 +157,7 @@ The gate also checks the usage and IO exit codes, five `eval` refusals,
 `test/ir/closure.lang` (`REFUSE_RUNTIME_CLOSURE`), `test/ir/tree.lang`
 (`REFUSE_RUNTIME_TREE`), the 13 cases of `test/ir/spine.lang`,
 `pick 2 4 9` = `trap` on Wasm, and the absence of em-dashes and en-dashes
-in the kit. `perl bin/doc-check.pl hosts/tcc-wasm` must report 0
-problems.
+outside the verbatim design. See [validation](../VALIDATION.md).
 
 ## Known limits
 

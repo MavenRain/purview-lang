@@ -1,0 +1,12 @@
+evidence-source|0|=ok|build/langc check test/kernel/support.lang
+implicit-old|0|ref price value=19 type=Nat|build/langc evidence test/kernel/support.lang tagged
+under-binder|0|ref price value=19 type=Nat|build/langc evidence test/kernel/support.lang underneath
+through-alias|0|ref price value=19 type=Nat|build/langc evidence test/kernel/support.lang viaAlias
+unforced|0|ref next value=20 type=Nat|build/langc evidence test/kernel/support.lang choose
+face-support|0|ref price value=19 type=Nat|build/langc evidence test/kernel/support.lang scoped
+recovered|0|fallback=1|build/langc evidence test/kernel/support.lang recovered
+erased|0|ref erased value=fits type=AddFits|build/langc evidence test/kernel/support.lang answer
+changed|0|ref price value=20 type=Nat|build/langc evidence test/kernel/changed-support.lang choose
+changed-type|0|ref price value=flagYes type=Flag|build/langc evidence test/kernel/changed-type.lang choose
+no-incomplete|1|TYPE_MISMATCH|build/langc evidence test/kernel/bad-index.lang tagged
+no-missing|1|REFUSE_ENTRY|build/langc evidence test/kernel/support.lang missing

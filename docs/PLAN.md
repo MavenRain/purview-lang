@@ -1,13 +1,13 @@
 # purview-lang plan
 
-At S0 only the TinyCC kit sample runs. The language, the safety checks
-and the proof system are planned work. See [the sample commands](../AGENTS.md)
-and [the design](../design/DESIGN.md).
-
-Section 1 records the request and the decisions of 2026-12-13. The rest
-of this plan proposes how to meet them. Section 12 collects the questions
-for S1. A source gives a starting point for a proposal. Each port needs
-its own checks.
+S1 specified the language and recorded the [decisions](#12-s1-decisions).
+S2 ported the mixed cubical kernel, fixed higher inductive types,
+in-memory S3 conversion evidence and bounded scalar R1 refusals into
+`src/kernel/` (`build/langc`), keeping the S1 kit isolated under
+`make kit`. S3 adds immutable program records, conversion replay and
+checked publication in `src/db/`. The [specification](../SPEC.md) distinguishes required
+behavior from proposed implementation details, and
+[validation](VALIDATION.md) records the measured evidence.
 
 Read `p then q` in time order. The earlier edit is on the left.
 
@@ -25,15 +25,15 @@ Read `p then q` in time order. The earlier edit is on the left.
 | R8 | Update definitions and their dependents in one checked transaction. Preserve the same-type fast path, check all affected obligations and give precise diagnostics and queries. Readers see only checked states. | USER |
 | R9 | Make the language easy for agents to choose and use for suitable scripts. Include tools, examples, discovery, measurement and funding as described in section 9. | USER |
 
-The selected name is purview-lang. Publish the seed as one signed-off
-root commit on `main` at `MavenRain/purview-lang`. The repository is public.
+The selected name is purview-lang. S0 published one signed-off root
+commit on `main` at `MavenRain/purview-lang`. The repository is public.
 The additional target choices exclude native C99 and RISC-V RV32IM.
 
 ## 2. Readings of the R3 terms
 
-### 2.1 Dedekind interval
+### 2.1 Dedekind interval for equality
 
-Use the free bounded distributive lattice on dimension names. Its terms
+Use the free bounded distributive lattice on path names. Its terms
 use `0`, `1`, meet and join. Compare their monotone Boolean functions by
 normalizing to antichains of finite sets of names. The empty antichain
 denotes zero. The singleton containing the empty set denotes one.
@@ -41,40 +41,24 @@ Join merges alternatives. Meet takes unions of pairs of alternatives.
 Remove duplicates and strict supersets after each step. If normalization
 exceeds its budget, refuse the term with a diagnostic.
 
-### 2.2 Twisted interval
+### 2.2 Directed twisted cubes
 
-[Cavallo and Sattler](https://arxiv.org/pdf/2605.15080) take an interval
-and its dual together. Theorem 65 concerns opaque rules. Section 7 gives
-models with strict rules. The computation rules in this kernel still
-need a separate justification.
+Use dimension-preserving graph maps between reflexive twisted cubes.
+Compose by functions on vertices. A directed term is part of a valid
+map for the whole context. There is no arbitrary exchange, reversal or
+diagonal. Use endpoint faces, finite intersections and unions with
+agreement on each overlap. Pull back along actual oriented inclusions.
+Equality uses section 2.1 separately. There is no automatic conversion
+from edges to paths.
 
-Try two independent Dedekind coordinates for a twisted dimension. For
-pairs over these coordinates, use the following equations.
-
-```text
-zero                   = (0, 1)
-one                    = (1, 0)
-rev (p, n)             = (n, p)
-meet (p, n) (q, m)     = (meet p q, join n m)
-join (p, n) (q, m)     = (join p q, meet n m)
-```
-
-Substitute both coordinates together. Reversal exchanges the endpoints,
-is its own inverse and exchanges meet and join. Keep the two coordinates
-independent even when a term appears beside its reversal. For a generic
-`i`, the term `meet i (rev i)` need not equal zero. Treating the second
-coordinate as Boolean complement would lose this distinction.
-
-S1 must specify which pairs the syntax admits and how a face restricts
-both coordinates. Check substitution, face equality, composition,
-transport, Glue and reduction at path constructors. A swap alone cannot
-establish these rules. A different reading of "twisted" is the directed
-cube construction of [Pinyo and Kraus](https://arxiv.org/abs/1902.10820).
-Question 1 asks which reading to use.
+See [the source checks](INTERVALS.md) for the identity counterexample
+in the printed ternary composition, the pair alternative, the opaque
+rules of theorem 65 and the separate strict models. S2 must justify
+the mixed context and reductions before relying on them.
 
 ### 2.3 Twisted finite monoids and bidirectional observation
 
-Let `M` be a finite monoid. Try `Tw M = M x M^op`, with multiplication
+Let `M` be a finite monoid. Use `Tw M = M x M^op`, with multiplication
 `(a,b) * (c,d) = (a*c,d*b)`. Swapping the factors reverses products.
 The left action `(a,b) . m = a*m*b` tests an earlier context and a later
 context. For an observation `o`, compare `m` and `n` by asking whether
@@ -91,10 +75,11 @@ most `(1+d)^n` observed states and `(2+d)^n` observed patches. At one key,
 presence alone gives two states and three edits. Deleting and keeping
 agree on an absent key. A preceding put distinguishes them.
 
-The design proves stability under common future edits. The two-sided
-reading is a proposal. Rebase depends on captured endpoints. It needs
-its own proof. A small observer can lose information needed for a new
-watched key, a full root, or eligibility to commit.
+Apply the two-sided test to every admitted finite observation of the
+productive dual as well. Prove a demand bound for execution. The
+design's stability under common future edits alone cannot establish
+this law. Rebase depends on captured endpoints. A small observer can
+lose information needed for a new key, a root or a commit right.
 
 ### 2.4 Cell monads, duals, quotients and local truncation
 
@@ -121,8 +106,10 @@ Prove `section` and `roundtrip` before forming the equivalence between
 image needs a representative for each reachable class and its own
 inverse laws. Repeated watches and unused classes can make the image
 smaller than the bound. Unbounded byte values can make the full
-`Hist` infinite even with finitely many keys. S1 must explain how the
-general set quotient and the first-class finite former fit together.
+`Hist` infinite even with finitely many keys. Keep this general set
+quotient separate. Admit `key` and `classify` as value parameters
+of the [finite former](../SPEC.md#finite-former). Require evidence
+of reachable classes for the actual parameters.
 
 ## 3. No run-time errors (R1)
 
@@ -153,21 +140,21 @@ These outcomes have distinct meanings. Preserve the world that results
 from a failed command. Model a blocked worker by a relation on completed
 calls. Never implement it as an unbounded wait in a checked entry.
 
-Section 7 lists target obligations. Question 5 asks how to enforce the
-resource contract when the caller controls memory or gas. Leave any
-target without an enforceable contract disabled for R1 programs.
+Section 7 lists target obligations. Allow pre-entry refusal. Require
+the caller's gas guarantee on the selected EVM fork. Return modeled
+errors as data and rule out deliberate reverts. Disable any target
+without an enforceable contract. See the [refusal table](../probe/CAPABILITY.md#r1-refusal-table).
 
 ## 4. Kernel and type formers (R3)
 
-Use the TinyCC front end as a starting point. The candidate kernel in
-errand-lang at `6e2f63e` uses a free De Morgan algebra in
-`src/front/eval.c`. Compare its rules with the proposed pair algebra
-before reusing its checker. Check the origin of each port. The sibling's
-`SPEC.md` and `domain/domain.lang` name different earlier kernels.
+Start with the TinyCC front end. [Kernel ancestry](../probe/SOURCES.md#kernel-ancestry)
+resolves the errand-lang references to notary and its earlier sources.
+Keep the three regression cases. Replace the free De Morgan algebra
+and adapt conversion and boundary checks to both sorts.
 
 | Part | Evidence required before accepting it |
 |---|---|
-| Dimension terms and faces | Normal forms agree with a small independent truth table. Substitution respects equality and both endpoints. |
+| Dimension terms and faces | Compare directed maps with the graph definition and Dedekind forms with independent truth tables. Check face pullbacks, endpoint agreement and mixed substitution. |
 | Paths, `PathP`, `hcomp`, `transp` | Check boundaries and overlapping faces. Refuse inconsistent tubes. Reduce `ext` and `at` on a concrete view. |
 | Glue and univalence | Check `unglue`, transport along `ua`, both ends of `along` and the computation of `actionPath` on a moving argument. Check whether `action-computes` reduces by reflexivity as in the companion. |
 | Cells and cocells | Check positivity, formation, induction, productive observation and the laws for each allowed signature. |
@@ -205,9 +192,13 @@ Keep these distinctions in examples and proofs.
   relevant commitments as a premise and prove reconstruction separately.
   A proposal off revision `i` can go stale after a change and its undo,
   even when the contents return to their old value.
+- Start the mode-indexed families in S4 alongside the general proofs.
+  In S7 supply checked SHA-256 and Keccak-256 primitives, reference
+  definitions and shared vectors.
 - Keep visibility, completed writes, held snapshots and commit rights
-  separate. Start with abstract persistence and an abstract wire format.
-  Question 7 sets the extent of an executable verifier and codec.
+  separate. S8 covers the model and an executable verifier on finite
+  maps. Keep the wire format and persistence abstract. Preserve the
+  conditional results of [SPEC section 6](../SPEC.md#6-core-operations).
 
 ## 6. Codebase database and transactions (R7, R8)
 
@@ -216,9 +207,9 @@ the data those programs describe. They have separate commit rules.
 
 1. Parse and check a text submission once. Resolve each reference to
    its target hash. Store the canonical resolved tree and full type,
-   including inferred parts, in one portable file. Fix a versioned
-   encoding and a hash in S1. If a hash already exists, compare the
-   complete record before reuse. Never mutate an existing definition.
+   including inferred parts, in one portable file. Hash a versioned
+   canonical record with Poseidon2. If a hash already exists, compare
+   the complete record before reuse. Never mutate an existing definition.
 2. Store names in a separate namespace. A rename moves a binding with
    constant work in the number of callers. It leaves callers and
    definition hashes unchanged. Editing a body creates a new record.
@@ -229,8 +220,9 @@ the data those programs describe. They have separate commit rules.
    affected test and check every affected contract and proof.
 4. In dependent types a proof may use the old body's reduction even
    when its type is unchanged. Record such conversion obligations and
-   replay them on the candidate. S1 must show when cached typing
-   evidence can be reused. A failed obligation blocks publication.
+   replay them on the candidate. Reuse a typing derivation only under
+   the [record and replay rules](TRANSACTIONS.md). Missing or failed
+   evidence blocks publication.
    Include the case where a value changes and an old reflexivity
    proof ceases to hold.
 5. If a type changes, including an inferred result type, require every
@@ -242,12 +234,13 @@ the data those programs describe. They have separate commit rules.
    state visible. Test with concurrent readers, two writers, a failed
    law, interruption and reopen. A reader must see one complete version.
 
-Proposed commands are `langc add`, `langc update`, `langc rename` and
-`langc query`. Report the failing definition, contract or constraint
+S3 implements `langc add`, `langc update`, `langc rename`, `langc query`,
+`langc verify` and `langc export`. Report the failing definition, contract or constraint
 with its location. Let an agent request details, callers, dependents,
 types or matches for a signature without reading the source again.
-Compare the store and indexes in errand-lang's `src/db` with these
-requirements before choosing what to port.
+Use the [source review](../probe/SOURCES.md#program-database-and-tooling)
+and the [publication experiment](../probe/CAPABILITY.md#publication-experiment).
+Test mixed file modes and interruption on each supported platform.
 
 ## 7. Targets (R5)
 
@@ -259,7 +252,7 @@ the extra work of each target.
 
 | Order | Artifact | Proposed checks |
 |---|---|---|
-| T1 | Wasm executable | Choose a launcher or a WASI command in S1. Validate the module, bound memory and stack, and exclude reachable traps, bad indirect calls and partial imports. |
+| T1 | Wasm executable | Use a checked launcher and exported entry. Validate the module and input before narrowing. Reserve memory and stack. Exclude reachable traps, bad indirect calls and partial imports. |
 | T2 | JS ES module | Export functions from a self-contained `.mjs`. Bound buffers and indices, avoid recursion on the host stack and check conversions and exceptions at the input boundary. |
 | T3 | EVM bytecode | Specify the fork, deployment and call inputs. Check code size, valid stack use, memory expansion, all exits and gas for deployment and execution. State how callers can enforce the bound. |
 
@@ -281,7 +274,7 @@ observations used by the computation. Include error values in the result
 encoding. A proof about the IR needs a separate argument that each
 emitted program implements that IR.
 
-Investigate a transparent STARK with hash commitments and
+Investigate a transparent small-field STARK with hash commitments and
 [FRI](https://doi.org/10.4230/LIPIcs.ICALP.2018.14) for low-degree
 testing. Encode the initial state, transitions, memory consistency,
 halt, padding and output as algebraic constraints. A static step bound
@@ -297,14 +290,15 @@ against the intended quantum adversary, including any Fiat-Shamir
 transform. Random rows and salted leaves alone leave those arguments
 open. See [A note on adding zero-knowledge to STARKs](https://eprint.iacr.org/2024/1037.pdf).
 
-Compare a small-field design with a fresh implementation and any
-available research prototypes. Reject altered program hashes, inputs,
-outputs, steps, memory records and padding in tests. Tests alone
-cannot establish the security properties. S0 ships no prover or verifier.
+Start with an independent off-chain verifier. Reject altered program
+hashes, inputs, outputs, steps, memory records and padding in tests.
+Study the feasibility of an EVM verifier under the same proof profile
+and R1. See the [separate arguments and checks](EXECUTION.md). S1
+ships no prover or verifier.
 
 ## 9. Agent surface and adoption (R9)
 
-At S0 the [README table](../README.md#when-to-use-purview-lang)
+At S1 the [README table](../README.md#when-to-use-purview-lang)
 and [agent guide](../AGENTS.md) describe what runs. The following
 work belongs to later slices.
 
@@ -312,11 +306,24 @@ work belongs to later slices.
 |---|---|
 | Write and repair | One canonical form per operation. `langc fmt` is idempotent and preserves meaning. `langc check --json` gives locations, fix hints and counts for `parsed`, `typed` and `laws_discharged`, including on refusal. |
 | Learn | Publish a `SKILL.md` with name and description in frontmatter, when to use the language and three to five graded examples. Run each example in the gate. |
-| Query and verify | Write `langc mcp` in C compiled by TinyCC. Expose focused queries and one useful check, such as verifying a page law for a supplied example. Document inputs, limits, error results and what success proves. |
+| Query and verify | Write `langc mcp` in C compiled by TinyCC. Expose focused queries. Design the first paid tool around a supplied page and its certified coverage. |
 | Compare | Use the same task, input, result, checks and tokenizer for purview-lang, Python and Rust. Publish programs, versions, counts and the cost of a failed check and repair. |
 | Discover | Prepare a public MCP registry entry, an OpenAPI description, x402 discovery material and short usage examples. Explain which verification work is available. |
 | Fund | Add `.github/FUNDING.yml` and `funding.json`. For a project site prepare `llms.txt` and, where useful, `.well-known/ai-donate.json`. Explain where funds go and whether agent payments are welcome. |
-| Charge per use | For an approved paid endpoint, put the price in the HTTP 402 response. Start at USD 0.01 to 0.20 per use, with a separately justified rate for heavier verification. Check price discovery and the receipt before doing paid work. |
+| Charge per use | Model a price of USD 0.01 per page and coverage call in the HTTP 402 fixture. Check the price and receipt with synthetic data only. |
+
+Proposed tool contract for S12 and S13. Accept a trusted mode and
+root, claim, request bounds, proof data and a finite receiver.
+Validate the size profile and supported verification interface first.
+Return either a typed refusal or the exact certified interval, checked
+rows, continuation and receiver after replacing **only** that interval.
+State the trust assumptions. If a wire decoder or authenticator is
+missing, refuse a raw proof. A model fixture must say what was assumed.
+Publish example limits on bytes, rows, work and output before charging
+could be considered. Test an idempotent retry with a mock receipt
+binding the request digest, profile, price and outcome. Reject a
+changed request or stale receipt. No deployment, listing or payment
+is authorized here.
 
 Keep human support such as GitHub Sponsors primary. Measure use,
 verification cost, success, repeat traffic and payments before a
@@ -338,75 +345,63 @@ paid listings and fundraising campaigns are separate decisions.
 - Run the full gate before handoff. Keep passing examples, expected
   refusals and target comparisons separate in the report.
 - Preserve the design verbatim. Use plain English and ASCII hyphens
-  in new text. Sign off commits with `git commit -s`. Keep subsequent
-  slices staged unless publication is requested.
+  in new text. Stage only the current slice. Commit or push only on
+  separate authorization. Use `git commit -s` without co-author or
+  generated-by trailers for an authorized commit.
 
 ## 11. Slices
 
 | Slice | Work and exit check |
 |---|---|
 | S0 | Scaffold with `tcc-wasm`, preserve the design, publish this plan and the two guides, and pass the sample gate. |
-| S1 | Settle section 12. Fill `SPEC.md` and `probe/CAPABILITY.md`. Record the twist and safety probes, counterexamples and any limits. |
-| S2 | Check the Dedekind engine, twist, paths, Glue, composition, transport, higher inductive types and R1 refusals. |
-| S3 | Exercise the database, updates, queries and atomic rollback, including a same-type change that breaks a proof. |
-| S4 | Implement design sections 1 and 2. Check the view and patch laws. |
+| S1 | Record the twelve decisions, specification, host results, model checks and open obligations. |
+| S2 | Ported the kernel (`src/kernel/`, `kernel/prelude.lang`, `build/langc`) with directed graph maps, Dedekind paths, mixed substitution, Glue, checked `ua`/univalence, `hcomp`, `transp`, fixed HITs (`Coeq`, `Trunc`, `SetTrunc`), S3 evidence hooks and bounded scalar R1 refusals. Target emission remains refused. See [INTERVALS.md](INTERVALS.md) and [VALIDATION.md](VALIDATION.md). |
+| S3 | Implemented [portable program records and transactions](TRANSACTIONS.md), replay without ordinary dependent checks, closure checks for changed types, queries, rename, rollback, recovery, verification and export. See [validation](VALIDATION.md). |
+| S4 | Implement design sections 1 and 2. Check view and patch laws generally and introduce mode-indexed Ethereum types alongside them. |
 | S5 | Add cells, duals and the quotient former. Check design section 3, including the moving action and finite observer. |
-| S6 | Check the common IR, bounds and first Wasm executable against the evaluator. |
+| S6 | Check the common IR, bounds and first Wasm executable with its launcher against the evaluator. |
 | S7 | Add design sections 4 and 5. Check both modes, roots, differences, rebase and range replacement. |
-| S8 | Add design sections 6 to 8. Test claims, boundaries, world transitions, publication and page stability. Track unproved correspondence claims explicitly. |
+| S8 | Model design sections 6 to 8 and check a finite-map verifier, world transitions and page stability. Keep the wire and persistence abstract. Track unproved correspondence claims. |
 | S9 | Compare the JS ES module with the evaluator and Wasm. |
 | S10 | Compare EVM bytecode with the same cases and check its gas and stack bounds. |
-| S11 | Build and test the execution constraints, prover and verifier. Report open soundness and privacy obligations separately. |
+| S11 | Build and test the small-field STARK, off-chain verifier and execution constraints. Study EVM verifier feasibility. Report quantum soundness and privacy separately. |
 | S12 | Exercise the formatter, JSON checks, Skill, TinyCC MCP server and token comparison. |
 | S13 | Validate discovery and funding metadata, prepare listings and define how to measure use. |
 
-## 12. S1 questions
+## 12. S1 decisions
 
-The suggestions above are open for decision. Record the answers and
-their consequences in `SPEC.md`.
+The user settled all twelve questions on 2026-12-13 Pacific time.
+These decisions govern [the specification](../SPEC.md#9-decisions-and-remaining-limits).
+Detailed algorithms and concrete profiles still need their slice checks.
 
-1. Does "twisted interval" mean the pair construction in section 2.2
-   or a different construction such as directed twisted cubes? Which
-   pairs and face restrictions should the syntax allow?
-2. Does "bidirectional observation" mean the two-sided action of
-   `M x M^op` in section 2.3? Which observations should the dual expose?
-3. Is the Dedekind and twist choice specific to purview-lang, or should
-   it inform the baseline for future designs? Keep this work local.
-4. May the quotient former take `key` and `classify` as value parameters?
-   How should it expose the finite image and coexist with the full
-   history quotient when values are unbounded?
-5. May a loader refuse to start if declared resources are unavailable?
-   How must an EVM caller supply gas? Must all modeled errors use return
-   data, or is a deliberate revert carrying a value permitted?
-6. Should SHA-256 and Keccak-256 be primitives or ordinary definitions?
-   Which hash should identify stored definitions? Compare these two
-   with the Poseidon2 choice in errand-lang.
-7. Should design sections 6 to 8 stop at the model, include an executable
-   verifier on finite maps, or include the wire codec as well?
-8. Which non-lattice proof route should S11 investigate first? Compare
-   the docket-lang test approach with a small-field STARK or another
-   proposal. Is an EVM verifier contract in scope?
-9. Should the Agda companions remain external references for later
-   slices, or should a later slice include them with permission?
-10. Should the Wasm executable use a launcher or a WASI command entry?
-11. Should the first laws use one general value type and specialize
-    to bytes for MerkleDB, or start with mode-indexed Ethereum values?
-12. Which verification task should agents try first? Should it run as
-    an MCP tool or a paid endpoint, and at what price if paid?
+| Question | Ruling and consequence |
+|---|---|
+| Q-S1-1. Which twist, terms and faces? | Use dimension-preserving graph maps for directed twisted cubes. Use endpoint faces, unions, intersections and overlap checks. Keep Dedekind equality paths separate. Prove the interaction in S2. |
+| Q-S1-2. Which observations? | Use the two-sided action of `M x M^op` for both. Bound executable observations of the productive dual. |
+| Q-S1-3. Future designs? | Recommend the choice for review. Change only Purview here. |
+| Q-S1-4. Which observer parameters and classes? | Admit value parameters. Require a checked reachable image, witnesses and inverse laws for a map back. Keep full Hist over all inputs separate from finite observation. |
+| Q-S1-5. How does R1 treat resources and errors? | Allow pre-entry refusal. Require the caller's gas bound. Return errors as data. Exclude deliberate reverts. |
+| Q-S1-6. Which hashes? | Supply bounded, checked SHA-256 and Keccak-256 primitives. Hash immutable definition records with Poseidon2. |
+| Q-S1-7. How far do D6 to D8 go? | Model them and implement a finite-map verifier. Keep wire decoding and persistence abstract. |
+| Q-S1-8. Which proof route? | Study a transparent small-field STARK with FRI, off-chain verification and EVM verifier feasibility. Require separate quantum soundness and privacy arguments. |
+| Q-S1-9. Include Agda? | Keep both companions external in later slices. |
+| Q-S1-10. Which Wasm entry? | Use a checked launcher and an export. |
+| Q-S1-11. When do mode families enter? | Start in S4 alongside the shared proofs over general values. |
+| Q-S1-12. Which first tool and price? | Design a paid page and coverage check at USD 0.01 per call. No operational action. |
 
 ## 13. Sources
 
 - [An algebra of authenticated views](../design/DESIGN.md) gives the
   domain model. Its section 8 names the external companions
   `Firewood.agda` and `FirewoodExamples.agda` and describes the scope
-  of their checks. They are outside this seed.
-- The interval proposal follows [Cavallo and Sattler, LICS 2026](https://doi.org/10.4230/LIPIcs.LICS.2026.27).
-  See also [Pinyo's thesis](https://arxiv.org/abs/2307.01327) on the
-  directed alternative. The proposed monoid action is a separate choice.
+  of their checks. They remain external.
+- [Pinyo and Kraus](https://arxiv.org/abs/1902.10820) and
+  [Pinyo's thesis](https://arxiv.org/abs/2307.01327) give the directed
+  graphs. Compare [Cavallo and Sattler](https://doi.org/10.4230/LIPIcs.LICS.2026.27)
+  on the product alternative. See [the precise claims](INTERVALS.md).
+  The monoid action is a separate project decision.
 - The seed uses `lang-template` at `5265a2aad2a258bb0819714ec7e71cebdb663e59`.
   See [the kit guide](host/README.md) and [tool versions](../PIN).
-- For possible ports, inspect errand-lang at `6e2f63e`, especially
-  `src/front`, `domain/domain.lang`, `src/db`, `src/fmt.c`,
-  `src/check_json.c` and `src/mcp.c`. The local docket-lang test
-  protocol is an experiment. Its notes report no proof of quantum
-  soundness or quantum zero knowledge.
+- [Source comparisons](../probe/SOURCES.md) pin the kernel,
+  database and tooling candidates and distinguish the docket-lang
+  experiment from [S11 evidence](EXECUTION.md).

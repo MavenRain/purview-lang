@@ -1,0 +1,2 @@
+def Q := Coeq Unit Flag (fun u => flagNo) (fun u => flagYes)
+def wrong : Path Q (classOf Q flagNo) (classOf Q flagYes) := refl

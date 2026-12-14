@@ -1,0 +1,44 @@
+-- CCHM example 8, with fibres oriented from the target to the image.
+-- These are checked definitions. No new rule for ua or its transport.
+def idEquiv : (A : Type 0) -> Equiv A A :=
+  fun A => pack (fun x => x) (fun y =>
+    pack (pack y refl) (fun w (i : I) =>
+      pack (payload w @ i) (fun j => payload w @ (i /\ j))))
+
+def uaLine : (A B : Type 0) -> Equiv A B -> (i : I) -> Type 0 :=
+  fun A B e i => Glue B (on (at0 i) (via A e)
+    (on (at1 i) (via B (idEquiv B)) emptySys))
+def ua : (A B : Type 0) -> Equiv A B -> Path (Type 0) A B :=
+  fun A B e (i : I) => uaLine A B e i
+def along : (A B : Type 0) -> (e : Equiv A B) -> (x : A) ->
+  PathP (fun i => ua A B e @ i) x (witness e x) :=
+  fun A B e x (i : I) => glue (uaLine A B e i)
+    (on (at0 i) x (on (at1 i) (witness e x) emptySys)) (witness e x)
+def uaOut : (A B : Type 0) -> (e : Equiv A B) -> (i : I) -> (ua A B e @ i) -> B :=
+  fun A B e i x => unglue (uaLine A B e i) x
+
+-- Slide the start of transport along the dependent path. The last
+-- face forces the transport to return its argument.
+def uaBeta : (A B : Type 0) -> (e : Equiv A B) -> (x : A) ->
+  Path B (transp (fun i => ua A B e @ i) bot x) (witness e x) :=
+  fun A B e x (j : I) =>
+    transp (fun i => ua A B e @ (i \/ j)) (at1 j) (along A B e x @ j)
+
+-- Repeat at the next noncumulative level.
+def idEquiv1 : (A : Type 1) -> Equiv A A :=
+  fun A => pack (fun x => x) (fun y =>
+    pack (pack y refl) (fun w (i : I) =>
+      pack (payload w @ i) (fun j => payload w @ (i /\ j))))
+def uaLine1 : (A B : Type 1) -> Equiv A B -> (i : I) -> Type 1 :=
+  fun A B e i => Glue B (on (at0 i) (via A e)
+    (on (at1 i) (via B (idEquiv1 B)) emptySys))
+def ua1 : (A B : Type 1) -> Equiv A B -> Path (Type 1) A B :=
+  fun A B e (i : I) => uaLine1 A B e i
+def along1 : (A B : Type 1) -> (e : Equiv A B) -> (x : A) ->
+  PathP (fun i => ua1 A B e @ i) x (witness e x) :=
+  fun A B e x (i : I) => glue (uaLine1 A B e i)
+    (on (at0 i) x (on (at1 i) (witness e x) emptySys)) (witness e x)
+def uaBeta1 : (A B : Type 1) -> (e : Equiv A B) -> (x : A) ->
+  Path B (transp (fun i => ua1 A B e @ i) bot x) (witness e x) :=
+  fun A B e x (j : I) =>
+    transp (fun i => ua1 A B e @ (i \/ j)) (at1 j) (along1 A B e x @ j)

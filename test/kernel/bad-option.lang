@@ -1,0 +1,1 @@
+def wrong : Nat := option 1 (fun (x : Unit) => x) none

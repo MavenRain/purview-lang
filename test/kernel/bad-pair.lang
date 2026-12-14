@@ -1,0 +1,1 @@
+def bad : Option Unit := first (pair (some 42) unit)

@@ -1,0 +1,20 @@
+def price := 19
+def next := 20
+def alias := price
+def token : Fin 19 := 7
+def tagged : Fin price := token
+def choose := flagIf flagYes price next
+def underneath : (x : Nat) -> Path Nat (natSub x price) (natSub x 19) :=
+  fun x => refl
+def scoped : (i : I) -> Nat := fun i =>
+  hcomp Nat (on (at0 i) (fun j => price) emptySys) 19
+def viaAlias : Path Nat alias 19 := refl
+def recovered : Nat := option 0 (fun (n : Nat) => n) none
+def erased : AddFits price 23 := fits
+def answer : Nat := natAdd price 23 erased
+def diagonal : (d : D 1) -> (i : I) -> Nat := fun d i =>
+  hcomp Nat (on (both (d1 d 0) (at0 i)) (fun j => price) emptySys) 19
+def used := fun (e : D 2) (l : I) => diagonal (dmap e mx) (l /\ l)
+def turn : (a b : Nat) -> Prod Nat Nat := fun a b => pair a b
+def turnLaw : (x y : Nat) -> Path (Prod Nat Nat) (turn y x) (pair y x) :=
+  fun x y => refl

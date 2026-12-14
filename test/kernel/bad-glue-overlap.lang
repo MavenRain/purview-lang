@@ -1,0 +1,2 @@
+def wrong : (e : Equiv Unit Nat) -> (i j : I) -> Type 0 :=
+  fun e i j => Glue Nat (on (at1 i) (via Unit e) (on (at0 j) (via Nat (idEquiv Nat)) emptySys))

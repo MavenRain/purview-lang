@@ -1,0 +1,11 @@
+-- Reflexivity on a nonconstant discrete transport mentioning a schema
+-- inside an outer directed block must stay stuck, never abort with DIM_SORT.
+def Schema := (v : D 1) -> Nat
+def f0 : Schema := fun v => 0
+def f1 : Schema := fun v => 1
+def stuckRefl : (G : Schema -> Nat) -> (c : (u : D 1) -> Flag) -> (u : D 1) ->
+  (p : Path Flag flagYes (c u)) -> (x : Fin (G f0)) ->
+  Path (Fin (G (flagIf (p @ i1) f0 f1)))
+    (transp (fun i => Fin (G (flagIf (p @ i) f0 f1))) bot x)
+    (transp (fun i => Fin (G (flagIf (p @ i) f0 f1))) bot x) :=
+  fun G c u p x => refl

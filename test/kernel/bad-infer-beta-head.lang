@@ -1,0 +1,6 @@
+def f := fun (c : Flag) =>
+  flagIf c (fun (n : Nat) => (i : I) -> Nat) (fun (n : Nat) => (i : I) -> Nat)
+def badBetaHead : (c : Flag) ->
+  (x : (flagIf flagYes (f c) (f c)) 0) ->
+  (flagIf flagYes (f c) (f c)) 0 :=
+  fun c x => option x (fun z => z) none

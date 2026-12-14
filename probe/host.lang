@@ -1,0 +1,61 @@
+-- Errand driver. The checked program under test always goes to build/langc in Purview.
+
+def addSample : Prod Int Text -> Prod Int Text := fun (p : Prod Int Text) => (fun (i : Text) => pair (intAdd (first p) 1) "{second p}def sample{i} : Nat := {i}\n") (intToText (first p))
+
+def samples : Nat -> Text := fun (n : Nat) => second (fold addSample (pair 1 "") n)
+
+def column : Nat -> Text -> Text := fun (i : Nat) (line : Text) => option "" (fun (s : Text) => s) (listGet (textSplit "|" line) i)
+
+def arguments : Text -> Text -> List Bytes := fun (cmd dir : Text) => map (fun (arg : Text) => textToBytes (textReplace "@" dir arg)) (textSplit " " cmd)
+
+def containsText : Text -> Text -> Bool := fun (needle s : Text) => option false (fun (_ : Nat) => true) (textFind needle s)
+
+def expectedOutput : Text -> Text -> Text -> Bool := fun (expected out err : Text) => boolIf (textStartsWith "=" expected) (textEq expected "={textTrim out}") (containsText expected "{out}{err}")
+
+def matches : Text -> Text -> Nat -> Text -> Text -> Bool := fun (ec expected : Text) (code : Nat) (out err : Text) => boolAnd (textEq ec (intToText (natToInt code))) (boolAnd (containsText "\"verdict\": \"exit\"" err) (expectedOutput expected out err))
+
+def sampleLaw : Path (Prod Text Text) (pair (samples 0) (samples 2)) (pair "" "def sample1 : Nat := 1\ndef sample2 : Nat := 2\n") := refl
+
+def fieldsLaw : Path (Prod Text (List Bytes)) (pair (column 2 "step|0|ok|check") (arguments "a @/b" "tmp dir")) (pair "ok" (cons b"a" (cons b"tmp dir/b" nil))) := refl
+
+def verdictLaw : Path (Prod Bool (Prod Bool (Prod Bool Bool))) (pair (matches "0" "=42" 0 "42\n" "\"verdict\": \"exit\"") (pair (matches "0" "=42" 0 "142\n" "\"verdict\": \"exit\"") (pair (matches "1" "TYPE" 1 "" "TYPE \"verdict\": \"timeout\"") (matches "1" "TYPE" 0 "" "TYPE \"verdict\": \"exit\"")))) (pair true (pair false (pair false false))) := refl
+
+def allowed : Text -> Bool := fun (cmd : Text) => boolOr (textStartsWith "build/langc " cmd) (boolOr (textStartsWith "node test/run-wasm.mjs " cmd) (boolOr (textStartsWith "wasm-validate " cmd) (textStartsWith "wc -c " cmd)))
+
+def countOk : Int -> Bool -> Int := fun (n : Int) (okCase : Bool) => boolIf okCase (intAdd n 1) 0
+
+def onInt : Interrupt -> Script ExitCode := fun (_ : Interrupt) => exit ExitCode (exitCodeOf 130)
+
+def printData : Text -> Script Bool := fun (s : Text) => scriptBind (Result StdioErr Unit) Bool (writeStdout (textToBytes s)) (fun (r : Result StdioErr Unit) => scriptPure Bool (resultCase StdioErr Unit Bool (fun (_ : StdioErr) => false) (fun (_ : Unit) => true) r))
+
+def generate : Nat -> Script ExitCode := fun (n : Nat) => scriptBind Bool ExitCode (printData (samples n)) (fun (okWrite : Bool) => scriptPure ExitCode (boolIf okWrite (exitCodeOf 0) (exitCodeOf 1)))
+
+def small : Entry := entryOf 0 0 (generate 100) onInt
+
+def large : Entry := entryOf 0 0 (generate 1000) onInt
+
+def decode : Bytes -> Text := fun (b : Bytes) => option "INVALID_UTF8" (fun (s : Text) => s) (bytesToText b)
+
+def guard : Text := "python3 probe/guard.py --rss-mb 1024 --timeout 30 -- "
+
+def observed : Text -> Nat -> Text -> Text -> Prod Bool Text := fun (line : Text) (code : Nat) (out err : Text) => pair (matches (column 1 line) (column 2 line) code out err) "exit {intToText (natToInt code)}\nstdout: {out}\nstderr: {err}"
+
+def report : Text -> ProcResult -> Prod Bool Text := fun (line : Text) (r : ProcResult) => fold (fun (code : Nat) (out err : Bytes) => observed line code (decode out) (decode err)) (fun (sig : Nat) (out err : Bytes) => pair false "signal {intToText (natToInt sig)} {decode out} {decode err}") (fun (_ : FsErr) => pair false "spawn failed") (fun (out err : Bytes) => pair false "timeout {decode out} {decode err}") (pair false "output cap") r
+
+def stopRun : Script (Sum ExitCode Int) := scriptPure (Sum ExitCode Int) (inl (exitCodeOf 2))
+
+def logCase : Int -> Text -> Text -> Prod Bool Text -> Script (Sum ExitCode Int) := fun (n : Int) (line dir : Text) (p : Prod Bool Text) => scriptBind Bool (Sum ExitCode Int) (printData "\n{boolIf (first p) "PASS" "FAIL"} {column 0 line} expected {column 1 line} {column 2 line}\n{guard}{textReplace "@" dir (column 3 line)}\n{second p}\n") (fun (okWrite : Bool) => boolIf okWrite (scriptPure (Sum ExitCode Int) (inr (boolIf (intLt n 0) n (intSub (countOk n (first p)) (boolIf (first p) 0 1))))) stopRun)
+
+def runCase : Int -> Text -> Text -> Script (Sum ExitCode Int) := fun (n : Int) (line dir : Text) => boolIf (boolAnd (allowed (column 3 line)) (boolNot (textEq dir ""))) (option stopRun (fun (spec : CmdSpec) => scriptBind ProcResult (Sum ExitCode Int) (procRun spec b"") (fun (r : ProcResult) => logCase n line dir (report line r))) (cmdSpec (arguments "{guard}{column 3 line}" dir) (durationOf 40000000000) 16384 16384)) stopRun
+
+def doLine : Int -> Bytes -> Script (Sum ExitCode Int) := fun (n : Int) (line : Bytes) => scriptBind (List Bytes) (Sum ExitCode Int) argv (fun (args : List Bytes) => option stopRun (fun (dir : Bytes) => runCase n (decode line) (decode dir)) (listGet args 0))
+
+def step : Int -> StdinFrame -> Script (Sum ExitCode Int) := fun (n : Int) (f : StdinFrame) => fold (doLine n) stopRun f
+
+def finish : Int -> StdinEnd -> Script ExitCode := fun (n : Int) (e : StdinEnd) => scriptPure ExitCode (fold (boolIf (intLt 0 n) (exitCodeOf 0) (exitCodeOf 1)) (exitCodeOf 2) (fun (_ : Nat) => exitCodeOf 3) e)
+
+def main : Serve := serveOf 65536 0 (frameLines 2048) 256 (pack Int (pair 0 (pair step finish))) onInt
+
+def commandLaw : Path (Prod Bool (Prod Bool Bool)) (pair (allowed "build/langc check probe/kit/one.lang") (pair (allowed "node other.mjs") (allowed "langc check p.lang"))) (pair true (pair false false)) := refl
+
+def countLaw : Path (Prod Int (Prod Int Int)) (pair (countOk 0 true) (pair (countOk 4 false) (countOk 4 true))) (pair 1 (pair 0 5)) := refl

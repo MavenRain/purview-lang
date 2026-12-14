@@ -1,0 +1,2 @@
+def apply : ((d : D 1) -> Nat) -> (d : D 1) -> Nat := fun f d => f d
+def wrong := fun (v : (e : D 1) -> Nat) (d : D 1) => apply (fun e => v d) d

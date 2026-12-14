@@ -1,0 +1,2 @@
+family Box (A : Type 0) := box (contents : A)
+def one : Box Nat := box Nat 1

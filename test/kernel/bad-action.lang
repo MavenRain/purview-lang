@@ -1,0 +1,2 @@
+def wrong : (X Y : Type 0) -> (e : Equiv X Y) -> (z w : X) -> (i : I) ->
+  Path Y (uaOut X Y e i (along X Y e z @ i)) (witness e w) := fun X Y e z w i => refl

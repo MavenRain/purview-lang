@@ -1,0 +1,6 @@
+-- Pinned regressions with Purview's scalar and branch types.
+def partPair : Option Unit := first (pair none unit)
+def partPairR : Option Nat := second (flagIf flagNo (pair unit (some 1)) (pair unit none))
+def eitherInl : Unit := either (fun (x : Unit) => x) (fun (y : Option Unit) => unit) (inl unit)
+def optionNone : Unit := option unit (fun (x : Unit) => x) none
+def optionNoneId : Unit := option unit (fun x => x) none

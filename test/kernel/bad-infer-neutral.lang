@@ -1,0 +1,2 @@
+def hidden : (b : Flag) -> (flagIf b ((i : I) -> Nat) ((j : I) -> Unit)) ->
+  Nat := fun b z => first (pair 0 z)

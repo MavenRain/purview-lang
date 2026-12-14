@@ -1,0 +1,23 @@
+-- A coequalizer with two distinct points and a path between them.
+def Q := Coeq Unit Flag (fun u => flagNo) (fun u => flagYes)
+def lo := classOf Q flagNo
+def hi := classOf Q flagYes
+
+def out : (A : Type 0) -> (x y : A) -> Path A x y -> Q -> A :=
+  fun A x y p z => coeqInd Q (fun u => A)
+    (fun b => flagIf b y x) (fun a => p) z
+
+def ends : Path (Prod Q Q) (pair (link Q unit @ i0) (link Q unit @ i1))
+  (pair lo hi) := refl
+
+def act : (A : Type 0) -> (x y : A) -> (p : Path A x y) -> (i : I) ->
+  Path (Prod A (Prod A A))
+    (pair (out A x y p lo) (pair (out A x y p hi) (out A x y p (link Q unit @ i))))
+    (pair x (pair y (p @ i))) := fun A x y p i => refl
+
+-- Dependent elimination at the generic edge, with arbitrary methods.
+def motive : (P : Q -> Type 1) ->
+  (b : (x : Flag) -> P (classOf Q x)) ->
+  (c : (a : Unit) -> PathP (fun i => P (link Q a @ i)) (b flagNo) (b flagYes)) ->
+  (a : Unit) -> (i : I) -> Path (P (link Q a @ i))
+    (coeqInd Q P b c (link Q a @ i)) (c a @ i) := fun P b c a i => refl

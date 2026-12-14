@@ -1,0 +1,2 @@
+def bad : (A : Type 0) -> (x y : A) -> Path A x y :=
+  fun A x y => squash A (inc A x) (inc A y)

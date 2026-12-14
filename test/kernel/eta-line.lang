@@ -1,0 +1,3 @@
+def coerce : (A B : Type 0) -> (x : Prod A B) ->
+  Path (Prod A B) (transp (fun i => Prod A B) bot x)
+    (transp (fun i => Prod A B) bot (pair (first x) (second x))) := fun A B x => refl

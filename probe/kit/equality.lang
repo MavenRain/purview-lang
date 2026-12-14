@@ -1,0 +1,6 @@
+def move : (A : Type 0) -> (P : A -> Type 0) -> (x y : A) -> Eq A x y -> P x -> P y :=
+  fun (A : Type 0) (P : A -> Type 0) (x y : A) (e : Eq A x y) (v : P x) => transport P e v
+def two : Eq Nat 2 2 := refl
+def raised : Eq Nat (natAdd 2 1) 3 := cong (fun (n : Nat) => natAdd n 1) two
+def carried : Lot 3 := move Nat (fun (n : Nat) => Lot n) 3 3 refl (makeLot 3 91)
+def amount : Nat := lotPrice carried

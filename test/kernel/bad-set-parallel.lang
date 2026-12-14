@@ -1,0 +1,2 @@
+def S := SetTrunc Flag
+def bad := fun (x y : S) (p : Path S x y) (q : Path S y x) => squash2 Flag x y p q

@@ -1,0 +1,1 @@
+def wrong : Lot 4 := makeLot 3 250

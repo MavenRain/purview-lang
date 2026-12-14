@@ -1,0 +1,3 @@
+def bad : (n : Nat) -> (p : Path Nat n n) -> (x : AddFits n 1) ->
+  Path (AddFits n 1) (transp (fun i => AddFits (p @ i) 1) bot x) x :=
+  fun n p x => refl

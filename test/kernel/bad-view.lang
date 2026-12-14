@@ -1,0 +1,2 @@
+def noLookup : Map (Fin 256) Nat := fun k => some 0
+def wrong := noLookup 256

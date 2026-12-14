@@ -1,0 +1,1 @@
+def wrong : Nat := either (fun (x : Unit) => 1) (fun (y : Nat) => y) (inl 42)

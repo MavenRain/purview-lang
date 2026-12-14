@@ -1,0 +1,4 @@
+def f := fun (c : Flag) =>
+  flagIf c (fun (n : Nat) => (i : I) -> Nat) (fun (n : Nat) => (i : I) -> Nat)
+def badProd : (c : Flag) -> (x : f c 0) -> f c 0 :=
+  fun c x => first (pair (option x (fun z => z) none) 0)

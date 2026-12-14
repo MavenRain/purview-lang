@@ -1,0 +1,61 @@
+-- Typed eta congruence through constructors, eliminators and reductions.
+def someCong : (f : Nat -> Nat) ->
+  Path (Option (Nat -> Nat)) (some f) (some (fun x => f x)) :=
+  fun f => refl
+
+def sumCong : (f : Nat -> Nat) -> (g : Unit -> Unit) ->
+  Path (Prod (Sum (Nat -> Nat) (Unit -> Unit)) (Sum (Nat -> Nat) (Unit -> Unit)))
+    (pair (inl f) (inr g))
+    (pair (inl (fun x => f x)) (inr (fun y => g y))) :=
+  fun f g => refl
+
+def listCong : (f : Nat -> Nat) ->
+  Path (List (Nat -> Nat)) (cons f nil) (cons (fun x => f x) nil) :=
+  fun f => refl
+
+def ifCong : (b : Flag) -> (f g : Nat -> Nat) ->
+  Path (Nat -> Nat) (flagIf b f g) (flagIf b (fun x => f x) (fun x => g x)) :=
+  fun b f g => refl
+
+def projCong : (b : Flag) -> (f g : Nat -> Nat) ->
+  Path (Nat -> Nat)
+    (first (flagIf b (pair f 0) (pair g 0)))
+    (first (flagIf b (pair (fun x => f x) 0) (pair g 0))) :=
+  fun b f g => refl
+
+def splitCong : (h1 : Nat -> Nat) -> (h2 : Unit -> Nat) -> (s : Sum Nat Unit) ->
+  (o : Option Nat) ->
+  Path (Prod Nat Nat)
+    (pair (either h1 h2 s) (option 0 h1 o))
+    (pair (either (fun x => h1 x) (fun y => h2 y) s) (option 0 (fun x => h1 x) o)) :=
+  fun h1 h2 s o => refl
+
+def splitStepCong : (h : (Nat -> Nat) -> Nat) -> (f : Nat -> Nat) ->
+  Path Nat (option 0 h (some f)) (option 0 h (some (fun x => f x))) :=
+  fun h f => refl
+
+def listIndCong : (step : Nat -> List Nat -> Nat -> Nat) -> (xs : List Nat) ->
+  Path Nat
+    (listInd Nat (fun ys => Nat) 0 step xs)
+    (listInd Nat (fun ys => Nat) 0 (fun a t ih => step a t ih) xs) :=
+  fun step xs => refl
+
+def listStepCong : (step : (Nat -> Nat) -> List (Nat -> Nat) -> Nat -> Nat) ->
+  (f : Nat -> Nat) -> (xs : List (Nat -> Nat)) ->
+  Path Nat
+    (listInd (Nat -> Nat) (fun ys => Nat) 0 step (cons f xs))
+    (listInd (Nat -> Nat) (fun ys => Nat) 0 step (cons (fun x => f x) xs)) :=
+  fun step f xs => refl
+
+def setCong : (f : Nat -> Nat) ->
+  Path (SetTrunc (Nat -> Nat)) (setInc (Nat -> Nat) f) (setInc (Nat -> Nat) (fun x => f x)) :=
+  fun f => refl
+
+def QFn := Coeq Unit (Nat -> Nat) (fun u x => x) (fun u x => x)
+def coeqStepCong : (b : (Nat -> Nat) -> Nat) ->
+  (c : (u : Unit) -> Path Nat (b (fun x => x)) (b (fun x => x))) ->
+  (f : Nat -> Nat) ->
+  Path Nat
+    (coeqInd QFn (fun z => Nat) b c (classOf QFn f))
+    (coeqInd QFn (fun z => Nat) b c (classOf QFn (fun x => f x))) :=
+  fun b c f => refl

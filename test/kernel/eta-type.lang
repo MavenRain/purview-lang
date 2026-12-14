@@ -1,0 +1,9 @@
+def Box : Type 0 := Sigma (n : Nat) Nat
+def pairEta : (x : Box) -> Path Box x x ->
+  Path Box (pack (witness x) (payload x)) x := fun x p => p
+
+def functionEta : (A B : Type 0) -> (f : A -> B) -> Path (A -> B) f f ->
+  Path (A -> B) f (fun x => f x) := fun A B f p => p
+
+def familyEta : (F : (i : I) -> Type 0) -> (x : F i0) -> (y : F i1) ->
+  PathP F x y -> PathP (fun i => F i) x y := fun F x y p => p

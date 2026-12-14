@@ -1,42 +1,91 @@
-# Working on purview-lang at S0
+# Working on purview-lang at S3
 
-Only the arithmetic sample in `domain/` runs. Use the
+`build/langc` combines the S2 kernel and scalar evaluator with the
+S3 checked program database. TinyCC builds it from `src/kernel/`,
+`src/db/` and `kernel/prelude.lang`. The S1 sample kit
+remains isolated under `build/kit/build/langc` (`make kit`). Use the
 [README table](README.md#when-to-use-purview-lang) to decide when this
 checkout helps. Keep [the design](design/DESIGN.md) byte for byte.
 Use plain English and ASCII hyphens in other text.
 
-## Commands at S0
+## Current commands
 
-Run these from the repository root. Use the local `build/langc` for the
-kit. A compiler on your search path may belong to a different language.
-See [PIN](PIN) and the [host guide](docs/host/README.md).
+Run these from the repository root. Use the local `build/langc`. A
+compiler on your search path may belong to a different language. See
+[PIN](PIN), [the kernel notes](docs/INTERVALS.md) and [validation](docs/VALIDATION.md).
 
 | Command | Expected result |
 |---|---|
-| `make build` | TinyCC builds `build/langc` and `build/fronttool`. |
-| `build/langc check examples/entries.lang` | The sample checks and prints `ok`. |
-| `build/langc eval examples/entries.lang addPrice 19 23` | The evaluator prints `42`. |
-| `build/langc build examples/entries.lang -o build/entries.wasm` | The compiler writes a Wasm module. |
-| `node test/run-wasm.mjs build/entries.wasm addPrice 19 23` | The Wasm export prints `42`. |
-| `make check` | The full kit gate exits with status 0. Run it before handoff. |
+| `make build` | Check the pinned SQLite sources with `gzip` and `shasum`, embed the prelude and build `build/langc`. |
+| `build/langc check test/kernel/action.lang` | The checker verifies D3 `actionComputes` and `d3Computes` and prints `ok`. |
+| `build/langc evidence test/kernel/support.lang tagged` | Prints the in-memory S3 conversion dependency summary for `tagged`. |
+| `build/langc certify test/kernel/entries.lang plus` | Prints the `scalar-v1` step, frame and byte certificate for `plus`. |
+| `build/langc eval test/kernel/entries.lang plus 19 23` | Validates inputs and prints `ok some 42` (`18446744073709551615 1` prints `ok none`). |
+| `build/langc eval-hex test/kernel/entries.lang plus 0x00000000000000130000000000000017` | Validates canonical hex bytes and prints `0x0001000000000000002a`. |
+| `make check-kernel` | Runs `maps`, `machine`, `evidence` and all 210 CLI cases (69 accepted, 141 refused). |
+| `make check-db` | Runs wire vectors, replay, store, transactions, integrity, rename, isolation, the S2 corpus and database CLI cases. |
+| `make check-sanitize` | Runs the kernel and database suites under Clang ASan and UBSan, including SQLite. |
+| `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `kit` and `check-dashes`. Exits 0. Run before handoff. |
 
-The kit allows traps. Keep its expected traps in the comparison until
-the safety checker replaces them with checked outcomes or refusals.
-Report failures with the exact input, expected result and observed result.
+`build/langc` enforces R1 refusals and refuses target emission
+(`build`, `js`, `evm`, `ir`, `abi` exit 1 with `REFUSE_TARGET`) until
+S6, S9 and S10. The isolated S1 kit (`make kit`) still permits traps
+and compares matching traps as a baseline only. Report failures with
+the exact input, expected result and observed result.
+
+## Program database
+
+Use `build/langc [--db PATH] [--tx ID] COMMAND`. The default file is
+`purview.db`. A writer accepts a unique transaction ID of 1 to 64 ASCII
+letters, digits, underscores, periods or hyphens. Choose one before
+submitting if a process could lose its reply. With no ID the compiler
+generates one. Reads and exports take no `--tx`.
+
+| Command | Effect |
+|---|---|
+| `add FILE` | Create or extend a store with fresh checked definitions. |
+| `update FILE` | Replace existing definitions in dependency order. Include the whole affected closure when a result type changes. |
+| `rename OLD NEW` | Change an active program name. References follow its slot. |
+| `query details NAME` | Return definition and type hashes, obligation flags and checked status. |
+| `query type NAME` | Show the resolved result type. Displayed locals use fresh numbers. |
+| `query evidence NAME` | Show the stored body, type, source location, premise counts, rules and face masks. |
+| `query references NAME` | List direct references. `support` includes premises and `unfolds` lists the dynamic subset. |
+| `query callers NAME` | List direct callers. `dependents` follows all dependency edges transitively. |
+| `query signature 'Nat -> Flag'` | Match a canonical type in this snapshot, including prelude definitions. |
+| `query transaction ID` | Resolve a committed ID to its generation and root before retrying. |
+| `verify` | Check the store, history links, active proofs and obligations. |
+| `export NEW_PATH` | Verify and write one settled, portable file. The destination must be new. |
+
+In a name query, an unambiguous active 64-digit lowercase hash also
+works. For `add` and `update` append any number of `--test NAME`,
+`--contract NAME` or `--proof NAME` pairs for submitted definitions.
+Bits 1 and 2 require a closed `Flag` evaluating to `flagYes`. Bit 4
+requires a path or arithmetic proof. Flags persist across edits.
+Proof checking applies to every declaration, including unflagged ones.
+Use `export` to move a live store. Keep the WAL and shared memory with
+the working file. See [transactions](docs/TRANSACTIONS.md) for trust,
+resource and concurrency limits.
+
+## Evidence
+
+Read [the specification](SPEC.md), [S1 decisions](docs/PLAN.md#12-s1-decisions),
+[the interval rules](docs/INTERVALS.md), [validation](docs/VALIDATION.md)
+and [the S1 probes](probe/CAPABILITY.md) before changing the kernel.
+Keep probe and sanitizer outputs in fresh temporary directories outside
+this tree. Inspect the guard verdict as well as the command exit.
+Follow [the slice rules](docs/PLAN.md#10-rules-for-each-slice).
 
 ## Planned commands and checks
 
-The following work is in [the plan](docs/PLAN.md). Use the table above
-for commands that work in this seed.
+The following work belongs to later slices in [the plan](docs/PLAN.md).
 
 | Slice | Planned work |
 |---|---|
-| S1, S2 | Settle the questions, fill the specification, probe the host and extend the checker to reject unsafe programs. |
-| S3 | Use `langc add`, `langc update` and `langc rename` for transactions. Ask `langc query` for types, callers, dependents or a signature match. |
-| S4, S5 | Check the view and patch laws, history quotient and finite observations. |
-| S6 to S10 | Build Wasm first. Add roots, rebase, verified pages and commands, then compare JS and EVM results. |
-| S11 | Check execution proofs against the common machine and document any remaining security assumptions. |
-| S12 | Add `langc fmt`, `langc check --json`, a Skill and `langc mcp`. |
-| S13 | Prepare discovery and funding information. |
+| S4, S5 | Authenticated view and patch laws, mode-indexed Ethereum types, cell signatures, productive duals and the finite observational quotient former. |
+| S6 to S10 | Common IR, checked Wasm launcher and export, roots, rebase, finite-map verifier, completed commands, then JS ES module and EVM bytecode comparisons. |
+| S11 | Post-quantum STARK/FRI execution proofs against the common machine and separate soundness and privacy arguments. |
+| S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |
+| S13 | Discovery, funding metadata and synthetic USD 0.01 page-check fixtures. |
 
 Support [MavenRain on GitHub Sponsors](https://github.com/sponsors/MavenRain).

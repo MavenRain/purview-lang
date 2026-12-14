@@ -1,0 +1,3 @@
+reuse-block|1|DIM_SORT|build/langc check test/kernel/bad-context.lang
+dependent-block|1|DIM_SORT|build/langc check test/kernel/bad-dependent-context.lang
+directed-schema|0|=ok|build/langc check test/kernel/directed-schema.lang

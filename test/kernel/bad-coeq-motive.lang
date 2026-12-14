@@ -1,0 +1,3 @@
+def Q := Coeq Unit Flag (fun u => flagNo) (fun u => flagYes)
+def bad := coeqInd Q (fun (z : Flag) => Unit)
+    (fun b => unit) (fun u => refl) (classOf Q flagNo)

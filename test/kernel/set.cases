@@ -1,0 +1,6 @@
+set|0|=ok|build/langc check test/kernel/set.lang
+outer-boundary|1|PATH_BOUNDARY|build/langc check test/kernel/bad-set-outer.lang
+inner-boundary|1|PATH_BOUNDARY|build/langc check test/kernel/bad-set-inner.lang
+set-missing|1|TYPE_ARITY|build/langc check test/kernel/bad-set-missing.lang
+no-global-uip|1|TYPE_REFL|build/langc check test/kernel/bad-set-local.lang
+parallel|1|TYPE_MISMATCH|build/langc check test/kernel/bad-set-parallel.lang

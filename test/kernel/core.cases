@@ -1,0 +1,8 @@
+foundations|0|=ok|build/langc check test/kernel/foundations.lang
+paths|0|=ok|build/langc check test/kernel/paths.lang
+pair|1|TYPE_MISMATCH|build/langc check test/kernel/bad-pair.lang
+component|1|TYPE_REFL|build/langc check test/kernel/bad-eta.lang
+stale|1|TYPE_REFL|build/langc check test/kernel/bad-refl.lang
+implicit|1|TYPE_MISMATCH|build/langc check test/kernel/bad-index.lang
+end|1|PATH_BOUNDARY|build/langc check test/kernel/bad-end.lang
+sort|1|DIM_SORT|build/langc check test/kernel/bad-sort.lang

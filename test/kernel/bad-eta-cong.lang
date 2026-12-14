@@ -1,0 +1,3 @@
+def wrong : (f : Nat -> Nat) ->
+  Path (Option (Nat -> Nat)) (some f) (some (fun x => 0)) :=
+  fun f => refl

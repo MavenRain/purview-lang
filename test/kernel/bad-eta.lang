@@ -1,0 +1,2 @@
+def Box : Type 0 := Sigma (n : Nat) Nat
+def wrong : (s : Box) -> Path Box (pack (witness s) 0) s := fun s => refl

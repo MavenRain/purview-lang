@@ -5,3 +5,7 @@ __pycache__/
 .kanon-exec/
 .kanon-wait/
 .kanon-replies/
+/purview.db
+/purview.db-shm
+/purview.db-wal
+/purview.db-journal

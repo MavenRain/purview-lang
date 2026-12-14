@@ -1,0 +1,3 @@
+def cap : (A B : Type 0) -> (x : Prod A B) ->
+  Path (Prod A B) (hcomp (Prod A B) emptySys x)
+    (hcomp (Prod A B) emptySys (pair (first x) (second x))) := fun A B x => refl

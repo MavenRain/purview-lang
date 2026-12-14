@@ -1,0 +1,3 @@
+univalence|0|=ok|build/langc check test/kernel/univalence.lang
+upper|0|=ok|build/langc check test/kernel/univalence1.lang
+no-contraction-shortcut|1|TYPE_REFL|build/langc check test/kernel/bad-contraction.lang

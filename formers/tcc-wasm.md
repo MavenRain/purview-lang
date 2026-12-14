@@ -1,15 +1,56 @@
-# TinyCC Wasm realization
+# TinyCC realization (S2 kernel and S1 kit baseline)
 
-Paths below are relative to this host kit, or to the root of a generated
-language. The template's `formers/FORMERS.md` gives the host-neutral laws.
-`src/front/check.c` lines are rows of the builtin table. `src/front/lower.c`
-lines are the lowering to the IR.
+Paths are relative to the Purview root. [FORMERS.md](FORMERS.md)
+gives the host-neutral F1 to F15 laws.
 
-DONE means: `langc check` accepts the former, `langc eval` computes it,
-and `langc build` lowers it to Wasm when its value is first-order at run
-time. Types and universes erase on Wasm. Proof contents erase, while their trap flags remain.
+At S2, `build/langc` (`src/kernel/`, `kernel/prelude.lang`) is the
+Purview kernel and R1 scalar evaluator. It checks programs and evaluates
+certified straight-line scalar entries without traps. It refuses target
+emission (`build`, `js`, `evm`, `ir`, `abi` return `REFUSE_TARGET`)
+until S6, S9 and S10. The S1 Wasm sample kit remains isolated under
+`build/kit/build/langc` (`make kit`, `src/front/`, `src/wasm.c`) for
+baseline comparison only; that kit still permits arithmetic traps.
 
-| ID | Former | Status | Where | Evidence |
+## S2 Purview kernel (build/langc)
+
+For CHECKED entries, `build/langc check` type-checks and converts the
+former in `src/kernel/`. SCALAR entries also certify and run through
+`build/langc certify`, `eval` and `eval-hex` (`src/kernel/profile.c`,
+`src/kernel/machine.c`) with pre-entry validation and no traps.
+
+| ID | Former or S2 extension | S2 kernel status | Where | Evidence |
+|---|---|---|---|---|
+| F1 | Product (`Prod`, `pair`, `first`, `second`) | CHECKED with eta and projection fallback; refused at scalar entry | `src/kernel/check.c:630,639,651`, `src/kernel/eval.c:260` | `test/kernel/{foundations,elab,eta-cong}.lang`, `test/kernel/refuse.cases` |
+| F2 | Coproduct (`Sum`, `inl`, `inr`, `either`) | CHECKED with branch-domain fallback and typed congruence; refused at scalar entry | `src/kernel/check.c:368,630,662`, `src/kernel/eval.c:315` | `test/kernel/{foundations,elab,eta-cong}.lang`, `test/kernel/elab.cases` |
+| F3 | Option (`Option`, `none`, `some`, `option`) | CHECKED; `Option Nat` output is SCALAR | `src/kernel/check.c:368,630,662`, `src/kernel/profile.c:24`, `src/kernel/machine.c:11` | `test/kernel/{foundations,words,entries,eta-cong}.lang`, `test/kernel/{run,codec}.cases` |
+| F4 | List (`List`, `nil`, `cons`, `listInd`) | CHECKED with dependent elimination (`listInd`); refused at scalar entry | `src/kernel/check.c:559,622,630`, `src/kernel/eval.c:150,342` | `test/kernel/{view,eta-cong}.lang`, `test/kernel/view.cases` |
+| F5 | Monad `pure/map/bind` | OPEN for S4/S5 (S2 provides core types and eliminators; cell monads and duals belong to S5) | `SPEC.md#4-structures` | S1 comparison kit only (`make kit`) |
+| F6 | Algebra `fold` | PARTIAL: structural `listInd` and fixed HIT eliminators CHECKED; general cell folds belong to S5 | `src/kernel/check.c:559`, `src/kernel/hit.c:63` | `test/kernel/{view,coeq,prop,set}.lang` |
+| F7 | Algebra `unfold` | OPEN for S5 (requires checked productivity and demand bounds) | `SPEC.md#4-structures` | `test/kernel/bad-demand.lang` refused |
+| F8 | Filter | OPEN for S4 (definable over `listInd`; D1 slices belong to S4) | `SPEC.md#6-core-operations` | S1 comparison kit only (`make kit`) |
+| F9 | Non-dependent Pi | CHECKED with eta; first-order scalar entries are SCALAR; higher-order entries refused | `src/kernel/check.c:183,215`, `src/kernel/profile.c:100` | `test/kernel/{foundations,entries,eta-cong}.lang`, `test/kernel/refuse.cases` |
+| F10 | Dependent Pi | CHECKED over guest types, `I` and `D n` (one directed block); dependent scalar entry layout refused | `src/kernel/check.c:183,215`, `src/kernel/core.c:180`, `src/kernel/profile.c:103` | `test/kernel/{mixed,substitute,view,action,entries}.lang` |
+| F11 | Sigma | CHECKED with `pack`, `witness`, `payload` and eta | `src/kernel/check.c:215,639,651`, `src/kernel/eval.c:260` | `test/kernel/{foundations,eta-type,view,univalence}.lang` |
+| F12, F13 | Computational `Path` and `PathP` (replaces kit `Eq`) | CHECKED over Dedekind `I`, `/\`, `\/`, `@`, `refl`, `hcomp`/`hcompBack`, `transp`/`transpBack`; no interval reversal | `src/kernel/dim.c:155`, `src/kernel/check.c:276,529`, `src/kernel/kan.c:153` | `test/kernel/{paths,kan,twisted,view,action}.lang`, `test/kernel/kan.cases` |
+| F14 | Universes | CHECKED: noncumulative `Type 0` and `Type 1`, plus internal top (`2`) and external (`3`) classifiers; no `Type 2` term | `src/kernel/check.c:50,733,761`, `src/kernel/core.c:53` | `test/kernel/{universe-infer,univalence,univalence1}.lang`, `test/kernel/inference.cases` |
+| F15 | Indexed families | PARTIAL: guest `family` refused (`REFUSE_DATA`); checked builtins `Fin`, `Map`, `NonZero`, `AddFits`, `MulFits`; mode families start in S4 | `src/kernel/check.c:398,783`, `src/kernel/eval.c:149` | `test/kernel/{words,view,kan.cases}`, `probe/kit/families.lang` |
+| S2-Dir | Directed twisted cubes (`D 0..6`, `dmap`, `vertex`, `dtable`, `d0`, `d1`) | CHECKED by dimension-preserving graph maps; separate from `I`; no reversal, swap, diagonal or bad projection | `src/kernel/dim.c:15,176,194`, `src/kernel/check.c:127,437` | `test/kernel/maps.c`, `test/kernel/{mixed,twisted,substitute,glue}.lang`, `test/kernel/{maps,thinning}.cases` |
+| S2-Glue | `Equiv`, `Glue`, `via`, `glue`, `unglue`, `ua`, `along`, `uaBeta` | CHECKED at levels 0 and 1; `ua`, `along`, `uaBeta` are checked prelude definitions, not axioms | `src/kernel/check.c:580`, `src/kernel/kan.c:120,154`, `kernel/prelude.lang` | `test/kernel/{glue,ua,univalence,univalence1,action}.lang`, `test/kernel/{glue,univalence,d3}.cases` |
+| S2-HIT | Fixed HITs (`Coeq`, `Trunc`, `SetTrunc`) | CHECKED with dependent motives, boundary coherence and local truncation only; finite quotient former belongs to S5 | `src/kernel/hit.c:63,118,160` | `test/kernel/{coeq,prop,set}.lang`, `test/kernel/{coeq,prop,set}.cases` |
+| S2-R1 | Bounded total arithmetic and scalar machine | CHECKED and SCALAR: `natAdd`/`natMul` require `AddFits`/`MulFits`; `checkedAdd`/`Mul`/`Div`/`Mod` total; `natDiv`/`natMod` refused | `src/kernel/check.c:398`, `src/kernel/profile.c:13`, `src/kernel/machine.c:73,150` | `test/kernel/machine.c`, `test/kernel/{words,entries}.lang`, `test/kernel/{words,run,codec,refuse}.cases` |
+
+Guest refusal rules in `src/kernel/check.c:772-795`: `REFUSE_DATA`
+(`family`), `REFUSE_AXIOM` (`axiom`), `REFUSE_REC` (`def rec`, self
+and forward references) and `REFUSE_NAME` (duplicate or builtin names).
+
+## S1 comparison kit (build/kit/build/langc)
+
+The S1 kit table is preserved unchanged below as the comparison
+baseline executed by `make kit`. Eligible first-order kit entries lower
+to Wasm in `src/wasm.c`, and the kit still permits traps on overflow
+(`probe/CAPABILITY.md`).
+
+| ID | Former | Kit status | Where | Evidence |
 |---|---|---|---|---|
 | F1 | Product | DONE | `src/front/check.c:94`, `src/front/lower.c:571`, `src/front/lower.c:1125` | `examples/formers.lang:3`, `examples/laws.lang:12` |
 | F2 | Coproduct | DONE | `src/front/check.c:95`, `src/front/check.c:107`, `src/front/lower.c:1133` | `examples/formers.lang:8`, `examples/laws.lang:13` |
@@ -21,30 +62,13 @@ time. Types and universes erase on Wasm. Proof contents erase, while their trap 
 | F8 | Filter | DONE over Option and List | `src/front/check.c:112`, `src/front/lower.c:1040`, `src/front/lower.c:848` | `examples/monad.lang:9`, `test/ir/spine.lang:11` |
 | F9 | Non-dependent Pi | DONE. HOST-LIMIT: a function value at run time | `src/front/check.c:410`, `src/front/lower.c:1185`, `src/front/lower.c:503` | `examples/functions.lang:2`, `examples/functions.lang:4`, `examples/laws.lang:5`, `test/ir/closure.lang:3` |
 | F10 | Dependent Pi | DONE over `Type 0` and over Nat | `src/front/check.c:410`, `src/front/lower.c:1182` | `examples/functions.lang:8`, `examples/equality.lang:7` |
-| F11 | Sigma | DONE | `src/front/check.c:101`, `src/front/check.c:105`, `src/front/lower.c:1126`, `src/front/lower.c:1129` | `examples/sigma.lang:3`, `examples/sigma.lang:5`, `examples/sigma.lang:6` |
-| F12 | Eq refl/symm/trans | DONE | `src/front/check.c:102`, `src/front/check.c:115`, `src/front/check.c:116`, `src/front/lower.c:1121` | `examples/equality.lang:4`, `examples/equality.lang:5`, `examples/equality.lang:6`, `test/check/bad-refl.lang:1` |
-| F13 | Eq transport/cong | DONE | `src/front/check.c:117`, `src/front/check.c:118`, `src/front/lower.c:1155`, `src/front/lower.c:1157` | `examples/equality.lang:8`, `examples/equality.lang:9` |
+| F11 | Sigma | DONE with projections and eta | `src/front/check.c:101`, `src/front/check.c:105`, `src/front/lower.c:1126`, `src/front/lower.c:1129` | `examples/sigma.lang:3`, `examples/sigma.lang:5`, `probe/kit/eta.lang`, `probe/kit/not-eta.lang` |
+| F12 | Eq refl/symm/trans | DONE for kit Eq only | `src/front/check.c:102`, `src/front/check.c:115`, `src/front/check.c:116`, `src/front/lower.c:1121` | `examples/equality.lang:4`, `examples/equality.lang:5`, `examples/equality.lang:6`, `test/check/bad-refl.lang:1` |
+| F13 | Eq transport/cong | DONE for kit Eq only | `src/front/check.c:117`, `src/front/check.c:118`, `src/front/lower.c:1155`, `src/front/lower.c:1157` | `examples/equality.lang:8`, `examples/equality.lang:9`, `probe/kit/equality.lang` |
 | F14 | Universes | DONE for Type 0 and Type 1, without cumulativity | `src/front/lower.c:1181` | `examples/universes.lang:4`, `test/check/universe.lang:1`, `test/check/universe-range.lang:1` |
-| F15 | Generic indexed family | PARTIAL: only the domain file declares an indexed family | `domain/domain.lang:10` | `examples/inventory.lang:9`, `examples/laws.lang:16` |
+| F15 | Generic indexed family | PARTIAL, declarations restricted to the embedded domain | `domain/domain.lang:10` | `examples/inventory.lang:9`, `examples/laws.lang:16`, `probe/kit/bad-index.lang` |
 
-F6: a fold over a family with one recursive field (for example `Stack`)
-lowers to a loop over the spine. A constructor with two or more recursive
-fields (for example `Tree`) needs a tree at run time. The lowering refuses
-it with `REFUSE_RUNTIME_TREE` when the tree exists only at run time.
-A fold over a closed tree works, because normalization folds it at
-compile time.
-
-F9: a lambda stays only as the direct function argument of an eliminator.
-When a function value must exist at run time, the lowering refuses it
-with `REFUSE_RUNTIME_CLOSURE`. Both refusals are HOST-LIMIT reasons, not
-defects. `docs/CAPABILITY.md` gives the reasons.
-
-F15: a domain family can take index parameters, for example
-`family Lot (size : Nat)`. A constructor takes the indices first
-(`makeLot 3 250 : Lot 3`). The checker keeps `Lot 3` and `Lot 4` apart.
-A program cannot declare a family (rule R1). No test has a field type
-that refers to an index. The index erases on Wasm.
-
-The refusal mutants are in `test/check/`: R1 `data.lang`, R2 `axiom.lang`,
-R3 `rec.lang`, R4 `core-name.lang`. `test/check/expect.txt` gives the code
-for each mutant.
+Kit lowering limits (`docs/host/CAPABILITY.md#host-limit-reasons`):
+`REFUSE_RUNTIME_TREE` (`test/ir/tree.lang`) and `REFUSE_RUNTIME_CLOSURE`
+(`test/ir/closure.lang`). Kit refusal mutants live in `test/check/` with
+`test/check/expect.txt`.

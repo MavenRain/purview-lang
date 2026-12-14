@@ -1,0 +1,30 @@
+def ev : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  Path (Prod A A) (pair (p @ i0) (p @ i1)) (pair x y) :=
+  fun A x y p => refl
+def eta : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  Path (Path A x y) (fun (i : I) => p @ i) p :=
+  fun A x y p => refl
+def distribute : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  (i j k : I) ->
+  Path A (p @ (i /\ (j \/ k))) (p @ ((i /\ j) \/ (i /\ k))) :=
+  fun A x y p i j k => refl
+def varying : (A B : Type 0) -> (u : Path (Type 0) A B) -> (a : A) -> (b : B) ->
+  (p : PathP (fun i => u @ i) a b) -> (i : I) -> u @ i :=
+  fun A B u a b p i => p @ i
+
+-- D1, including pointwise recovery at an arbitrary key and dimension.
+def State : Type 0 := Nat -> Option Nat
+def ext : (m n : State) -> ((k : Nat) -> Path (Option Nat) (m k) (n k)) -> Path State m n :=
+  fun m n p (i : I) k => p k @ i
+def at : (m n : State) -> Path State m n -> (k : Nat) -> Path (Option Nat) (m k) (n k) :=
+  fun m n p k (i : I) => (p @ i) k
+def recover : (m n : State) -> (p : (k : Nat) -> Path (Option Nat) (m k) (n k)) ->
+  (k : Nat) -> (i : I) ->
+  Path (Option Nat) (at m n (ext m n p) k @ i) (p k @ i) :=
+  fun m n p k i => refl
+def view : State := fun k => some k
+def viewPath : Path State view view := ext view view (fun k => refl)
+def lookup : Path (Prod (Option Nat) (Prod (Option Nat) (Option Nat)))
+  (pair ((viewPath @ i0) 42)
+    (pair ((viewPath @ i1) 42) (at view view viewPath 42 @ i1)))
+  (pair (some 42) (pair (some 42) (some 42))) := refl

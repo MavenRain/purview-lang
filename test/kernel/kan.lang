@@ -1,0 +1,33 @@
+-- The cap and the intersection are checked with i, j and r generic.
+def box : (A : Type 0) -> (x y : A) -> Path A x y -> (i j : I) -> A :=
+  fun A x y p i j =>
+    hcomp A (on (at0 i) (fun r => p @ r)
+      (on (at1 j) (fun r => p @ (r /\ j)) emptySys)) x
+def sides : (A : Type 0) -> (x y : A) -> (p : Path A x y) -> (i : I) ->
+  Path (Prod A A) (pair (box A x y p i0 i) (box A x y p i i1)) (pair y y) :=
+  fun A x y p i => refl
+def merged : (A : Type 0) -> (x y : A) -> (p : Path A x y) -> (i j : I) ->
+  Path A (box A x y p i j)
+    (hcomp A (on (union (at1 j) (at0 i)) (fun r => p @ r) emptySys) x) :=
+  fun A x y p i j => refl
+def reverse : (A : Type 0) -> (x y : A) -> Path A x y -> Path A y x :=
+  fun A x y p (i : I) =>
+    hcomp A (on (at0 i) (fun r => p @ r) (on (at1 i) (fun r => x) emptySys)) x
+def reverseEnds : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  Path (Prod A A) (pair (reverse A x y p @ i0) (reverse A x y p @ i1)) (pair y x) :=
+  fun A x y p => refl
+def backward : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  Path A (hcompBack A (on top (fun r => p @ r) emptySys) y) x :=
+  fun A x y p => refl
+def transport : (A B : Type 0) -> Path (Type 0) A B -> A -> B :=
+  fun A B p a => transp (fun i => p @ i) bot a
+def back : (A B : Type 0) -> Path (Type 0) A B -> B -> A :=
+  fun A B p b => transpBack (fun i => p @ i) bot b
+def coe : (A B : Type 0) -> (p : Path (Type 0) A B) -> (a : A) ->
+  (j : I) -> p @ j :=
+  fun A B p a j => transp (fun i => p @ (i /\ j)) (at0 j) a
+def reindexed : (A B : Type 0) -> (p : Path (Type 0) A B) -> (a : A) ->
+  Path (Prod A B) (pair (coe A B p a i0) (coe A B p a i1))
+    (pair a (transport A B p a)) := fun A B p a => refl
+def constIndex : (n : Nat) -> (x : Fin n) ->
+  Path (Fin n) (transp (fun i => Fin n) bot x) x := fun n x => refl

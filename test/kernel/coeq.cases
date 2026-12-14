@@ -1,0 +1,6 @@
+coequalizer|0|=ok|build/langc check test/kernel/coeq.lang
+coeq-domain|1|TYPE_MISMATCH|build/langc check test/kernel/bad-coeq-motive.lang
+coeq-point|1|TYPE_MISMATCH|build/langc check test/kernel/bad-coeq-point.lang
+coeq-edge|1|PATH_BOUNDARY|build/langc check test/kernel/bad-coeq-edge.lang
+coeq-missing|1|TYPE_ARITY|build/langc check test/kernel/bad-coeq-method.lang
+coeq-points-distinct|1|TYPE_REFL|build/langc check test/kernel/bad-coeq-distinct.lang

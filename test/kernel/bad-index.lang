@@ -1,0 +1,3 @@
+def price : Nat := 20
+def token : Fin 19 := 7
+def tagged : Fin price := token

@@ -1,0 +1,6 @@
+view|0|=ok|build/langc check test/kernel/view.lang
+view-key|1|REFUSE_INDEX|build/langc check test/kernel/bad-view.lang
+list-bound|1|TYPE_REFL|build/langc check test/kernel/bad-list-bound.lang
+list-element|1|REFUSE_INDEX|build/langc check test/kernel/bad-list-element.lang
+list-step|1|TYPE_MISMATCH|build/langc check test/kernel/bad-list-step.lang
+no-entry-list|1|REFUSE_TYPE|build/langc certify test/kernel/view.lang fitsLen

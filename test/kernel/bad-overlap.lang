@@ -1,0 +1,3 @@
+def wrong : (p : Path Nat 0 0) -> (i j : I) -> Nat :=
+  fun p i j => hcomp Nat (on (at0 i) (fun r => p @ r)
+    (on (at1 j) (fun r => 0) emptySys)) 0

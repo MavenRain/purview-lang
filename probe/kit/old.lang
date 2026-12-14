@@ -1,0 +1,3 @@
+def price : Nat := 19
+def ordinary : Nat := natAdd price 23
+def proof : Eq Nat price 19 := refl

@@ -1,0 +1,1 @@
+def hidden : Option Nat := first (pair none (fun (i : I) => unit))

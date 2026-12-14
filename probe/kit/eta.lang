@@ -1,0 +1,6 @@
+def Offer : Type 0 := Sigma (n : Nat) (Eq Nat n 7)
+def repack : (s : Offer) -> Offer := fun (s : Offer) => pack (witness s) (payload s)
+def eta : (s : Offer) -> Eq Offer (repack s) s := fun (s : Offer) => refl
+def general : (A : Type 0) -> (B : A -> Type 0) -> (s : Sigma (x : A) (B x)) ->
+  Eq (Sigma (x : A) (B x)) (pack (witness s) (payload s)) s :=
+  fun (A : Type 0) (B : A -> Type 0) (s : Sigma (x : A) (B x)) => refl

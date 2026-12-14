@@ -1,0 +1,8 @@
+simultaneous|0|=ok|build/langc check test/kernel/substitute.lang
+wrong-mixed-index|1|TYPE_MISMATCH|build/langc check test/kernel/bad-mixed-index.lang
+shape-limit|1|DIM_LIMIT|build/langc check test/kernel/bad-d-count.lang
+path-limit|1|DIM_LIMIT|build/langc check test/kernel/bad-p-count.lang
+path-antichain-limit|1|DIM_LIMIT|build/langc check test/kernel/bad-antichain.lang
+cover-split-limit|1|FACE_LIMIT|build/langc check test/kernel/bad-split.lang
+empty-arm|1|EMPTY_FACE|build/langc check test/kernel/bad-impossible.lang
+checked-schema-capture|1|DIM_SORT|build/langc check test/kernel/bad-schema-capture.lang

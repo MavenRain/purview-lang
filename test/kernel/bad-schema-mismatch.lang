@@ -1,0 +1,5 @@
+def Schema := (v : D 1) -> Nat
+def f0 : Schema := fun v => 0
+def f1 : Schema := fun v => 1
+def wrong : (G : Schema -> Type 0) -> (c : (u : D 1) -> Flag) -> (u : D 1) ->
+  G (flagIf (c u) f0 f1) -> G f0 := fun G c u x => x

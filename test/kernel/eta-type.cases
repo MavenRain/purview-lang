@@ -1,0 +1,2 @@
+typed-path-conversion|0|=ok|build/langc check test/kernel/eta-type.lang
+changed-boundary|1|TYPE_MISMATCH|build/langc check test/kernel/bad-eta-type.lang

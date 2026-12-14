@@ -40,6 +40,11 @@ const char *tok_kind_name(TokKind kind) {
     case TOK_FATARROW: return "'=>'";
     case TOK_STAR: return "'*'";
     case TOK_BAR: return "'|'";
+#ifdef PURVIEW_KERNEL
+    case TOK_AT: return "'@'";
+    case TOK_MEET: return "meet";
+    case TOK_JOIN: return "join";
+#endif
     case TOK_KW_DEF: return "'def'";
     case TOK_KW_REC: return "'rec'";
     case TOK_KW_FUN: return "'fun'";
@@ -154,6 +159,11 @@ static int lex_symbol(Lexer *lx) {
     case ')': kind = TOK_RPAREN; break;
     case '*': kind = TOK_STAR; break;
     case '|': kind = TOK_BAR; break;
+#ifdef PURVIEW_KERNEL
+    case '@': kind = TOK_AT; break;
+    case '/': if (next == '\\') { kind = TOK_MEET; width = 2; } break;
+    case '\\': if (next == '/') { kind = TOK_JOIN; width = 2; } break;
+#endif
     case ':':
       kind = next == '=' ? TOK_DEFINE : TOK_COLON;
       width = next == '=' ? 2 : 1;

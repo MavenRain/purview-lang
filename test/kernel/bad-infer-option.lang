@@ -1,0 +1,1 @@
+def hidden := some (fun (i : I) => unit)

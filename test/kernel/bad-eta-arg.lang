@@ -1,0 +1,2 @@
+def inType : (F : Prod Nat Nat -> Type 0) -> (x : Prod Nat Nat) ->
+  F x -> F (pair (first x) 0) := fun F x z => z

@@ -1,0 +1,1 @@
+def bad : (v : (d : D 1) -> Nat) -> (e : D 1) -> Nat := fun v e => v (dtable e 1 v10)
