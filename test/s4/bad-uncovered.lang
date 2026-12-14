@@ -1,0 +1,2 @@
+def m : State Nat := fun k => some 1
+def wrong : Path (Cell Nat) (lookup Nat (gather Nat m nil) emptyKey) (m emptyKey) := refl

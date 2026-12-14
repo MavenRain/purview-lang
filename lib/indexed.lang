@@ -1,0 +1,54 @@
+-- Apply the shared proofs at the selected value type for each key.
+def Patch_h : Mode -> Type 0 := fun h => (k : K_h h) -> Edit (V_h h k)
+def epsilon_h : (h : Mode) -> Patch_h h := fun h k => keep (V_h h k)
+def then_h : (h : Mode) -> Patch_h h -> Patch_h h -> Patch_h h :=
+  fun h p q k => later (V_h h k) (p k) (q k)
+def apply_h : (h : Mode) -> Patch_h h -> State_h h -> State_h h :=
+  fun h p m k => act (V_h h k) (p k) (m k)
+def Compatible_h : (h : Mode) -> Patch_h h -> Patch_h h -> Type 0 :=
+  fun h p q => (k : K_h h) -> Compatible (V_h h k) (p k) (q k)
+
+def action_h : (h : Mode) -> (p q : Patch_h h) -> (m : State_h h) ->
+  Path (State_h h) (apply_h h (then_h h p q) m) (apply_h h q (apply_h h p m)) :=
+  fun h p q m (i : I) k => editAction (V_h h k) (p k) (q k) (m k) @ i
+def units_h : (h : Mode) -> (p : Patch_h h) ->
+  Path (Prod (Prod (Patch_h h) (Patch_h h)) (Patch_h h))
+    (pair (pair (then_h h (epsilon_h h) p) (then_h h p (epsilon_h h))) (then_h h p p))
+    (pair (pair p p) p) :=
+  fun h p (i : I) => pair
+    (pair (fun k => first (editUnits (V_h h k) (p k) @ i)) p)
+    (fun k => second (editUnits (V_h h k) (p k) @ i))
+def assoc_h : (h : Mode) -> (p q r : Patch_h h) ->
+  Path (Patch_h h) (then_h h (then_h h p q) r) (then_h h p (then_h h q r)) :=
+  fun h p q r (i : I) k => editAssoc (V_h h k) (p k) (q k) (r k) @ i
+def lastWrite_h : (h : Mode) -> (p q : Patch_h h) ->
+  Path (Patch_h h) (then_h h (then_h h p q) p) (then_h h q p) :=
+  fun h p q (i : I) k => editLast (V_h h k) (p k) (q k) @ i
+def commute_h : (h : Mode) -> (p q : Patch_h h) -> Compatible_h h p q ->
+  Path (Patch_h h) (then_h h p q) (then_h h q p) :=
+  fun h p q a (i : I) k => swap (V_h h k) (p k) (q k) (a k) @ i
+def necessary_h : (h : Mode) -> (p q : Patch_h h) ->
+  Path (Patch_h h) (then_h h p q) (then_h h q p) -> Compatible_h h p q :=
+  fun h p q a k => agreeAt (V_h h k) (p k) (q k) (fun i => (a @ i) k)
+
+-- Enumerate by full byte key. The logical view keeps its typed key as
+-- well. Point and stream observations refer to the same canonical rows.
+def rawView : (decode : Decoder) -> (h : Mode) -> Rows_h decode h -> State Bytes :=
+  fun decode h m k => queryRows decode h m (witness k)
+def logicalView : (h : Mode) -> State_h h -> State (Entry_h h) :=
+  fun h m k => query_h h m (witness k)
+def entries_h : (h : Mode) -> State_h h -> Rows (Entry_h h) :=
+  fun h m => entries (Entry_h h) (logicalView h m)
+def iter_h : (decode : Decoder) -> (h : Mode) -> Rows_h decode h -> Rows Bytes :=
+  fun decode h m => iter Bytes (rawView decode h m)
+def iter_from_h : (decode : Decoder) -> (h : Mode) -> Rows_h decode h -> Bytes -> Rows Bytes :=
+  fun decode h m => iter_from Bytes (rawView decode h m)
+
+def rowsLookup : ByteRefl -> ByteReflect -> AlphabetCovers alphabet ->
+  (decode : Decoder) -> (h : Mode) -> (m : Rows_h decode h) ->
+  Path (State Bytes) (lookup Bytes (iter_h decode h m)) (rawView decode h m) :=
+  fun ref reflect cover decode h m => lookupEntries Bytes ref reflect cover (rawView decode h m)
+def valuesLookup : ByteRefl -> ByteReflect -> AlphabetCovers alphabet ->
+  (h : Mode) -> (m : State_h h) ->
+  Path (State (Entry_h h)) (lookup (Entry_h h) (entries_h h m)) (logicalView h m) :=
+  fun ref reflect cover h m => lookupEntries (Entry_h h) ref reflect cover (logicalView h m)

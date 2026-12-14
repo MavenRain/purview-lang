@@ -1,0 +1,1 @@
+def wrong := caseInd Flag (fun b => unit) unit unit flagYes

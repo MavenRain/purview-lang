@@ -1,0 +1,1 @@
+def wrong : (d : Digest) -> K_h MerkleDB := fun d => accountKey d

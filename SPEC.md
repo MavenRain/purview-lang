@@ -26,8 +26,10 @@ core, fixed higher inductive types and bounded scalar R1 refusals,
 while refusing target emission until S6, S9 and S10. The S1 seed kit
 remains isolated under `make kit` (`build/kit/build/langc`), where
 unchecked addition still traps. The S3 program database (`src/db/`)
-stores checked definitions and replays obligations. Purview target
-executables, execution proofs and authenticated stores remain open.
+stores checked definitions and replays obligations. S4 adds dependent
+case analysis and [a checked guest library](docs/VIEWS.md) for D1, D2
+and the two mode families. Purview target executables, execution proofs
+and authenticated stores remain open.
 
 ## 2. Programs
 
@@ -202,6 +204,21 @@ stream equations only to healthy immutable views at fixed mode with
 canonical values and complete successful reads.
 
 ### D1 to D3. Lookups, edits and histories
+
+S4 represents a successful Boolean test by a path to `flagYes`.
+The bound consumes a list of 1024 bytes, one per input byte. Query
+bounds need no such evidence. The library checks that two witnesses
+for a successful test agree. It uses `caseInd` for dependent branches
+on flags, options and sums. See [its type and computation rules](docs/INTERVALS.md#s4-dependent-case-analysis).
+
+For the mathematical enumeration, `lookupEntries` takes reflexivity
+and reflection of byte equality and coverage by the byte alphabet.
+`entriesOrder` takes reflexivity and strict order of the alphabet.
+`sparseLookup` needs only reflection and coverage of present keys.
+The finite alphabet check and the hand argument from word semantics
+are separate from these quantified paths. The patch proofs quantify
+over arbitrary small value types. They need no chosen value or setness
+witness. Reflection of action in D3 uses the inhabited-set model.
 
 | Source | Operation and type | Rule and required check |
 |---|---|---|
@@ -533,9 +550,11 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   and `actionComputes`/`d3Computes` in `src/kernel/`. Global subject
   reduction, strong normalization, confluence and formal presheaf
   soundness for mixed Kan faces remain unmechanized.
-- **O2, S4 and S5.** Check the mode families, positivity, induction,
-  productivity, duality, quotient elimination, observer laws and
-  finite image certificates. A finite signature alone is insufficient.
+- **O2, S4 and S5.** S4 checks mode-indexed keys, key round trips,
+  logical and payload observations and patch laws. S5 still owes
+  positivity, induction, productivity, duality, quotient elimination,
+  observer laws and finite image certificates. A finite signature alone
+  is insufficient.
 - **O3, S2, S6, S9 and S10. Probe-forced.** Overflow traps only in the
   isolated S1 comparison kit (`make kit`). S2 `build/langc` enforces
   bounded scalar R1 refusals (`REFUSE_TRAP`, checked arithmetic and
@@ -544,7 +563,9 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   and gas bounds beyond the straight-line scalar profile plus validated
   Wasm (S6), JS ES module (S9) and EVM bytecode (S10) targets remain
   open.
-- **O4, S4 to S8.** Prove D1 to D8 as applicable, including canonical
+- **O4, S4 to S8.** [Views and patches](docs/VIEWS.md) records the
+  checked D1 and D2 laws, byte premises and finite observations.
+  Complete D3 to D8 as applicable, including canonical
   encodings, exact coverage, logical rebase and command transitions.
   Justify binding and reconstruction separately. A concrete wire
   implementation, durable storage and Rust correspondence remain
@@ -553,7 +574,8 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   records typing premises, compares collisions and checks dependent
   closure. [Tests](docs/VALIDATION.md) cover reader isolation,
   interruption, mixed file modes and portable export. The induction
-  assumes faithful recording and sound S2 rules. Mechanizing this
+  assumes faithful recording and sound kernel rules, including S4
+  dependent elimination. Mechanizing this
   correspondence and testing additional hosts remain open.
 - **O6, S11.** Supply parameters, constraints, target correspondence,
   quantum soundness and a quantum privacy simulator. Check actual
@@ -569,8 +591,8 @@ decisions, specification and bounded probes. S2 on 2026-12-13 Pacific
 time ported the mixed cubical kernel, fixed HITs, S3 evidence hooks
 and bounded scalar R1 refusals (see [docs/VALIDATION.md](docs/VALIDATION.md)
 and [docs/INTERVALS.md](docs/INTERVALS.md)). S3 implemented the portable
-program database, checked transactions and snapshot queries. S4 starts
-the view, patch and mode-indexed Ethereum types. See
+program database, checked transactions and snapshot queries. S4 adds
+view and patch laws and mode-indexed Ethereum types. See
 [the slice order](docs/PLAN.md#11-slices) for dependencies.
 
 | Requirement | Basis | Check before claiming support | Slice |

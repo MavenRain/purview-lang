@@ -49,7 +49,7 @@ void report_evidence(Kernel *k, size_t owner) {
     }
   }
   if (!count[EV_DECLARE]) refuse(k,"REFUSE_EVIDENCE","incomplete derivation");
-  printf("kernel=s2-v1 transparent=all name=%s typed=%u comparisons=%u heads=%u "
+  printf("kernel=" PURVIEW_KERNEL_VERSION " transparent=all name=%s typed=%u comparisons=%u heads=%u "
          "substitutions=%u scoped=%u restricted=%u fallback=%u speculative=%u\n",
          k->defs[owner].name,count[EV_TYPED],count[EV_COMPARE],count[EV_HEAD],
          count[EV_SUBST],scoped,restricted,count[EV_FALLBACK],trials);

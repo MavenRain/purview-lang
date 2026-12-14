@@ -7,11 +7,19 @@ can the client delete? The [design](design/DESIGN.md) lets the client
 replace that certified prefix and keep the remaining keys until the
 next page arrives.
 
-**S3 checked program database.** `build/langc` now stores resolved
+**S4 views and patches.** [The library](docs/VIEWS.md) checks how an
+ordered view determines its lookups and how a batch changes any starting
+map. It includes separate MerkleDB and Ethereum key, value and payload
+types. In [the example](test/s4/abc.lang), deleting prefix `a` and then
+putting `ab` keeps `ab` and `b`. Reversing the operations keeps only `b`.
+
+**S3 checked program database.** `build/langc` stores resolved
 definitions, inferred types and checking evidence in one portable
 database. An edit either publishes one checked generation or leaves
 the previous generation visible. Use `query` to inspect types, callers,
-proof obligations and dependencies.
+proof obligations and dependencies. The S4 kernel adds dependent case
+analysis. It refuses older stores with `DB_VERSION`. Keep the original
+store and recheck source into a fresh path.
 
 The TinyCC-built compiler includes the S2 Purview
 cubical kernel (`src/kernel/`), supporting dimension-preserving
@@ -21,8 +29,8 @@ higher inductive types (`Coeq`, `Trunc`, `SetTrunc`) and a bounded
 scalar evaluator with R1 refusals.
 Target code emission (`build`, `js`, `evm`) is refused until S6, S9
 and S10. The S1 Wasm kit remains available separately via `make kit`
-as a comparison baseline. Authenticated views and execution proofs
-remain future work.
+as a comparison baseline. Authenticated publication, physical traversal
+and execution proofs remain future work.
 
 The goal is to reject every program that could cause a run-time error.
 The [plan](docs/PLAN.md) calls for a Wasm executable first, then a
@@ -36,9 +44,10 @@ lattice assumptions.
 |---|---|---|
 | Check cubical proofs, directed maps, HITs or total scalar entries | This checkout (`build/langc`) | Check `test/kernel/action.lang` or run `eval` on `test/kernel/entries.lang`. |
 | Edit checked definitions together | `build/langc --db PATH` | Update a price and replay every proof and index conversion that depends on it. |
+| Check view and patch laws | `make check-views` | Check both directions of commutation, prefix deletion and the equivalence of a normalized batch and the direct interpreter. |
 | Compare against the S1 Wasm sample kit | `make kit` | Run the unchanged S1 differential suite under `build/kit/`. |
 | Check the independent finite models | [S1 probes](probe/CAPABILITY.md) | Compare directed graphs, Dedekind forms, histories and update replays. |
-| Reason about full authenticated views | The design today, purview-lang once S4 to S8 ship | Check whether a verified page still holds after rebase. |
+| Reason about authenticated pages | The design today, purview-lang once S7 and S8 ship | Check whether a verified page still holds after rebase. |
 | Automate files, processes or HTTP | errand-lang | Run a check and summarize its diagnostics. |
 
 ## Try purview-lang
@@ -48,6 +57,8 @@ tested versions and [AGENTS.md](AGENTS.md) for the full command list.
 
 ```text
 make build
+make check-views
+build/langc eval build/views.lang byteEq 0 255
 build/langc check test/kernel/action.lang
 build/langc certify test/kernel/entries.lang plus
 build/langc eval test/kernel/entries.lang plus 19 23
@@ -57,10 +68,11 @@ make check
 ```
 
 `plus 19 23` prints `ok some 42`, and `plus 18446744073709551615 1`
-prints `ok none` without trapping. `make check` runs Clang warning
-checks, the S2 kernel suite (`maps`, `machine`, `evidence` and 199 CLI
-cases), the S3 database tests and the isolated S1 comparison kit
-(`make kit`).
+prints `ok none` without trapping. `byteEq 0 255` prints `ok 0`.
+`make check` runs Clang warning checks, the S2 kernel suite (210 CLI
+cases), the S3 database tests, the S4 library tests (58 CLI cases),
+the full library through the database and the isolated S1 comparison
+kit. Allow time for the database to check two independent submissions.
 
 ### Try a checked update
 
@@ -87,6 +99,7 @@ to move the database, then verify the copy at its destination.
 ## Files
 
 - [AGENTS.md](AGENTS.md) separates current commands from planned ones.
+- [Views and patches](docs/VIEWS.md) explains the checked laws, byte assumptions and mode boundaries.
 - [Transactions](docs/TRANSACTIONS.md) explains the record format, replay argument and portability limits.
 - [The plan](docs/PLAN.md) lists requirements, slices and S1 decisions.
 - [The design](design/DESIGN.md) defines the core types and operations.

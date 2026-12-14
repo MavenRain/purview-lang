@@ -1,0 +1,92 @@
+-- D1. A sparse traversal needs coverage only for present cells.
+def Entry : Type 0 -> Type 0 := fun V => Prod K V
+def Rows : Type 0 -> Type 0 := fun V => List (Entry V)
+def emitCell : (V : Type 0) -> K -> Cell V -> Rows V -> Rows V :=
+  fun V k c rest => option rest (fun v => cons (pair k v) rest) c
+def selectCells : (A V : Type 0) -> (A -> K) -> (A -> Cell V) -> List A -> Rows V :=
+  fun A V project read items => listInd A (fun xs => Rows V) nil
+    (fun x tail ih => emitCell V (project x) (read x) ih) items
+def identityKey : K -> K := fun k => k
+def gather : (V : Type 0) -> State V -> List K -> Rows V :=
+  fun V => selectCells K V identityKey
+def entries : (V : Type 0) -> State V -> Rows V := fun V m => gather V m allKeys
+
+def matches : K -> K -> Flag := fun k x => keyEq x k
+def member : K -> List K -> Flag := fun k => any K (matches k)
+def lookup : (V : Type 0) -> Rows V -> State V :=
+  fun V rows k => listInd (Entry V) (fun xs => Cell V) none
+    (fun row tail ih => flagIf (matches k (first row)) (some (second row)) ih) rows
+def Covers : (V : Type 0) -> State V -> List K -> Type 0 :=
+  fun V m ks => (k : K) -> (v : V) -> Path (Cell V) (m k) (some v) -> Yes (member k ks)
+
+-- First calculate the lookup even for incomplete traversals.
+def gate : (V : Type 0) -> Flag -> Cell V -> Cell V :=
+  fun V b c => flagIf b c none
+def prefer : (V : Type 0) -> Flag -> Cell V -> Cell V -> Cell V :=
+  fun V hit c old => option old (fun v => flagIf hit (some v) old) c
+def readEmit : (V : Type 0) -> (k x : K) -> (c : Cell V) -> (rows : Rows V) ->
+  Path (Cell V) (lookup V (emitCell V x c rows) k)
+    (prefer V (matches k x) c (lookup V rows k)) :=
+  fun V k x c rows => caseInd (Cell V) (fun d =>
+    Path (Cell V) (lookup V (emitCell V x d rows) k)
+      (prefer V (matches k x) d (lookup V rows k))) refl (fun v => refl) c
+def gatedNone : (V : Type 0) -> (b : Flag) -> Path (Cell V) (gate V b none) none :=
+  fun V b => caseInd Flag (fun f => Path (Cell V) (gate V f none) none) refl refl b
+def preferHit : (V : Type 0) -> (b : Flag) -> (c : Cell V) ->
+  Path (Cell V) (prefer V flagYes c (gate V b c)) c :=
+  fun V b c => caseInd (Cell V)
+    (fun d => Path (Cell V) (prefer V flagYes d (gate V b d)) d)
+    (gatedNone V b) (fun v => refl) c
+def preferMiss : (V : Type 0) -> (c old : Cell V) ->
+  Path (Cell V) (prefer V flagNo c old) old :=
+  fun V c old => caseInd (Cell V)
+    (fun d => Path (Cell V) (prefer V flagNo d old) old) refl (fun v => refl) c
+def readChoice : (V : Type 0) -> (e b : Flag) -> (c d : Cell V) ->
+  (Yes e -> Path (Cell V) c d) ->
+  Path (Cell V) (prefer V e c (gate V b d)) (gate V (orElse e b) d) :=
+  fun V e b c d => caseInd Flag (fun f => (Yes f -> Path (Cell V) c d) ->
+    Path (Cell V) (prefer V f c (gate V b d)) (gate V (orElse f b) d))
+    (fun a => chain (Cell V) (prefer V flagYes c (gate V b d))
+      (prefer V flagYes d (gate V b d)) d
+      (fun i => prefer V flagYes (a refl @ i) (gate V b d)) (preferHit V b d))
+    (fun a => preferMiss V c (gate V b d)) e
+def readStep : (V : Type 0) -> (k x : K) -> (c d : Cell V) -> (rows : Rows V) -> (b : Flag) ->
+  (Yes (matches k x) -> Path (Cell V) c d) -> Path (Cell V) (lookup V rows k) (gate V b d) ->
+  Path (Cell V) (lookup V (emitCell V x c rows) k) (gate V (orElse (matches k x) b) d) :=
+  fun V k x c d rows b agree ih =>
+    chain (Cell V) (lookup V (emitCell V x c rows) k)
+      (prefer V (matches k x) c (lookup V rows k)) (gate V (orElse (matches k x) b) d)
+      (readEmit V k x c rows)
+      (chain (Cell V) (prefer V (matches k x) c (lookup V rows k))
+        (prefer V (matches k x) c (gate V b d)) (gate V (orElse (matches k x) b) d)
+        (fun i => prefer V (matches k x) c (ih @ i))
+        (readChoice V (matches k x) b c d agree))
+
+def coveredCell : (V : Type 0) -> (b : Flag) -> (c : Cell V) ->
+  ((v : V) -> Path (Cell V) c (some v) -> Yes b) -> Path (Cell V) (gate V b c) c :=
+  fun V b c => caseInd (Cell V)
+    (fun d => ((v : V) -> Path (Cell V) d (some v) -> Yes b) -> Path (Cell V) (gate V b d) d)
+    (fun h => gatedNone V b)
+    (fun v h (i : I) => gate V (h v refl @ i) (some v)) c
+
+def lookupGather : (V : Type 0) -> ByteReflect -> (m : State V) ->
+  (ks : List K) -> (k : K) ->
+  Path (Cell V) (lookup V (gather V m ks) k) (gate V (member k ks) (m k)) :=
+  fun V reflect m ks k => listInd K
+    (fun keys => Path (Cell V) (lookup V (gather V m keys) k)
+      (gate V (member k keys) (m k)))
+    refl (fun x tail ih => readStep V k x (m x) (m k) (gather V m tail) (member k tail)
+      (fun h i => m (sameKey reflect x k h @ i)) ih) ks
+
+def sparseLookup : (V : Type 0) -> ByteReflect -> (m : State V) -> (ks : List K) ->
+  Covers V m ks -> Path (State V) (lookup V (gather V m ks)) m :=
+  fun V reflect m ks cover => ext V (lookup V (gather V m ks)) m
+    (fun k => chain (Cell V) (lookup V (gather V m ks) k)
+      (gate V (member k ks) (m k)) (m k)
+      (lookupGather V reflect m ks k) (coveredCell V (member k ks) (m k) (cover k)))
+
+def lookupEntries : (V : Type 0) -> ByteRefl -> ByteReflect -> AlphabetCovers alphabet ->
+  (m : State V) -> Path (State V) (lookup V (entries V m)) m :=
+  fun V ref reflect cover m => sparseLookup V reflect m allKeys
+    (fun k v h => coversKeys cover k (matches k)
+      (fun i => first (equalPrefix ref (witness k) @ i)))

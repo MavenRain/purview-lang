@@ -1,0 +1,77 @@
+-- Only a complete, strictly ordered read supplies a starting map.
+def Result : Type 0 -> Type 0 -> Type 0 := fun E A => Sum A E
+def query : (V : Type 0) -> State V -> Bytes -> Cell V :=
+  fun V m bytes => option none m (key bytes)
+def readVal : (V : Type 0) -> Result Unit (State V) -> Bytes -> Result Unit (Cell V) :=
+  fun V read bytes => either (fun m => inl (query V m bytes)) (fun e => inr e) read
+
+-- The first sum arm is complete. The second retains the observed prefix
+-- on interruption. Neither a missing cell nor an empty list is a failure.
+def Scan : Type 0 -> Type 0 := fun V => Result (Rows V) (Rows V)
+def InputError : Type 0 -> Type 0 := fun V => Sum Unit (Sum Unit (Rows V))
+def invalidWrite : (V : Type 0) -> InputError V := fun V => inl unit
+def invalidOrder : (V : Type 0) -> InputError V := fun V => inr (inl unit)
+def interrupted : (V : Type 0) -> Rows V -> InputError V := fun V rs => inr (inr rs)
+def finish : (V : Type 0) -> Rows V -> Flag -> Result (InputError V) (Rows V) :=
+  fun V rs sorted => flagIf sorted (inl rs) (inr (invalidOrder V))
+def collect : (V : Type 0) -> Scan V -> Result (InputError V) (Rows V) :=
+  fun V scan => either (fun rs => finish V rs (ordered V rs))
+    (fun rs => inr (interrupted V rs)) scan
+
+-- Raw point keys and prefixes have no length evidence yet. A policy
+-- can reject a put in addition to the common bound on all three forms.
+def Raw : Type 0 -> Type 0 := fun V => Sum (Prod Bytes V) (Sum Bytes Bytes)
+def rawPut : (V : Type 0) -> Bytes -> V -> Raw V := fun V k v => inl (pair k v)
+def rawDelete : (V : Type 0) -> Bytes -> Raw V := fun V k => inr (inl k)
+def rawRange : (V : Type 0) -> Bytes -> Raw V := fun V s => inr (inr s)
+def acceptAll : (V : Type 0) -> Bytes -> V -> Flag := fun V bytes v => flagYes
+def checkedOp : (V : Type 0) -> (Bytes -> V -> Flag) -> Raw V -> Option (Op V) :=
+  fun V accept op => either
+    (fun w => flagIf (accept (first w) (second w))
+      (option none (fun k => some (Put V k (second w))) (key (first w))) none)
+    (fun d => either
+      (fun bytes => option none (fun k => some (Delete V k)) (key bytes))
+      (fun bytes => option none (fun k => some (DeleteRange V k)) (key bytes)) d) op
+def validate : (V : Type 0) -> (Bytes -> V -> Flag) -> List (Raw V) -> Option (Batch V) :=
+  fun V accept raw => listInd (Raw V) (fun ys => Option (Batch V)) (some nil)
+    (fun o tail ih => option none
+      (fun a => option none (fun xs => some (cons a xs)) ih) (checkedOp V accept o)) raw
+
+def Ready : Type 0 -> Type 0 :=
+  fun V => Result (InputError V) (Prod (Batch V) (State V))
+def admit : (V : Type 0) -> Option (Batch V) -> Result (InputError V) (Rows V) -> Ready V :=
+  fun V writes read => option (inr (invalidWrite V))
+    (fun xs => either (fun rs => inl (pair xs (lookup V rs))) (fun e => inr e) read) writes
+def prepare : (V : Type 0) -> (Bytes -> V -> Flag) -> List (Raw V) -> Scan V -> Ready V :=
+  fun V accept raw scan => admit V (validate V accept raw) (collect V scan)
+def Outcome : Type 0 -> Type 0 := fun V => Result (InputError V) (State V)
+def normalized : (V : Type 0) -> Batch V -> State V -> State V :=
+  fun V xs => apply V (norm V xs)
+def execute : (V : Type 0) -> (Batch V -> State V -> State V) -> Ready V -> Outcome V :=
+  fun V f input => either (fun p => inl (f (first p) (second p))) (fun e => inr e) input
+
+def readyLaw : (V : Type 0) -> (accept : Bytes -> V -> Flag) -> (raw : List (Raw V)) ->
+  (xs : Batch V) -> (rs : Rows V) -> Path (Option (Batch V)) (validate V accept raw) (some xs) ->
+  Yes (ordered V rs) ->
+  Path (Ready V) (prepare V accept raw (inl rs)) (inl (pair xs (lookup V rs))) :=
+  fun V accept raw xs rs valid order (i : I) =>
+    admit V (valid @ i) (finish V rs (order @ i))
+
+def agreeRuns : (V : Type 0) -> (s : K -> Flag) -> (input : Ready V) ->
+  Path (Prod (Outcome V) (Outcome V))
+    (pair (execute V (normalized V) input) (execute V (partitioned V s) input))
+    (pair (execute V (run V) input) (execute V (run V) input)) :=
+  fun V s input => caseInd (Ready V)
+    (fun t => Path (Prod (Outcome V) (Outcome V))
+      (pair (execute V (normalized V) t) (execute V (partitioned V s) t))
+      (pair (execute V (run V) t) (execute V (run V) t)))
+    (fun p (i : I) => pair (inl (fusion V (first p) (second p) @ i))
+      (inl (partitionLaw V s (first p) (second p) @ i)))
+    (fun problem => refl) input
+
+def failedScan : (V : Type 0) -> (xs : Batch V) -> (partial : Rows V) ->
+  Path (Outcome V) (execute V (run V) (admit V (some xs) (collect V (inr partial))))
+    (inr (interrupted V partial)) := fun V xs partial => refl
+def failedBatch : (V : Type 0) -> (scan : Scan V) ->
+  Path (Outcome V) (execute V (run V) (admit V none (collect V scan)))
+    (inr (invalidWrite V)) := fun V scan => refl

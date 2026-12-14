@@ -1,0 +1,2 @@
+def wrong : Path (Result (InputError Nat) (Rows Nat))
+  (collect Nat (inr nil)) (inl nil) := refl

@@ -1,0 +1,12 @@
+empty-is-absent|1|TYPE_REFL|build/langc check build/s4/bad-empty.lang
+keep-is-delete|1|TYPE_REFL|build/langc check build/s4/bad-keep.lang
+unequal-sets|1|TYPE_REFL|build/langc check build/s4/bad-conflict.lang
+delete-is-put|1|TYPE_REFL|build/langc check build/s4/bad-delete.lang
+swap-conflict|1|TYPE_REFL|build/langc check build/s4/bad-order.lang
+reversed-order|1|TYPE_REFL|build/langc check build/s4/bad-fusion.lang
+uncovered|1|TYPE_REFL|build/langc check build/s4/bad-uncovered.lang
+interruption-is-end|1|TYPE_REFL|build/langc check build/s4/bad-iterator.lang
+read-is-absent|1|TYPE_REFL|build/langc check build/s4/bad-read.lang
+neutral-is-yes|1|TYPE_REFL|build/langc check build/s4/bad-evidence.lang
+forged-fields|1|TYPE_REFL|build/langc check build/s4/bad-decode.lang
+surplus-byte|1|TYPE_REFL|build/langc check build/s4/bad-storage.lang

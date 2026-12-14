@@ -1,0 +1,1 @@
+def badKey : K := pack (cons 0 bound1024) refl

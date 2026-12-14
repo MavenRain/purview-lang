@@ -1,0 +1,7 @@
+-- A maximum write key and an unbounded query. No 64-bit length counter.
+def fullKey : K := pack bound1024 refl
+def tooLong : Bytes := cons 0 bound1024
+def bounds : Path (Prod Flag (Prod Flag Flag))
+  (pair (validKey (witness fullKey)) (pair (validKey tooLong)
+    (before (witness fullKey) tooLong)))
+  (pair flagYes (pair flagNo flagYes)) := refl

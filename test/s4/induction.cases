@@ -1,0 +1,11 @@
+case-induction|0|=ok|build/langc check test/s4/cases.lang
+case-unsupported|1|TYPE_MISMATCH|build/langc check test/s4/bad-case-type.lang
+case-alias|1|TYPE_MISMATCH|build/langc check test/s4/bad-case-alias.lang
+case-domain|1|TYPE_MISMATCH|build/langc check test/s4/bad-case-motive.lang
+case-sort|1|DIM_SORT|build/langc check test/s4/bad-case-sort.lang
+case-universe|1|UNIVERSE|build/langc check test/s4/bad-case-universe.lang
+case-dead|1|TYPE_MISMATCH|build/langc check test/s4/bad-case-dead.lang
+case-dependent|1|TYPE_REFL|build/langc check test/s4/bad-case-some.lang
+case-arm|1|TYPE_MISMATCH|build/langc check test/s4/bad-case-sum.lang
+case-input|1|TYPE_MISMATCH|build/langc check test/s4/bad-case-input.lang
+case-conversion|1|TYPE_REFL|build/langc check test/s4/bad-case-neutral.lang

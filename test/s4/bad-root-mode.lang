@@ -1,0 +1,1 @@
+def wrong : Root MerkleDB -> Root Ethereum := fun r => r

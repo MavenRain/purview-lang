@@ -1,0 +1,1 @@
+def short : Digest := pack (cons 0 nil) refl

@@ -1,0 +1,2 @@
+def wrong := caseInd (Option Nat) (fun x => Flag)
+  flagNo (fun n => flagYes) (some unit)

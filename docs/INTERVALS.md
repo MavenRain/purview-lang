@@ -211,9 +211,9 @@ a checked guest definition in `kernel/prelude.lang`:
 
 | Behavior | Computes by `refl` or needs proof | Governing rule and S2 fixture |
 |---|---|---|
-| Lambda, pair, Sigma, `flagIf`, `either`, `option`, `listInd`, `finValue`, literal arithmetic | Computes by `refl` | `src/kernel/eval.c:129-245`, `test/kernel/{foundations,words,view}.lang` |
-| Eta for Pi, Sigma, Prod, Path, Glue, plus typed congruence through constructors, eliminators and reductions | Computes by `refl` | `src/kernel/eval.c:270-447`, `src/kernel/kan.c:147-163`, `src/kernel/hit.c:158-183`, `test/kernel/{eta-type,eta-cong,eta-neutral,congruence.cases}` |
-| Dedekind antichains, path application beta and endpoint/face evaluation (`p @ i0`, `p @ i1`) | Computes by `refl` | `src/kernel/dim.c:92-171`, `src/kernel/eval.c:27-58,210-216`, `test/kernel/paths.lang` |
+| Lambda, pair, Sigma, `flagIf`, `either`, `option`, `listInd`, `finValue`, literal arithmetic | Computes by `refl` | `src/kernel/eval.c:129-255`, `test/kernel/{foundations,words,view}.lang` |
+| Eta for Pi, Sigma, Prod, Path, Glue, plus typed congruence through constructors, eliminators and reductions | Computes by `refl` | `src/kernel/eval.c:280-464`, `src/kernel/kan.c:147-163`, `src/kernel/hit.c:158-183`, `test/kernel/{eta-type,eta-cong,eta-neutral,congruence.cases}` |
+| Dedekind antichains, path application beta and endpoint/face evaluation (`p @ i0`, `p @ i1`) | Computes by `refl` | `src/kernel/dim.c:92-171`, `src/kernel/eval.c:27-58,220-226`, `test/kernel/paths.lang` |
 | Directed graph composition, oriented face pullback and mixed reindexing | Computes by `refl` | `src/kernel/dim.c:15-90,176-216`, `src/kernel/eval.c:66-127`, `src/kernel/kan.c:9-44`; `test/kernel/{mixed,twisted,substitute,directed-schema}.lang` |
 | `hcomp` / `hcompBack` on a forced face | Computes by `refl` | `src/kernel/kan.c:181-184` (CHM homogeneous boundary); `test/kernel/{kan,twisted}.lang` |
 | `hcomp` off-face (no regularity shortcut) | Opaque (stays neutral) | No regularity rule; `test/kernel/action.lang:42-51` (`adjust`) |
@@ -225,7 +225,33 @@ a checked guest definition in `kernel/prelude.lang`:
 | `coeqInd`, `truncInd`, `setInd` on point, path and square constructors | Computes by `refl` | `src/kernel/hit.c:119-156`; `test/kernel/{coeq,prop,set}.lang` |
 | `coeqInd`, `truncInd`, `setInd` on neutral or unforced Kan terms | Opaque (stays neutral) | `src/kernel/hit.c:126,138,140`; negative controls `bad-{coeq-distinct,prop,set-local}.lang` |
 | D1 `ext`, `at`, `atExt`, `extAt` on `Map Key Bytes` | Computes by `refl` | Path beta/eta and function beta/eta; `test/kernel/view.lang:2-13,32-37` |
-| D3 `ends`, `actionComputes` and `d3Computes` at generic `i : I` | Computes by `refl` | Matches `Firewood.agda:357-358`: lambda/path beta (`eval.c:209,214`), `unglue (glue ...) --> b` (`kan.c:179`) and `witness (pack f _) --> f` (`eval.c:219`); `test/kernel/action.lang:10-21,67-78`; negative control `bad-action.lang` |
+| D3 `ends`, `actionComputes` and `d3Computes` at generic `i : I` | Computes by `refl` | Matches `Firewood.agda:357-358`: lambda/path beta (`eval.c:219,224`), `unglue (glue ...) --> b` (`kan.c:179`) and `witness (pack f _) --> f` (`eval.c:229`); `test/kernel/action.lang:10-21,67-78`; negative control `bad-action.lang` |
+
+## S4 dependent case analysis
+
+`caseInd T P l r s` checks a fibrant domain with one of the heads
+below, a fibrant family `P` over that domain and a scrutinee `s : T`.
+The result has type `P s`. Both branches are checked.
+
+| Domain | Type of `l` | Type of `r` | Selection |
+|---|---|---|---|
+| `Flag` | `P flagYes` | `P flagNo` | Yes selects `l`, no selects `r`. |
+| `Option A` | `P none` | `(a : A) -> P (some a)` | None selects `l`, some selects `r a`. |
+| `Sum A B` | `(a : A) -> P (inl a)` | `(b : B) -> P (inr b)` | Injections select `l a` and `r b`. |
+
+Substitution into the selected branch gives the stated result type.
+On a neutral scrutinee, compare the two motives under a fresh variable
+and compare both pairs of branches at the corresponding constructor
+types. The checker and conversion share `case_branch`. Existing
+`flagIf`, `option` and `either` keep their fixed result rules. The
+left unit on an unknown edit in [patch.lang](../lib/patch.lang) needs a
+result type that mentions the edit in each branch.
+
+No new interval equations or Kan computation rules follow. All the
+paths in [the S4 library](VIEWS.md) use equality dimensions. The
+scalar machine refuses a demanded `caseInd` with `REFUSE_DEMAND`.
+See [induction cases](../test/s4/induction.cases) and the
+[record and replay account](TRANSACTIONS.md#record-identity).
 
 ## S2 acceptance conditions and remaining proof gaps
 
@@ -243,7 +269,7 @@ a checked guest definition in `kernel/prelude.lang`:
    confluence of the full mixed cubical core are argued informally and
    tested on bounded suites, not yet mechanized in an external proof
    assistant.
-2. **`hcomp` and `transp`.** Checked in `src/kernel/check.c:466-589`
+2. **`hcomp` and `transp`.** Checked in `src/kernel/check.c:467-590`
    and `src/kernel/kan.c:168-197`. Verified by `test/kernel/kan.cases`
    (13 cases including `bad-cap`, `bad-overlap`, `bad-mixed-overlap`,
    `bad-transport`, `bad-transp-face`, `bad-discrete` and all five
@@ -252,7 +278,7 @@ a checked guest definition in `kernel/prelude.lang`:
    faces in Kan operations remains a metatheoretic obligation.
 3. **Universes, `Glue`, `ua`, univalence and D1.** Noncumulative
    `Type 0`, `Type 1` plus internal top/external classifiers checked in
-   `src/kernel/check.c:52-83,606-649,775-816`. Verified by
+   `src/kernel/check.c:53-84,639-667,803-844`. Verified by
    `glue.cases` (12 cases), `univalence.cases` (3 cases, including full
    CCHM Corollary 10 contractions at `Type 0` and `Type 1`),
    `inference.cases` (13 cases) and `view.cases` (6 cases for D1 `ext`,

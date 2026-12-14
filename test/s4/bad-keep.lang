@@ -1,0 +1,1 @@
+def wrong : (V : Type 0) -> Path (Edit V) (keep V) (set V none) := fun V => refl

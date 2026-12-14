@@ -1,13 +1,124 @@
 # Purview validation
 
-Measured on 2026-12-13 Pacific time on AArch64 Darwin (`Darwin 25.4.0 arm64`)
+The S2 and S3 measurements date from 2026-12-13 Pacific time on
+AArch64 Darwin (`Darwin 25.4.0 arm64`)
 using [PIN](../PIN) with TinyCC `0.9.28rc 2026-09-04 mob@0fb54300`,
 Apple clang `21.0.0`, Node `v23.10.0`, WABT `1.0.39` and Python `3.15.2`.
 All guarded runs use `probe/guard.py` and verify guard verdict `exit`
 separately from the child exit status. A caught trap, timeout, memory
 kill or finite sample never counts as a proof.
 
+## S4 views and patches
+
+The 2026-12-14 Pacific run used macOS 26.4 ARM64 with the versions
+above, GNU Make 3.81, Git 2.50.1 and pinned SQLite 3.54.1. Use a fresh
+absolute temporary directory `$D` outside the checkout and a separate
+fresh `$SAN_DIR` there. Each test command runs under the following guard
+with the limits in its row. Wall time includes local contention.
+
+```text
+env TMPDIR=$D python3 probe/guard.py --rss-mb MB --timeout SECONDS -- COMMAND
+```
+
+| Command | MiB / s limit | Wall s | Child / polled MiB | Exit / verdict |
+|---|---|---|---|---|
+| Before edits, `make check` at `ce1757b` | 4096 / 900 | 303.741 | 81.1 / 81.6 | 0 / exit |
+| S4 `make check` | 4096 / 5400 | 1432.721 | 239.7 / 242.8 | 0 / exit |
+| `make check-sanitize SAN_DIR=$SAN_DIR` | 4096 / 7200 | 532.595 | 647.5 / 662.8 | 0 / exit |
+| `tcc -std=c99 -Wall -Werror -o $D/models probe/models.c probe/directed.c probe/lattice.c probe/histories.c probe/updates.c` | 1024 / 30 | 0.076 | 6.7 / 8.9 | 0 / exit |
+| `$D/models` | 1024 / 30 | 5.358 | 1.4 / 1.4 | 0 / exit |
+| Pinned normal visibility build and run | 1024 / 30 each | 0.095 and 0.354 | 8.0 / 12.7 and 4.0 / 3.3 | Both 0 / exit |
+| Pinned mixed visibility build and run | 1024 / 30 each | 0.076 and 0.295 | 7.8 / 12.6 and 4.4 / 0.0 | Both 0 / exit |
+
+The visibility commands are the two pinned builds in
+[publication and rename](#publication-and-rename). Both readers kept
+one generation across rollback and saw the next generation on reopen.
+
+### Proofs, assumptions and examples
+
+- The concatenated [guest library](VIEWS.md) contains 358 checked
+  definitions. S3 counted 129 results as proof obligations. This is a
+  count of checked result types, including helpers. The source has
+  SHA-256 `bb6ec83d89a749941f3f2f3cc4728407212c3a653e9f18308845bef17ea633d0`
+  in Makefile order.
+- General terms check both directions and endpoints of view
+  extensionality, selection, lookup and strict order, both units,
+  associativity, idempotence, last write, both commutation directions,
+  append, action, fusion, serial and partitioned execution. The indexed
+  checks include both key shapes, round trips, logical and raw reads,
+  root erasure and pointwise patch laws.
+- [The byte assumptions](VIEWS.md#proof-boundary) are arguments to the
+  relevant theorems. The finite word interpretation, uniqueness of a
+  sorted stream and finite support argument are by hand. Account
+  decoding is a parameter. The tests supply a fixture, with no RLP
+  or storage proof.
+- `make check-views` has 23 accepted and 35 expected refusals, zero
+  failures. Closed checks include empty bytes, missing cells, ordered
+  sparse rows, both batch orders, interrupted reads, the 256-letter
+  alphabet, lengths 1024 and 1025, longer queries, lengths around 32
+  and 64, and conflicting writes. Negative cases include false laws,
+  forged decode evidence, dead branches and mode or value mixups.
+  `byteEq`, `byteLe` and `sameMode` run on the scalar evaluator.
+  `build/langc evidence build/views.lang fusion` reports the same
+  `s4-v2` label used to construct the manifest.
+- The independent finite models still enumerate 2380 batches over 27
+  maps, 64 full classes and 4096 ordered patch pairs. They also check
+  directed maps, mixed substitution, observers, pages and updates.
+  These sample results give no new D3 or D6 to D8 proof.
+
+### Kernel and database checks
+
+The post-review starting point has 69 kernel CLI accepts, 141 expected
+refusals, 13 database CLI accepts and 5 expected refusals. Both suites
+report zero failures. `maps` includes 30 high-dimensional word checks
+and 324 mixed functoriality checks. `machine` checks 26 cases and
+`evidence` inspects 16 definitions. The five disabled target commands
+still return `REFUSE_TARGET`. Clang checks C99 with `-Wall -Wextra
+-Wswitch-enum -Werror`. ASan and UBSan reported no diagnostics.
+
+- [Record checks](TRANSACTIONS.md#record-identity) cover both profiles,
+  three wire vectors each, three permutation lanes, 66 lengths and
+  malformed frames. The old S3 checker created a real v1 store. S4
+  refused verification and update with `DB_VERSION`. Its file hash
+  stayed unchanged.
+- [Replay](../test/db/replay.c) compares 34 edits with fresh checking.
+  It includes dependent cases with an unselected proof, a neutral sum
+  and a changed domain alias. The initial expanded library hit
+  `CHECK_MEMORY` at `then_h` during database add. The failed
+  transaction left no receipt. A cleared per-session index fixed
+  repeated allocation without changing the limit or wire format.
+  The regression compares 32 trace saves after 16384 unrelated nodes
+  with 1 MiB of additional arena space.
+- The S2 corpus covers 31 files, 248 definitions and 3699 replayed
+  comparisons with zero ordinary rechecks. Transactions run 153
+  commands and refuse 15 incomplete diamonds. Integrity refuses 16
+  damaged snapshots and rolls back count and byte crossings. Store
+  checks include three collision rollbacks. Isolation exercises 36
+  boundaries, 27 blocked writes, six injected rollbacks and seven
+  process exits with zero hybrid reads. Rename takes 244 VM steps at
+  each of 0, 1, 16 and 64 callers.
+- [The library driver](../test/db/views.c) rejects the first-write
+  mutation with `TYPE_REFL` at `editUnits` and the mode mutation
+  with `DB_TYPE_CHANGE` at `slots`. Neither ID resolves. Reading
+  `fusion` still sees the starting generation and root. An equivalent
+  edit checks one definition, rebinds 31, replays 1811 comparisons
+  and checks 23 proof obligations with zero ordinary dependent checks.
+  Reopening for verification replays 11914 comparisons and checks
+  129 proof obligations with zero ordinary checks. All 358 program
+  definitions match an independent submission, including their type
+  hashes, flags and origins. No comparison assumes equal histories.
+
+### Isolated S1 kit
+
+The separate kit checked 10 examples, 9 parse refusals, 19 check
+refusals, 32 evaluations, 10 IR lowerings and 13 valid Wasm modules.
+It ran 813 differential cases with zero mismatches. The review and
+domain regressions passed. These results describe the kit only.
+
 ## S3 program database
+
+The following S3 figures describe that earlier checkout and profile.
+Use the S4 section for the current gates.
 
 S3 ran on macOS 26.4, Darwin 25.4.0 ARM64, with the tools above,
 GNU Make 3.81 and [pinned SQLite 3.54.1](../vendor/sqlite/README.md).
@@ -303,7 +414,8 @@ Matching traps check the kit baseline only; they do not satisfy R1.
   commutation. Global subject reduction, strong normalization, confluence
   of the mixed cubical kernel and a presheaf soundness proof remain
   informal/unmechanized obligations. S3 adds the [program database](#s3-program-database).
-  Authenticated views and mode families (S4 to S8), general cell monads,
+  S4 checks [views, patches and mode families](VIEWS.md). Publication,
+  roots and authenticated transitions (S7 and S8), general cell monads,
   duals and finite quotients (S5), Wasm/JS/EVM targets (S6, S9, S10) and
   post-quantum execution proofs (S11) remain open for their slices.
 

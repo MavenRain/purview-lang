@@ -1,0 +1,2 @@
+def wrong := caseInd (Option Nat) (fun o => Path (Option Nat) o none)
+  refl (fun n => refl) none

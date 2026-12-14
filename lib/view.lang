@@ -1,0 +1,113 @@
+-- D1. A bound consumes one byte from each list. Only writes need it.
+def Byte : Type 0 := Fin 256
+def Bytes : Type 0 := List Byte
+def byteEq : Byte -> Byte -> Flag := fun x y => natEq (finValue x) (finValue y)
+def byteLe : Byte -> Byte -> Flag := fun x y => natLe (finValue x) (finValue y)
+
+def twice : (Bytes -> Bytes) -> Bytes -> Bytes := fun f xs => f (f xs)
+def pad32 : Bytes -> Bytes :=
+  twice (twice (twice (twice (twice (fun xs => cons 0 xs)))))
+def bound32 : Bytes := pad32 nil
+def bound1024 : Bytes := twice (twice (twice (twice (twice pad32)))) nil
+
+def inspectBytes : Flag -> (Byte -> Bytes -> Flag) -> Bytes -> Flag :=
+  fun z f xs => listInd Byte (fun ys => Flag) z (fun b bs ih => f b bs) xs
+def within : Bytes -> Bytes -> Flag :=
+  fun xs => listInd Byte (fun bs => Bytes -> Flag) (fun ys => flagYes)
+    (fun x tail ih => inspectBytes flagNo (fun y ys => ih ys)) xs
+def validKey : Bytes -> Flag := fun xs => within xs bound1024
+def K : Type 0 := Sigma (xs : Bytes) (Path Flag (validKey xs) flagYes)
+def emptyKey : K := pack nil refl
+
+-- Recover evidence in the yes branch, even when the input is neutral.
+def chooseYes : (A : Type 0) -> (b : Flag) -> (Path Flag b flagYes -> A) -> Option A :=
+  fun A b f => caseInd Flag (fun c => Path Flag b c -> Option A)
+    (fun p => some (f p)) (fun p => none) b refl
+def refine : (A : Type 0) -> (test : A -> Flag) -> A ->
+  Option (Sigma (a : A) (Path Flag (test a) flagYes)) :=
+  fun A test x => chooseYes (Sigma (a : A) (Path Flag (test a) flagYes))
+    (test x) (fun p => pack x p)
+def key : Bytes -> Option K := refine Bytes validKey
+
+def bytesEq : Bytes -> Bytes -> Flag :=
+  fun xs => listInd Byte (fun bs => Bytes -> Flag)
+    (inspectBytes flagYes (fun y ys => flagNo))
+    (fun x tail ih => inspectBytes flagNo
+      (fun y ys => flagIf (byteEq x y) (ih ys) flagNo)) xs
+def before : Bytes -> Bytes -> Flag :=
+  fun xs => listInd Byte (fun bs => Bytes -> Flag)
+    (inspectBytes flagNo (fun y ys => flagYes))
+    (fun x tail ih => inspectBytes flagNo
+      (fun y ys => flagIf (byteEq x y) (ih ys) (byteLe x y))) xs
+def prefix : Bytes -> Bytes -> Flag :=
+  fun xs => listInd Byte (fun bs => Bytes -> Flag) (fun ys => flagYes)
+    (fun x tail ih => inspectBytes flagNo
+      (fun y ys => flagIf (byteEq x y) (ih ys) flagNo)) xs
+def keyEq : K -> K -> Flag := fun x y => bytesEq (witness x) (witness y)
+
+def catList : (A : Type 0) -> List A -> List A -> List A :=
+  fun A xs ys => listInd A (fun zs => List A) ys (fun x tail ih => cons x ih) xs
+
+def Cell : Type 0 -> Type 0 := fun V => Option V
+def Cells : (J : Type 0) -> (J -> Type 0) -> Type 0 :=
+  fun J F => (k : J) -> Cell (F k)
+def State : Type 0 -> Type 0 := fun V => Cells K (fun k => V)
+def empty : (V : Type 0) -> State V := fun V k => none
+def val : (V : Type 0) -> State V -> K -> Cell V := fun V m k => m k
+
+def cellsExt : (J : Type 0) -> (F : J -> Type 0) -> (m n : Cells J F) ->
+  ((k : J) -> Path (Cell (F k)) (m k) (n k)) -> Path (Cells J F) m n :=
+  fun J F m n p (i : I) k => p k @ i
+def cellsAt : (J : Type 0) -> (F : J -> Type 0) -> (m n : Cells J F) ->
+  Path (Cells J F) m n -> (k : J) -> Path (Cell (F k)) (m k) (n k) :=
+  fun J F m n p k (i : I) => (p @ i) k
+def Points : (V : Type 0) -> State V -> State V -> Type 0 :=
+  fun V m n => (k : K) -> Path (Cell V) (m k) (n k)
+def ext : (V : Type 0) -> (m n : State V) -> Points V m n -> Path (State V) m n :=
+  fun V => cellsExt K (fun k => V)
+def at : (V : Type 0) -> (m n : State V) -> Path (State V) m n -> Points V m n :=
+  fun V => cellsAt K (fun k => V)
+
+-- Equality paths only. Fill a square with the two specified sides.
+def backwards : (A : Type 0) -> (x y : A) -> Path A x y -> Path A y x :=
+  fun A x y p (i : I) =>
+    hcomp A (on (at0 i) (fun r => p @ r) (on (at1 i) (fun r => x) emptySys)) x
+def chain : (A : Type 0) -> (x y z : A) -> Path A x y -> Path A y z -> Path A x z :=
+  fun A x y z p q (i : I) =>
+    hcomp A (on (at0 i) (fun r => x) (on (at1 i) (fun r => q @ r) emptySys)) (p @ i)
+
+def withinStep : (x y : Byte) -> (xs ys : Bytes) ->
+  Path (Prod Flag Flag)
+    (pair (within (cons x xs) nil) (within (cons x xs) (cons y ys)))
+    (pair flagNo (within xs ys)) := fun x y xs ys => refl
+
+def lexStep : (x y : Byte) -> (xs ys : Bytes) ->
+  Path (Prod Flag (Prod Flag Flag))
+    (pair (bytesEq (cons x xs) (cons y ys))
+      (pair (before (cons x xs) (cons y ys)) (prefix (cons x xs) (cons y ys))))
+    (pair (flagIf (byteEq x y) (bytesEq xs ys) flagNo)
+      (pair (flagIf (byteEq x y) (before xs ys) (byteLe x y))
+        (flagIf (byteEq x y) (prefix xs ys) flagNo))) :=
+  fun x y xs ys => refl
+
+def prefixBase : (x : Byte) -> (xs : Bytes) ->
+  Path (Prod Flag (Prod Flag (Prod Flag Flag)))
+    (pair (before nil (cons x xs)) (pair (before (cons x xs) nil)
+      (pair (prefix nil xs) (prefix (cons x xs) nil))))
+    (pair flagYes (pair flagNo (pair flagYes flagNo))) := fun x xs => refl
+
+def emptyCell : (V : Type 0) -> (k : K) ->
+  Path (Cell V) (val V (empty V) k) none := fun V k => refl
+
+-- Each pair of endpoints and the corresponding inverse, at arbitrary paths.
+def pointwise : (V : Type 0) -> (m n : State V) -> (p : Points V m n) ->
+  Path (Prod (Prod (State V) (State V)) (Points V m n))
+    (pair (pair (ext V m n p @ i0) (ext V m n p @ i1))
+      (at V m n (ext V m n p)))
+    (pair (pair m n) p) := fun V m n p => refl
+
+def recover : (V : Type 0) -> (m n : State V) -> (p : Path (State V) m n) ->
+  Path (Prod (Prod (State V) (State V)) (Path (State V) m n))
+    (pair (pair (fun k => at V m n p k @ i0) (fun k => at V m n p k @ i1))
+      (ext V m n (at V m n p)))
+    (pair (pair m n) p) := fun V m n p => refl

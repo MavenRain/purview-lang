@@ -1,13 +1,28 @@
 # purview-lang status
 
-S3 adds the [program database](TRANSACTIONS.md) to `build/langc`.
-It uses the S2 mixed cubical kernel, safety checker and embedded
-checked prelude (`kernel/prelude.lang`).
+S4 adds [views and patches](VIEWS.md) to the S2 kernel and
+[S3 program database](TRANSACTIONS.md). The checked prelude
+(`kernel/prelude.lang`) stays small. Load the library explicitly
+with `make build/views.lang` and `build/langc check build/views.lang`.
 The S1 sample kit remains available unchanged under `build/kit/build/langc`
 (`make kit`) as a separate comparison baseline. Start with the
 [current commands](../README.md#try-purview-lang).
 
 ## What works
+
+- **S4 library (`lib/`).** Check view extensionality, lookup after
+  enumeration, strict order, slices, both units, associativity, last
+  write, idempotence, both commutation directions, append, action,
+  fusion and partitioned execution. The proofs use arbitrary values,
+  operations and starting states. Key reflection and mathematical
+  enumeration have [explicit byte premises](VIEWS.md#proof-boundary).
+- **Mode-indexed observations.** MerkleDB permits empty values.
+  Ethereum distinguishes account keys from address-plus-slot keys.
+  Parsing a typed key's bytes recovers it. Account observations erase
+  the supplied root. Slot observations retain their payload.
+- **Dependent cases.** `caseInd` checks dependent branches for
+  `Flag`, `Option` and `Sum`. S4 changes the rule digest and refuses
+  old stores with `DB_VERSION`. Recheck source in a fresh store.
 
 - **Checked programs (`src/db/`).** `add` and `update` publish immutable
   Poseidon2 records, resolved types, names, evidence and dependency
@@ -19,7 +34,7 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   callers, dependents, references, unfolded names, signatures, types,
   evidence or a transaction receipt. `export` produces one settled
   database file. `verify` checks it and replays active obligations.
-  [Validation](VALIDATION.md) covers ARM64 and x86-64 macOS builds
+  [Historical S3 validation](VALIDATION.md) covers ARM64 and x86-64 macOS builds
   and a Linux ARM64 VM, including transfer in both directions.
 - **S2 Purview kernel (`src/kernel/`, `build/langc`).** Parses and checks
   annotated and uniquely inferred `def` declarations over two noncumulative
@@ -59,7 +74,7 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   process with the pinned SQLite build. A live file can have journals.
   Use `export` before copying it. [Limits and the replay argument](TRANSACTIONS.md)
   describe bounded refusal, the hand proof and its assumptions.
-- **No enabled compilation targets in S3.** `build/langc` refuses Wasm,
+- **No enabled compilation targets in S4.** `build/langc` refuses Wasm,
   JS and EVM emission (`REFUSE_TARGET`). Wasm emission in `src/wasm.c`
   belongs only to the S1 comparison kit (`make kit`), which still allows
   arithmetic traps. Checked Wasm lowering with its launcher belongs to S6,
@@ -72,8 +87,11 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   capacity, step budget and frame count. In the CLI (`eval`, `eval-hex`),
   the binary allocates `Frame` internally and rejects malformed decimal or
   hex input, bad tags and out-of-range `Fin` indices before execution.
-- **Open slices and proof gaps.** Authenticated views and
-  mode-indexed Ethereum types start in S4. General cell signatures,
+- **Model limits.** The mathematical traversal is too large to run.
+  S4 gives no physical traversal or storage correspondence proof.
+  Account decoding is a parameter. Publication, storage roots and
+  authenticated transitions remain in S7 and S8.
+- **Open slices and proof gaps.** D3 histories, general cell signatures,
   productive duals and the finite observational quotient former belong to
   S5. Execution proofs (STARK/FRI) belong to S11, and formatter, JSON
   diagnostics, Skill and MCP tools belong to S12 and S13. Mechanized

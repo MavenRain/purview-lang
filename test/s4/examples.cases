@@ -1,0 +1,11 @@
+batch-orders|0|=ok|build/langc check build/s4/abc.lang
+alphabet|0|=ok|build/langc check build/s4/alphabet.lang
+sparse|0|=ok|build/langc check build/s4/sparse.lang
+failed-input|0|=ok|build/langc check build/s4/failures.lang
+long-query|0|=ok|build/langc check build/s4/long-query.lang
+long-point|0|=ok|build/langc check build/s4/long-point.lang
+long-range|0|=ok|build/langc check build/s4/long-range.lang
+max-write|0|=ok|build/langc check build/s4/max-write.lang
+eth-length|0|=ok|build/langc check build/s4/eth-length.lang
+values|0|=ok|build/langc check build/s4/values.lang
+validation|0|=ok|build/langc check build/s4/validation.lang

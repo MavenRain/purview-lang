@@ -1,0 +1,19 @@
+def short : Bytes := listInd Byte (fun xs => Bytes) nil
+  (fun b tail ih => tail) bound32
+def address : Bytes := cons 17 short
+def storage : Bytes := catList Byte address (cons 34 short)
+def kind : Bytes -> Nat :=
+  fun xs => option 0 (fun k => either (fun a => 1) (fun w => 2) k) (parseKey Ethereum xs)
+def three : Type 0 := Prod Nat (Prod Nat Nat)
+def near32 : Path three
+  (pair (kind short) (pair (kind address) (kind (cons 0 address))))
+  (pair 0 (pair 1 0)) := refl
+def near64 : Path three
+  (pair (kind (catList Byte address short)) (pair (kind storage) (kind (cons 0 storage))))
+  (pair 0 (pair 2 0)) := refl
+def roundtrip : Path (Option Bytes)
+  (option none (fun k => some (keyBytes Ethereum k)) (parseKey Ethereum storage))
+  (some storage) := refl
+def sameSplitFuel : (xs : Bytes) ->
+  Path (Prod Bytes Bytes) (splitBytes bound32 xs) (splitBytes (catList Byte bound32 nil) xs) :=
+  fun xs => refl

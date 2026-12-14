@@ -48,7 +48,8 @@ static const Rule rules[] = {
   {SQUASH2,5,"squash2 A x y p q:Path (Path (SetTrunc A) x y) p q"},
   {SET_IND,5,"setInd A P b c z:P z"}, {LIST,1,"List A:level(A)"},
   {NIL,0,"nil:List A"}, {CONS,2,"cons x xs:List A"},
-  {LIST_IND,5,"listInd A P z f xs:P xs"}
+  {LIST_IND,5,"listInd A P z f xs:P xs"},
+  {CASE_IND,5,"caseInd T P l r s:P s (Flag yes/no,Option none/some,Sum inl/inr)"}
 };
 
 void set_word(unsigned char *p, uint64_t v, int width) {
@@ -112,7 +113,7 @@ static void signature(Buffer *b, int tag) {
 }
 
 void init_profile(Kernel *k, Profile *p) {
-  static const char version[]="purview/rules/1/s2-v1/transparent-all/d6/i32/u01/word64";
+  static const char version[]="purview/rules/1/" PURVIEW_KERNEL_VERSION "/transparent-all/d6/i32/u01/word64";
   Buffer m={.k=k};
   p2_params(&p->params);
   put_bytes(&m,version,sizeof version);

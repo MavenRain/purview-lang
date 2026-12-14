@@ -1,0 +1,4 @@
+def decoder : Decoder := fun raw => none
+def d : Digest := pack bound32 refl
+def wrong : AccountPayload decoder :=
+  pack (pack (cons 1 nil) refl) (pack (fields nil nil d d) refl)

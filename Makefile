@@ -19,6 +19,13 @@ SQLITE_FLAGS = -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0
 DBFLAGS = -DPURVIEW_KERNEL -Ibuild/sqlite
 DBH = $(wildcard src/db/*.h)
 CASES = $(wildcard test/kernel/*.cases)
+VIEWS = lib/view.lang lib/keys.lang lib/coverage.lang lib/entries.lang lib/order.lang \
+        lib/increasing.lang lib/lex.lang lib/slice.lang lib/patch.lang lib/batch.lang \
+        lib/partition.lang lib/effects.lang lib/input.lang lib/mode.lang lib/observe.lang \
+        lib/query.lang lib/indexed.lang
+VIEW_CASES = $(wildcard test/s4/*.cases)
+VIEW_SUFFIXES = $(filter-out test/s4/cases.lang test/s4/bad-case-%.lang,$(wildcard test/s4/*.lang))
+VIEW_FILES = $(patsubst test/s4/%.lang,build/s4/%.lang,$(VIEW_SUFFIXES))
 SAN_DIR ?= build/sanitize
 SAN = $(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 
@@ -26,6 +33,25 @@ SAN = $(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-sanitize-recover=all
 .PHONY: check-records check-replay check-store check-transactions check-isolation check-rename check-corpus check-integrity
 
 build: build/langc
+
+# Purview checks one source in dependency order. A database can also
+# add the individual files in this order. No implicit domain imports.
+build/views.lang: $(VIEWS) Makefile
+	mkdir -p build
+	cat $(VIEWS) > $@
+
+build/s4/%.lang: build/views.lang test/s4/%.lang
+	mkdir -p build/s4
+	cat $^ > $@
+
+# Leave room for the reductions on the two long lists.
+build/s4/length.lang: lib/view.lang test/s4/length.lang Makefile
+	mkdir -p build/s4
+	cat lib/view.lang test/s4/length.lang > $@
+
+.PHONY: check-views
+check-views: build/langc build/kernel-cli build/views.lang $(VIEW_FILES)
+	build/kernel-cli build/langc $(VIEW_CASES)
 
 build/domain.c: domain/domain.lang gen/embed.c
 	mkdir -p build
@@ -80,7 +106,8 @@ check-store: build/store
 	build/store
 
 DB_TESTS = transactions isolation rename corpus integrity
-$(addprefix build/,$(DB_TESTS)): build/%: test/db/%.c test/db/temp.h $(CORE) $(KH) $(DATABASE) $(DBH) build/prelude.c build/sqlite3.o Makefile
+DB_ALL = $(DB_TESTS) views
+$(addprefix build/,$(DB_ALL)): build/%: test/db/%.c test/db/temp.h $(CORE) $(KH) $(DATABASE) $(DBH) build/prelude.c build/sqlite3.o Makefile
 	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $< $(CORE) $(DATABASE) build/prelude.c
 
 check-transactions: build/transactions
@@ -136,6 +163,11 @@ check-kernel: build/langc build/maps build/machine build/evidence build/kernel-c
 check-db-cli: build/langc build/kernel-cli
 	build/kernel-cli build/langc --database test/db/cli.cases
 
+.PHONY: check-views-db
+check-views-db: build/records build/views build/views.lang
+	build/records
+	build/views
+
 # No test opens a database until the wire vectors pass.
 check-db: build/langc build/kernel-cli build/records build/replay build/store $(addprefix build/,$(DB_TESTS))
 	build/records
@@ -153,11 +185,11 @@ check-dashes:
 	if [ "$$status" -eq 0 ]; then echo "FAIL: an em-dash or en-dash is in the repository"; exit 1; \
 	elif [ "$$status" -ne 1 ]; then exit "$$status"; fi
 
-check: check-clang check-kernel check-db kit check-dashes
+check: check-clang check-kernel check-db check-views check-views-db kit check-dashes
 
 SAN_CORE = $(patsubst %.c,$(SAN_DIR)/%.o,$(CORE))
 SAN_DB = $(patsubst %.c,$(SAN_DIR)/%.o,$(DATABASE) build/prelude.c) $(SAN_DIR)/sqlite3.o
-SAN_TESTS = $(addprefix $(SAN_DIR)/,records replay store $(DB_TESTS))
+SAN_TESTS = $(addprefix $(SAN_DIR)/,records replay store $(DB_ALL))
 
 $(SAN_DIR)/sqlite3.o: build/sqlite3.o
 	mkdir -p $(SAN_DIR)
@@ -170,7 +202,7 @@ $(SAN_CORE) $(filter-out $(SAN_DIR)/sqlite3.o,$(SAN_DB)): $(SAN_DIR)/%.o: %.c $(
 $(SAN_TESTS): $(SAN_DIR)/%: test/db/%.c test/db/temp.h $(SAN_CORE) $(SAN_DB)
 	$(SAN) $(DBFLAGS) -o $@ $< $(SAN_CORE) $(SAN_DB)
 
-check-sanitize: $(SAN_TESTS)
+check-sanitize: $(SAN_TESTS) build/views.lang $(VIEW_FILES)
 	mkdir -p $(SAN_DIR)
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/langc src/kernel/main.c $(SAN_CORE) $(SAN_DB)
 	$(SAN) -DPURVIEW_KERNEL -o $(SAN_DIR)/evidence test/kernel/evidence.c $(SAN_CORE)
@@ -181,6 +213,7 @@ check-sanitize: $(SAN_TESTS)
 	$(SAN_DIR)/machine
 	$(SAN_DIR)/evidence
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(CASES)
+	$(SAN_DIR)/cli $(SAN_DIR)/langc $(VIEW_CASES)
 	$(SAN_DIR)/records
 	$(SAN_DIR)/replay
 	$(SAN_DIR)/store
@@ -189,6 +222,7 @@ check-sanitize: $(SAN_TESTS)
 	$(SAN_DIR)/rename
 	$(SAN_DIR)/isolation
 	$(SAN_DIR)/corpus
+	$(SAN_DIR)/views
 	$(SAN_DIR)/cli $(SAN_DIR)/langc --database test/db/cli.cases
 
 clean:

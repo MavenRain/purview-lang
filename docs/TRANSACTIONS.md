@@ -8,7 +8,7 @@ This is the R7 and R8 store. D7 commands over Firewood worlds have
 
 ## Record identity
 
-[The v1 table](../src/db/record.c) assigns tag 1 to its first row and
+[The rule table](../src/db/record.c) assigns tag 1 to its first row and
 increments by one. The tag check and the fixed manifest digest detect
 reordering. New incompatible rules, field orders or meanings need a new
 profile. All integers are unsigned big-endian. A length or count occupies
@@ -22,7 +22,7 @@ eight bytes. A frame is a byte length followed by exactly those bytes.
 
 The common header is `70 75 72 76 69 65 77 00 01`, one kind byte and
 the 32-byte rule-set digest. The digest covers the NUL-terminated string
-`purview/rules/1/s2-v1/transparent-all/d6/i32/u01/word64` and every
+`purview/rules/1/s4-v2/transparent-all/d6/i32/u01/word64` and every
 ID, framed ASCII signature and one-byte arity in order. Negative arities
 use the low byte and select the special forms below. This manifest uses
 IDs directly, so computing descriptor hashes has no circular dependency.
@@ -57,9 +57,24 @@ IDs directly, so computing descriptor hashes has no circular dependency.
   bodies are resolved syntax, with no reduction pass before hashing.
 
 [The wire tests](../test/db/records.c) pin the permutation, manifest,
-descriptors and exact bytes for `Nat` and `def price := 19`. That
-definition hashes to
-`100a54949ecd6f7dada2152c00b381522d94638bc889cf6ba3003d2dab57cf13`.
+descriptors and exact bytes for `Nat` and `def price := 19` in both profiles.
+
+| Rules | Manifest | Definition hash for `def price := 19` |
+|---|---|---|
+| S3, `s2-v1` | `0aa0db2b6ac772b9b8ae57140064d2231111bdd512b23d28e2e5516338b936a5` | `100a54949ecd6f7dada2152c00b381522d94638bc889cf6ba3003d2dab57cf13` |
+| S4, `s4-v2` | `185aaafd9baedec84c358f392ff0359c9f5d9fc9bf52403ee78f168b4e39fec0` | `2cfd1c2550522c67305b639a97f8987d492a660e144bd3a75dbc816d462c39dd` |
+
+S4 appends `caseInd` after `listInd`. Tag 90 has five children in
+order, the domain, motive, left branch, right branch and scrutinee.
+Its descriptor hash is
+`1760b9fb4d7cbbd449bd0d0d46a86446b92e4bb8908c88076af440c7a7f0cff5`.
+The frame version, application ID, SQLite schema 1 and `pvtrace1` stay
+fixed. The new rule digest changes the record and prelude identities
+even for a program using only older primitives. The historical table
+prefix is reconstructed only in the wire tests. The live loader refuses
+the old profile with `DB_VERSION`. Preserve the old file, use the old
+tool to inspect it and recheck source at a new path. There is no migration.
+
 Changing names, comments or positions preserves identity. Replacing
 `19` by `natAdd 10 9 fits` changes it. The bounded scanner checks each
 enclosing length, tag, descriptor, variable sort, range and field
@@ -105,6 +120,15 @@ span, face masks, dimension counts and local count. Each local adds two
 node IDs and a hidden bit stored in a byte. The sorted dependency table
 uses four-byte slots and a one-byte mask before each hash. A 32-byte
 Poseidon2 checksum covers all preceding bytes.
+
+The writer reuses a scratch array owned by the session's kernel to
+translate allocated node IDs into local postorder IDs. It clears the
+current range for each proof and grows the capacity geometrically.
+The array is absent from the format. Its lifetime ends with the arena.
+This bounds index space by the session node count. Keeping a new
+session-sized array for every definition exhausted the 256 MiB arena
+on the S4 library. [The replay test](../test/db/replay.c) checks the
+same trace bytes after unrelated node allocations.
 
 Edges carry independent bits for a direct reference (1), a reference
 in saved premises or their contexts (2), a reference unfolded in this
@@ -219,7 +243,15 @@ implicit and erased arguments.
    conversions. The rejected speculative attempt is irrelevant to
    existence of that derivation. `listInd` keeps its motive, base,
    step with induction hypothesis and list. Computation on nil or
-   cons is redone whenever conversion demands it.
+   cons is redone whenever conversion demands it. For `caseInd`,
+   preserve the domain head, the motive in its extended context, both
+   branches at the motive's constructor instances and the scrutinee at
+   the original domain. The result is the motive at that scrutinee.
+   A changed alias can invalidate the head even if the name survives.
+   Replay the head demand and all branch conversions, including those
+   in a branch that did not compute. Recompute a demanded selection
+   from the current scrutinee. On a neutral, compare the motive under
+   a fresh variable and both branches at their dependent types.
 5. **Path and directed structure.** Path endpoints, meets and joins,
    directed vertices, maps and graph tables depend on scoped dimension
    variables and fixed finite data. No ordinary global can substitute

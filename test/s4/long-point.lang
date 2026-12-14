@@ -1,0 +1,3 @@
+def tooLong : Bytes := cons 0 bound1024
+def writes : List (Raw Nat) := cons (rawPut Nat nil 7) (cons (rawPut Nat tooLong 9) nil)
+def pointRefused : Path (Option (Batch Nat)) (validate Nat (acceptAll Nat) writes) none := refl

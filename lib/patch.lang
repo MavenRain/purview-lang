@@ -1,0 +1,88 @@
+-- D2. Keep, delete and write are three distinct cases.
+def Edit : Type 0 -> Type 0 := fun V => Option (Cell V)
+def keep : (V : Type 0) -> Edit V := fun V => none
+def set : (V : Type 0) -> Cell V -> Edit V := fun V c => some c
+def act : (V : Type 0) -> Edit V -> Cell V -> Cell V :=
+  fun V e old => option old (fun x => x) e
+def later : (V : Type 0) -> Edit V -> Edit V -> Edit V :=
+  fun V p q => option p (set V) q
+
+def Patch : Type 0 -> Type 0 := fun V => K -> Edit V
+def epsilon : (V : Type 0) -> Patch V := fun V k => keep V
+def then : (V : Type 0) -> Patch V -> Patch V -> Patch V :=
+  fun V p q k => later V (p k) (q k)
+def apply : (V : Type 0) -> Patch V -> State V -> State V :=
+  fun V p m k => act V (p k) (m k)
+
+-- The right unit computes even on neutral edits.
+def editUnits : (V : Type 0) -> (x : Edit V) ->
+  Path (Prod (Edit V) (Edit V))
+    (pair (later V (keep V) x) (later V x x)) (pair x x) :=
+  fun V x => caseInd (Edit V) (fun e =>
+    Path (Prod (Edit V) (Edit V))
+      (pair (later V (keep V) e) (later V e e)) (pair e e))
+    refl (fun c => refl) x
+def editAssoc : (V : Type 0) -> (x y z : Edit V) ->
+  Path (Edit V) (later V (later V x y) z) (later V x (later V y z)) :=
+  fun V x y z => caseInd (Edit V)
+    (fun e => Path (Edit V) (later V (later V x y) e) (later V x (later V y e)))
+    refl (fun c => refl) z
+def editLast : (V : Type 0) -> (x y : Edit V) ->
+  Path (Edit V) (later V (later V x y) x) (later V y x) :=
+  fun V x y => caseInd (Edit V)
+    (fun e => Path (Edit V) (later V (later V e y) e) (later V y e))
+    (fun i => first (editUnits V y @ i)) (fun c => refl) x
+def editAction : (V : Type 0) -> (x y : Edit V) -> (s : Cell V) ->
+  Path (Cell V) (act V (later V x y) s) (act V y (act V x s)) :=
+  fun V x y s => caseInd (Edit V)
+    (fun e => Path (Cell V) (act V (later V x e) s) (act V e (act V x s)))
+    refl (fun c => refl) y
+
+def Compatible : (V : Type 0) -> Edit V -> Edit V -> Type 0 :=
+  fun V p q => option Unit (fun x => option Unit (fun y => Path (Cell V) x y) q) p
+def Exchange : (V : Type 0) -> Edit V -> Edit V -> Type 0 :=
+  fun V p q => Path (Edit V) (later V p q) (later V q p)
+def swap : (V : Type 0) -> (p q : Edit V) -> Compatible V p q -> Exchange V p q :=
+  fun V p q => caseInd (Edit V) (fun e => Compatible V e q -> Exchange V e q)
+    (fun u (i : I) => first (editUnits V q @ i))
+    (fun x => caseInd (Edit V)
+      (fun f => Compatible V (set V x) f -> Exchange V (set V x) f)
+      (fun u => refl)
+      (fun y a (i : I) => set V (backwards (Cell V) x y a @ i)) q) p
+
+-- With two sets, observe the common edit on an absent cell. The equation
+-- points from the later cell to the earlier one, so reverse the path.
+def agreeAt : (V : Type 0) -> (p q : Edit V) -> Exchange V p q -> Compatible V p q :=
+  fun V p q => caseInd (Edit V) (fun e => Exchange V e q -> Compatible V e q)
+    (fun a => unit)
+    (fun x => caseInd (Edit V)
+      (fun f => Exchange V (set V x) f -> Compatible V (set V x) f)
+      (fun a => unit)
+      (fun y a => backwards (Cell V) y x (fun i => act V (a @ i) none)) q) p
+
+def units : (V : Type 0) -> (p : Patch V) ->
+  Path (Prod (Prod (Patch V) (Patch V)) (Patch V))
+    (pair (pair (then V (epsilon V) p) (then V p (epsilon V))) (then V p p))
+    (pair (pair p p) p) :=
+  fun V p (i : I) => pair
+    (pair (fun k => first (editUnits V (p k) @ i)) p)
+    (fun k => second (editUnits V (p k) @ i))
+
+def assoc : (V : Type 0) -> (p q r : Patch V) ->
+  Path (Patch V) (then V (then V p q) r) (then V p (then V q r)) :=
+  fun V p q r (i : I) k => editAssoc V (p k) (q k) (r k) @ i
+def lastWrite : (V : Type 0) -> (p q : Patch V) ->
+  Path (Patch V) (then V (then V p q) p) (then V q p) :=
+  fun V p q (i : I) k => editLast V (p k) (q k) @ i
+def action : (V : Type 0) -> (p q : Patch V) -> (m : State V) ->
+  Path (State V) (apply V (then V p q) m) (apply V q (apply V p m)) :=
+  fun V p q m (i : I) k => editAction V (p k) (q k) (m k) @ i
+
+def commute : (V : Type 0) -> (p q : Patch V) ->
+  ((k : K) -> Compatible V (p k) (q k)) ->
+  Path (Patch V) (then V p q) (then V q p) :=
+  fun V p q agree (i : I) k => swap V (p k) (q k) (agree k) @ i
+def necessary : (V : Type 0) -> (p q : Patch V) ->
+  Path (Patch V) (then V p q) (then V q p) ->
+  (k : K) -> Compatible V (p k) (q k) :=
+  fun V p q path k => agreeAt V (p k) (q k) (fun i => (path @ i) k)

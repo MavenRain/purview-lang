@@ -1,0 +1,1 @@
+def wrong : Compatible Bytes (set Bytes none) (set Bytes (some nil)) := refl

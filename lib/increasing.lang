@@ -1,0 +1,63 @@
+-- An ordered concatenation of ordered blocks. The evidence is structural,
+-- so proving a bound for an arbitrary depth never runs the full search.
+def Every : (A : Type 0) -> (A -> Type 0) -> List A -> Type 0 :=
+  fun A P xs => listInd A (fun ys => Type 0) Unit
+    (fun x tail ih => Prod (P x) ih) xs
+def Increasing : (A : Type 0) -> (A -> A -> Type 0) -> List A -> Type 0 :=
+  fun A R xs => listInd A (fun ys => Type 0) Unit
+    (fun x tail ih => Prod (Every A (R x) tail) ih) xs
+def Across : (A : Type 0) -> (A -> A -> Type 0) -> List A -> List A -> Type 0 :=
+  fun A R xs ys => Every A (fun x => Every A (R x) ys) xs
+
+def each : (A : Type 0) -> (P : A -> Type 0) -> ((x : A) -> P x) ->
+  (xs : List A) -> Every A P xs :=
+  fun A P all xs => listInd A (Every A P) unit
+    (fun x tail ih => pair (all x) ih) xs
+def everyCat : (A : Type 0) -> (P : A -> Type 0) -> (xs ys : List A) ->
+  Every A P xs -> Every A P ys -> Every A P (catList A xs ys) :=
+  fun A P xs ys => listInd A
+    (fun zs => Every A P zs -> Every A P ys -> Every A P (catList A zs ys))
+    (fun a b => b) (fun x tail ih a b => pair (first a) (ih (second a) b)) xs
+def acrossCat : (A : Type 0) -> (R : A -> A -> Type 0) -> (xs ys zs : List A) ->
+  Across A R xs ys -> Across A R xs zs -> Across A R xs (catList A ys zs) :=
+  fun A R xs ys zs => listInd A (fun us => Across A R us ys -> Across A R us zs ->
+    Across A R us (catList A ys zs)) (fun a b => unit)
+    (fun x tail ih a b => pair (everyCat A (R x) ys zs (first a) (first b))
+      (ih (second a) (second b))) xs
+def increasingCat : (A : Type 0) -> (R : A -> A -> Type 0) -> (xs ys : List A) ->
+  Increasing A R xs -> Increasing A R ys -> Across A R xs ys ->
+  Increasing A R (catList A xs ys) :=
+  fun A R xs ys => listInd A (fun us => Increasing A R us -> Increasing A R ys ->
+    Across A R us ys -> Increasing A R (catList A us ys))
+    (fun a b c => b)
+    (fun x tail ih a b c => pair (everyCat A (R x) tail ys (first a) (first c))
+      (ih (second a) b (second c))) xs
+
+def everyBind : (A B : Type 0) -> (f : A -> List B) -> (P : B -> Type 0) ->
+  ((x : A) -> Every B P (f x)) -> (xs : List A) -> Every B P (bindList A B f xs) :=
+  fun A B f P all xs => listInd A (fun ys => Every B P (bindList A B f ys)) unit
+    (fun x tail ih => everyCat B P (f x) (bindList A B f tail) (all x) ih) xs
+def acrossBind : (A B : Type 0) -> (f : A -> List B) -> (P : A -> Type 0) ->
+  (S : B -> B -> Type 0) -> (block : List B) ->
+  ((x : A) -> P x -> Across B S block (f x)) -> (xs : List A) ->
+  Every A P xs -> Across B S block (bindList A B f xs) :=
+  fun A B f P S block step xs => listInd A
+    (fun ys => Every A P ys -> Across B S block (bindList A B f ys))
+    (fun e => each B (fun b => Every B (S b) nil) (fun b => unit) block)
+    (fun x tail ih e => acrossCat B S block (f x) (bindList A B f tail)
+      (step x (first e)) (ih (second e))) xs
+def increasingBind : (A B : Type 0) -> (R : A -> A -> Type 0) -> (S : B -> B -> Type 0) ->
+  (f : A -> List B) -> ((x : A) -> Increasing B S (f x)) ->
+  ((x y : A) -> R x y -> Across B S (f x) (f y)) ->
+  (xs : List A) -> Increasing A R xs -> Increasing B S (bindList A B f xs) :=
+  fun A B R S f orderedBlock separated xs => listInd A
+    (fun ys => Increasing A R ys -> Increasing B S (bindList A B f ys))
+    (fun a => unit)
+    (fun x tail ih a => increasingCat B S (f x) (bindList A B f tail)
+      (orderedBlock x) (ih (second a))
+      (acrossBind A B f (R x) S (f x) (separated x) tail (first a))) xs
+def increasingMap : (A B : Type 0) -> (R : A -> A -> Type 0) -> (S : B -> B -> Type 0) ->
+  (f : A -> B) -> ((x y : A) -> R x y -> S (f x) (f y)) ->
+  (xs : List A) -> Increasing A R xs -> Increasing B S (mapList A B f xs) :=
+  fun A B R S f step => increasingBind A B R S (fun x => cons (f x) nil)
+    (fun x => pair unit unit) (fun x y p => pair (pair (step x y p) unit) unit)

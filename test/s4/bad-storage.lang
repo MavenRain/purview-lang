@@ -1,0 +1,2 @@
+def wrong : (a : Digest) -> Path (Option EthKey)
+  (parseKey Ethereum (cons 0 bound32)) (some (accountKey a)) := fun a => refl

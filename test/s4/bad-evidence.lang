@@ -1,0 +1,1 @@
+def wrong : (a : Flag) -> Yes a := fun a => refl

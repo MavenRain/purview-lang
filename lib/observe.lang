@@ -1,0 +1,98 @@
+-- Split off one address hash in two linear passes. Neither truncation nor a
+-- surplus suffix can pass the two independent exact-length checks.
+def takeBytes : Bytes -> Bytes -> Bytes :=
+  fun fuel => listInd Byte (fun bs => Bytes -> Bytes)
+    (fun xs => nil)
+    (fun b rest ih xs => listInd Byte (fun ys => Bytes) nil
+      (fun y tail unused => cons y (ih tail)) xs) fuel
+def dropBytes : Bytes -> Bytes -> Bytes :=
+  fun fuel => listInd Byte (fun bs => Bytes -> Bytes)
+    (fun xs => xs)
+    (fun b rest ih xs => listInd Byte (fun ys => Bytes) nil
+      (fun y tail unused => ih tail) xs) fuel
+def splitBytes : Bytes -> Bytes -> Prod Bytes Bytes :=
+  fun fuel xs => pair (takeBytes fuel xs) (dropBytes fuel xs)
+def decodedKey : Option Digest -> Flag -> Option Digest -> Option EthKey :=
+  fun address short suffix => option none (fun a => flagIf short
+    (some (accountKey a)) (option none (fun s => some (slotKey a s)) suffix)) address
+def readEthKey : Prod Bytes Bytes -> Option EthKey :=
+  fun pieces => decodedKey (digest (first pieces)) (isEmpty (second pieces))
+    (digest (second pieces))
+def parseKey : (h : Mode) -> Bytes -> Option (K_h h) :=
+  fun h => caseInd Mode (fun t => Bytes -> Option (K_h t))
+    key (fun xs => readEthKey (splitBytes bound32 xs)) h
+
+def explain : (A : Type 0) -> (o : Option A) ->
+  Option (Sigma (x : A) (Path (Option A) o (some x))) :=
+  fun A o => caseInd (Option A)
+    (fun v => Path (Option A) o v -> Option (Sigma (x : A) (Path (Option A) o (some x))))
+    (fun p => none) (fun x p => some (pack x p)) o refl
+def parseAccount : (decode : Decoder) -> Bytes -> Option (AccountPayload decode) :=
+  fun decode xs => option none (fun bs => option none
+    (fun checked => some (pack bs checked)) (explain Fields (decode (witness bs))))
+    (refine Bytes nonempty xs)
+def parseEthPayload : (decode : Decoder) -> (k : EthKey) -> Bytes -> Option (EthPayload decode k) :=
+  fun decode k => caseInd EthKey (fun x => Bytes -> Option (EthPayload decode x))
+    (fun a => parseAccount decode) (fun w => refine Bytes nonempty) k
+def parsePayload : (decode : Decoder) -> (h : Mode) -> (k : K_h h) ->
+  Bytes -> Option (Payload_h decode h k) :=
+  fun decode h => caseInd Mode (fun t => (x : K_h t) -> Bytes -> Option (Payload_h decode t x))
+    (fun k bs => some bs) (parseEthPayload decode) h
+
+-- Preserve the key alongside the logical field, including on a raw read.
+def Entry_h : Mode -> Type 0 := fun h => Sigma (k : K_h h) (V_h h k)
+def readKey : (h : Mode) -> State_h h -> Option (K_h h) -> Cell (Entry_h h) :=
+  fun h m found => option none (fun k => option none (fun v => some (pack k v)) (m k)) found
+def query_h : (h : Mode) -> State_h h -> Bytes -> Cell (Entry_h h) :=
+  fun h m q => readKey h m (parseKey h q)
+def readPayload : (decode : Decoder) -> (h : Mode) -> Rows_h decode h -> Option (K_h h) -> Cell Bytes :=
+  fun decode h rows found => option none (fun k =>
+    option none (fun p => some (payloadBytes decode h k p)) (rows k)) found
+def queryRows : (decode : Decoder) -> (h : Mode) -> Rows_h decode h -> Bytes -> Cell Bytes :=
+  fun decode h rows q => readPayload decode h rows (parseKey h q)
+
+-- A point pair from a put or a replacement erases only the supplied root.
+def checkedPair : Decoder -> (h : Mode) -> Bytes -> Bytes -> Option (Entry_h h) :=
+  fun decode h bytes value => option none (fun k => option none
+    (fun p => some (pack k (logical decode h k p))) (parsePayload decode h k value))
+    (parseKey h bytes)
+def Op_h : Mode -> Type 0 := fun h => Sum (Entry_h h) (Sum (K_h h) K)
+def parseOp : Decoder -> (h : Mode) -> Raw Bytes -> Option (Op_h h) :=
+  fun decode h op => either
+    (fun w => option none (fun e => some (inl e)) (checkedPair decode h (first w) (second w)))
+    (fun d => either
+      (fun bytes => option none (fun k => some (inr (inl k))) (parseKey h bytes))
+      (fun bytes => option none (fun k => some (inr (inr k))) (key bytes)) d) op
+-- Keep this comparison inside the straight-line scalar profile.
+def sameMode : Mode -> Mode -> Flag := fun h t => flagIf h t (flagIf t flagNo flagYes)
+def genericBatch : Mode -> List (Raw Bytes) -> Option (Batch Bytes) :=
+  fun h => validate Bytes (fun k v => flagIf h flagYes (nonempty v))
+def checkedBatch_h : Decoder -> (h : Mode) -> Mode -> List (Raw Bytes) -> Option (List (Op_h h)) :=
+  fun decode h actual xs => flagIf (sameMode h actual)
+    (listInd (Raw Bytes) (fun ys => Option (List (Op_h h))) (some nil)
+      (fun x tail ih => option none
+        (fun op => option none (fun rest => some (cons op rest)) ih)
+        (parseOp decode h x)) xs) none
+
+-- An out-of-domain query is absent at both observation levels.
+def outside : (decode : Decoder) -> (h : Mode) -> (m : State_h h) -> (rows : Rows_h decode h) ->
+  (q : Bytes) -> Path (Option (K_h h)) (parseKey h q) none ->
+  Path (Prod (Cell (Entry_h h)) (Cell Bytes))
+    (pair (query_h h m q) (queryRows decode h rows q)) (pair none none) :=
+  fun decode h m rows q miss (i : I) =>
+    pair (readKey h m (miss @ i)) (readPayload decode h rows (miss @ i))
+
+def invalidMode : (decode : Decoder) -> (h : Mode) -> (xs : List (Raw Bytes)) ->
+  Path (Option (List (Op_h h))) (checkedBatch_h decode h (negate h) xs) none :=
+  fun decode h xs => caseInd Mode (fun t =>
+    Path (Option (List (Op_h t))) (checkedBatch_h decode t (negate t) xs) none) refl refl h
+
+def emptyPut : (decode : Decoder) -> (k : EthKey) ->
+  Path (Option (Payload_h decode Ethereum k)) (parsePayload decode Ethereum k nil) none :=
+  fun decode k => caseInd EthKey (fun x => Path (Option (Payload_h decode Ethereum x))
+    (parsePayload decode Ethereum x nil) none) (fun a => refl) (fun w => refl) k
+
+def storedAt : (decode : Decoder) -> (h : Mode) -> (m : Rows_h decode h) -> (k : K_h h) ->
+  Path (Cell Bytes) (readPayload decode h m (some k))
+    (option none (fun p => some (payloadBytes decode h k p)) (m k)) :=
+  fun decode h m k => refl

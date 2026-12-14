@@ -26,6 +26,7 @@ static const Builtin ops[] = {
   {"SetTrunc",SET_TRUNC,1},{"setInc",SET_INC,2},{"squash2",SQUASH2,5},{"setInd",SET_IND,5},
   {"Fin",FIN,1},{"finValue",FIN_VAL,1},{"Map",MAP,2},{"NonZero",NONZERO,1},
   {"List",LIST,1},{"nil",NIL,0},{"cons",CONS,2},{"listInd",LIST_IND,5},
+  {"caseInd",CASE_IND,5},
   {"AddFits",FIT_ADD,2},{"MulFits",FIT_MUL,2},{"fits",FIT,0},
   {"natAdd",ADD,3},{"natMul",MUL,3},{"natSub",SUB,2},{"natEq",EQ,2},
   {"natLe",LE,2},{"natDiv",UNSAFE_DIV,2},{"natMod",UNSAFE_DIV,2},
@@ -588,6 +589,32 @@ static Judgement kan(Kernel *k, int op, T **a) {
   return (Judgement){r,app_typed(k,line,literal(k,END,1-start),iv)};
 }
 
+/* Use the same constructor fibers for checking and typed congruence.
+   The first branch handles yes, none or inl respectively. */
+N *case_branch(Kernel *k, N *type, N *family, int right) {
+  N *t = whnf(k,type);
+  if (t->tag == FLAG)
+    return app_typed(k,family,literal(k,BIT,!right),type);
+  if (t->tag == OPTION && !right)
+    return app_typed(k,family,node(k,NONE,0),type);
+  need(k,t->tag == OPTION || t->tag == SUM,"caseInd requires Flag, Option or Sum");
+  N *dom = t->a[t->tag == SUM && right];
+  int tag = t->tag == OPTION ? SOME : right ? INR : INL;
+  N *v = node(k,VAR,0);
+  return bind(k,PI,dom,v,app_typed(k,family,node(k,tag,1,v),type));
+}
+
+static Judgement case_ind(Kernel *k, T **a) {
+  int level;
+  N *t = type_term(k,a[0],&level);
+  fibrant(k,level);
+  N *p = motive(k,a[1],t);
+  N *l = check(k,a[2],case_branch(k,t,p,0));
+  N *r = check(k,a[3],case_branch(k,t,p,1));
+  N *s = check(k,a[4],t);
+  return (Judgement){node(k,CASE_IND,5,t,p,l,r,s),app_typed(k,p,s,t)};
+}
+
 static Judgement list_ind(Kernel *k, T **a) {
   int level;
   N *elem = type_term(k,a[0],&level);
@@ -652,6 +679,7 @@ static Judgement operation(Kernel *k, const Builtin *b, T **a, N *want) {
   case STAR: return (Judgement){node(k,STAR,0),node(k,UNIT,0)};
   case BIT: return (Judgement){literal(k,BIT,!strcmp(b->name,"flagYes")),node(k,FLAG,0)};
   case LIST_IND: return list_ind(k,a);
+  case CASE_IND: return case_ind(k,a);
   case NIL: case CONS: {
     if (!want) refuse(k,"TYPE_INFER","give the list element type");
     need(k,want->tag == LIST,"expected a list");

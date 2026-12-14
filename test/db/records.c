@@ -62,17 +62,55 @@ static void expect_hash(Hash h, const char *hex) {
   MUST(!strcmp(actual,hex));
 }
 
-static void golden(Kernel *k, Profile *p) {
+/* Reconstruct the historical manifest independently from descriptor
+   bytes. This fixture has no path through the store loader. */
+static void historical(Kernel *k, Profile *old, Profile *now) {
+  const char version[]="purview/rules/1/s2-v1/transparent-all/d6/i32/u01/word64";
+  Buffer m={.k=k};
+  put_bytes(&m,version,sizeof version);
+  old->params=now->params;
+  for (int i=0; i<=LIST_IND; i++) {
+    Record a=now->prim[i];
+    MUST(a.len>=52 && get_word(a.bytes+42,2)==(unsigned)i+1);
+    put_bytes(&m,a.bytes+42,a.len-42);
+    int n=i==GRAPH ? -1 : i==APP ? -2 : i==WIT ? -3 : 0;
+    while (n>=0 && n<=5 && !node_valid(i,n,0,NULL)) n++;
+    MUST(n<=5);
+    put_word(&m,(unsigned char)n,1);
+  }
+  p2_hash(old->rules.v,&old->params,m.p,m.n);
+  for (int i=0; i<=LIST_IND; i++) {
+    Record a=now->prim[i], *b=&old->prim[i];
+    b->len=a.len;
+    b->bytes=allocate(k,a.len);
+    memcpy(b->bytes,a.bytes,a.len);
+    memcpy(b->bytes+10,old->rules.v,32);
+    p2_hash(b->hash.v,&old->params,b->bytes,b->len);
+    MUST(!record_valid(now,b->bytes,b->len));
+    MUST(!record_valid(old,a.bytes,a.len));
+  }
+}
+
+static void golden(Kernel *k, Profile *p, int legacy) {
   checked(k,"def price := 19");
   Catalog c={k,p,NULL,0};
   Record t=type_record(&c,k->defs[0].value.ty);
   Record d=definition_record(&c,0,t.hash);
   Record nat=p->prim[NAT];
-  expect_hash(p->rules,"0aa0db2b6ac772b9b8ae57140064d2231111bdd512b23d28e2e5516338b936a5");
-  expect_hash(nat.hash,"109532e9693ec24becd34ea80c0d32a63eca3b7067e6cab37925f651abb8e24f");
-  expect_hash(p->prim[NUM].hash,"1ec0f25da87010079e6af6044d38303d81a5013ec0b7751b4d2e05629fc1ef4a");
-  expect_hash(t.hash,"03d63f1471b55c8926742f45f3b943fc4df9c768d14d287f0a79d7314f1b2060");
-  expect_hash(d.hash,"100a54949ecd6f7dada2152c00b381522d94638bc889cf6ba3003d2dab57cf13");
+  if (legacy) {
+    expect_hash(p->rules,"0aa0db2b6ac772b9b8ae57140064d2231111bdd512b23d28e2e5516338b936a5");
+    expect_hash(nat.hash,"109532e9693ec24becd34ea80c0d32a63eca3b7067e6cab37925f651abb8e24f");
+    expect_hash(p->prim[NUM].hash,"1ec0f25da87010079e6af6044d38303d81a5013ec0b7751b4d2e05629fc1ef4a");
+    expect_hash(t.hash,"03d63f1471b55c8926742f45f3b943fc4df9c768d14d287f0a79d7314f1b2060");
+    expect_hash(d.hash,"100a54949ecd6f7dada2152c00b381522d94638bc889cf6ba3003d2dab57cf13");
+  } else {
+    expect_hash(p->rules,"185aaafd9baedec84c358f392ff0359c9f5d9fc9bf52403ee78f168b4e39fec0");
+    expect_hash(nat.hash,"0f5a2c2ebd4a6755ba0877ee02021734b2375a72d2bab7ae6359d2ec3cecfc5a");
+    expect_hash(p->prim[NUM].hash,"1902e0f00e2d801c76c185a44c83bc5f698a4126e1d84135d9a6a072f23f83ab");
+    expect_hash(t.hash,"1fe5715a2e36ff9f1346b79aea45c08d0112947163addfadc78710a4cbf9256e");
+    expect_hash(d.hash,"2cfd1c2550522c67305b639a97f8987d492a660e144bd3a75dbc816d462c39dd");
+    expect_hash(p->prim[CASE_IND].hash,"1760b9fb4d7cbbd449bd0d0d46a86446b92e4bb8908c88076af440c7a7f0cff5");
+  }
   /* No serializer on the expected side. Fixed tags 19 and 20 are Nat
      and the word literal. Only the checked descriptor digests vary. */
   unsigned char desc[61]="purview\0\1\0";
@@ -191,12 +229,22 @@ static void run(Kernel *k) {
   Profile p;
   init_profile(k,&p);
   vectors(&p);
-  golden(k,&p);
+  MUST(CASE_IND==LIST_IND+1 && node_valid(CASE_IND,5,0,NULL));
+  MUST(!node_valid(CASE_IND,4,0,NULL));
+  MUST(!node_valid(CASE_IND,5,1,NULL));
+  Profile old={0};
+  historical(k,&old,&p);
+  golden(k,&old,1);
+  golden(k,&p,0);
   binder_sorts(k,&p);
   annotations(k,&p);
   Hash a=roundtrip(k,&p,"def x := 19\ndef a := fun (i : I) (d : D 2) (y : Nat) => pair x y");
   Hash b=roundtrip(k,&p,"-- comment\ndef q := 19\n\n def t := fun (j : I) (v : D 2) (x : Nat) => pair q x");
   Hash c=roundtrip(k,&p,"def x := natAdd 10 9 fits\ndef a := fun (i : I) (d : D 2) (y : Nat) => pair x y");
+  MUST(hash_equal(a,b) && !hash_equal(a,c));
+  a=roundtrip(k,&p,"def x := fun (b : Flag) => caseInd Flag (fun t => Nat) 2 7 b");
+  b=roundtrip(k,&p,"def y := fun (f : Flag) => caseInd Flag (fun z => Nat) 2 7 f");
+  c=roundtrip(k,&p,"def x := fun (b : Flag) => caseInd Flag (fun t => Nat) 2 8 b");
   MUST(hash_equal(a,b) && !hash_equal(a,c));
   a=roundtrip(k,&p,"def x := fun (a b : Nat) => a");
   b=roundtrip(k,&p,"def x := fun (a b : Nat) => b");
@@ -217,7 +265,7 @@ static void run(Kernel *k) {
   b=roundtrip(k,&p,"def x := fun (d : D 1) => hcomp Nat (on (d0 d 0) (fun j => 0) emptySys) 0");
   MUST(!hash_equal(a,b));
   roundtrip(k,&p,"def f := fun (d : D 2) => 1\ndef q := fun (e : D 3) => f (dmap e mxx)");
-  puts("records: 3 permutation lanes, 66 lengths, 3 wire vectors, malformed frames, scopes and alpha invariance passed");
+  puts("records: 3 permutation lanes, 66 lengths, 3 wire vectors per profile (S3 and S4), malformed frames, scopes and alpha invariance passed");
 }
 
 int main(void) {

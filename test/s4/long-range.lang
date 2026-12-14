@@ -1,0 +1,3 @@
+def invalid : Raw Bytes := rawRange Bytes (cons 1 bound1024)
+def rangeRefused : Path (Option (List (Op_h Ethereum)))
+  (checkedBatch_h (fun bytes => none) Ethereum Ethereum (cons invalid nil)) none := refl

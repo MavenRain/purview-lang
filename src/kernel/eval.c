@@ -15,7 +15,7 @@ const char *tag_name(int tag) {
     "bot","top","at0","at1","d0","d1","both","union","emptySys","on","hcomp","transp",
     "Glue","via","glue","unglue",
     "Coeq","classOf","link","coeqInd","Trunc","inc","squash","truncInd",
-    "SetTrunc","setInc","squash2","setInd","List","nil","cons","listInd"
+    "SetTrunc","setInc","squash2","setInd","List","nil","cons","listInd","caseInd"
   };
   return names[tag];
 }
@@ -195,6 +195,16 @@ static N *step(Kernel *k, N *x) {
   case HCOMP: case TRANSP: return kan_step(k,x);
   case COEQ_IND: case TRUNC_IND: case SET_IND: return hit_step(k,x);
   case MAP: return arrow(k,x->a[0],node(k,OPTION,1,x->a[1]));
+  case CASE_IND: {
+    N *t = whnf(k,x->a[0]);
+    a = whnf(k,x->a[4]);
+    if (t->tag == FLAG && a->tag == BIT) return x->a[a->val ? 2 : 3];
+    if (t->tag == OPTION && a->tag == NONE) return x->a[2];
+    if ((t->tag == OPTION && a->tag == SOME) ||
+        (t->tag == SUM && (a->tag == INL || a->tag == INR)))
+      return app_typed(k,x->a[a->tag == INL ? 2 : 3],a->a[0],t->a[a->tag == INR]);
+    break;
+  }
   case LIST_IND:
     a = whnf(k,x->a[4]);
     if (a->tag == NIL) return x->a[2];
@@ -411,6 +421,13 @@ static int compare(Kernel *k, N *ty, N *a, N *b) {
     N *edge = node(k,PATH,3,constant_line(k,t),a->a[1],a->a[2]);
     return same(k,t,a->a[1],b->a[1]) && same(k,t,a->a[2],b->a[2]) &&
            same(k,edge,a->a[3],b->a[3]) && same(k,edge,a->a[4],b->a[4]);
+  }
+  if (a->tag == CASE_IND) {
+    N *t = a->a[0], *p = a->a[1];
+    return same(k,NULL,t,b->a[0]) && same_motive(k,t,p,b->a[1]) &&
+           same(k,case_branch(k,t,p,0),a->a[2],b->a[2]) &&
+           same(k,case_branch(k,t,p,1),a->a[3],b->a[3]) &&
+           same(k,t,a->a[4],b->a[4]);
   }
   if (a->tag == LIST_IND) {
     if (!same(k,NULL,a->a[0],b->a[0])) return 0;

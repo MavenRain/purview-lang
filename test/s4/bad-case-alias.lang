@@ -1,0 +1,4 @@
+def price := 20
+def domain := flagIf (natEq price 19) (Option Nat) Flag
+def readCase : domain -> Nat :=
+  fun x => caseInd domain (fun t => Nat) 0 (fun n => n) x

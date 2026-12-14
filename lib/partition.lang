@@ -1,0 +1,42 @@
+-- A partition selects the keys owned by the left side. Both workers
+-- see the full batch, so a prefix can affect either or both sides.
+def merge : (V : Type 0) -> (K -> Flag) -> State V -> State V -> State V :=
+  fun V s a b k => flagIf (s k) (a k) (b k)
+def partitioned : (V : Type 0) -> (K -> Flag) -> Batch V -> State V -> State V :=
+  fun V s xs m => merge V s
+    (run V xs (merge V s m (empty V)))
+    (run V xs (merge V s (empty V) m))
+
+def mergeAct : (V : Type 0) -> (b : Flag) -> (e : Edit V) -> (x : Cell V) ->
+  Path (Cell V)
+    (flagIf b (act V e (flagIf b x none)) (act V e (flagIf b none x))) (act V e x) :=
+  fun V b e x => caseInd Flag (fun f => Path (Cell V)
+    (flagIf f (act V e (flagIf f x none)) (act V e (flagIf f none x))) (act V e x))
+    refl refl b
+
+def throughParts : (V : Type 0) -> (s : K -> Flag) -> (xs : Batch V) -> (m : State V) ->
+  Path (State V) (partitioned V s xs m) (apply V (norm V xs) m) :=
+  fun V s xs m =>
+    chain (State V) (partitioned V s xs m)
+      (merge V s (apply V (norm V xs) (merge V s m (empty V)))
+        (apply V (norm V xs) (merge V s (empty V) m)))
+      (apply V (norm V xs) m)
+      (backwards (State V)
+        (merge V s (apply V (norm V xs) (merge V s m (empty V)))
+          (apply V (norm V xs) (merge V s (empty V) m)))
+        (partitioned V s xs m)
+        (fun i => merge V s
+          (fusion V xs (merge V s m (empty V)) @ i)
+          (fusion V xs (merge V s (empty V) m) @ i)))
+      (fun i k => mergeAct V (s k) (norm V xs k) (m k) @ i)
+
+def partitionLaw : (V : Type 0) -> (s : K -> Flag) -> (xs : Batch V) -> (m : State V) ->
+  Path (State V) (partitioned V s xs m) (run V xs m) :=
+  fun V s xs m =>
+    chain (State V) (partitioned V s xs m) (apply V (norm V xs) m) (run V xs m)
+      (throughParts V s xs m) (fusion V xs m)
+
+def untouched : (V : Type 0) -> (b : Flag) -> (c old : Cell V) -> Path Flag b flagNo ->
+  Path (Prod (Edit V) (Cell V)) (pair (mark V b c) (flagIf b c old))
+    (pair (keep V) old) :=
+  fun V b c old p (i : I) => pair (mark V (p @ i) c) (flagIf (p @ i) c old)

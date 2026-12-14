@@ -1,0 +1,1 @@
+def wrong : Path Flag (before (cons 1 nil) (cons 1 (cons 0 nil))) flagNo := refl

@@ -1,0 +1,2 @@
+-- An earlier edit must not overwrite a later set.
+def later : (V : Type 0) -> Edit V -> Edit V -> Edit V := fun V p q => p

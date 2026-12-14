@@ -1,0 +1,1 @@
+def wrong : Path (Cell Bytes) (some nil) none := refl

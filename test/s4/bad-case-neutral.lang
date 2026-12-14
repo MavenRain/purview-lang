@@ -1,0 +1,4 @@
+def wrong : (o : Option Nat) ->
+  Path Nat (caseInd (Option Nat) (fun x => Nat) 1 (fun n => n) o)
+           (caseInd (Option Nat) (fun x => Nat) 2 (fun n => n) o) :=
+  fun o => refl

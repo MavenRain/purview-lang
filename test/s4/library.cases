@@ -1,0 +1,24 @@
+views|0|=ok|build/langc check build/views.lang
+profile|0|kernel=s4-v2 transparent=all name=fusion|build/langc evidence build/views.lang fusion
+byte-equal|0|=ok 1|build/langc eval build/views.lang byteEq 255 255
+byte-different|0|=ok 0|build/langc eval build/views.lang byteEq 0 255
+byte-increasing|0|=ok 1|build/langc eval build/views.lang byteLe 0 255
+byte-decreasing|0|=ok 0|build/langc eval build/views.lang byteLe 255 0
+byte-upper|1|REFUSE_INDEX|build/langc eval build/views.lang byteEq 255 256
+same-merkle|0|=ok 1|build/langc eval build/views.lang sameMode 1 1
+same-eth|0|=ok 1|build/langc eval build/views.lang sameMode 0 0
+mixed-eth|0|=ok 0|build/langc eval build/views.lang sameMode 1 0
+mixed-merkle|0|=ok 0|build/langc eval build/views.lang sameMode 0 1
+no-runtime-patch|1|REFUSE_TYPE|build/langc certify build/views.lang atom
+no-runtime-case|1|REFUSE_DEMAND|build/langc certify test/s4/cases.lang pickWord
+length|0|=ok|build/langc check build/s4/length.lang
+write-too-long|1|TYPE_REFL|build/langc check build/s4/bad-length.lang
+wrong-end|1|TYPE_REFL|build/langc check build/s4/bad-point.lang
+wrong-order|1|TYPE_REFL|build/langc check build/s4/bad-prefix.lang
+bad-digest|1|TYPE_REFL|build/langc check build/s4/bad-digest.lang
+bad-mode|1|TYPE_MISMATCH|build/langc check build/s4/bad-mode.lang
+wrong-root|1|TYPE_MISMATCH|build/langc check build/s4/bad-root-mode.lang
+wrong-slot|1|TYPE_MISMATCH|build/langc check build/s4/bad-slot.lang
+wrong-account|1|TYPE_MISMATCH|build/langc check build/s4/bad-account.lang
+raw-logical|1|TYPE_MISMATCH|build/langc check build/s4/bad-payload.lang
+slot-empty|1|TYPE_REFL|build/langc check build/s4/bad-empty-slot.lang

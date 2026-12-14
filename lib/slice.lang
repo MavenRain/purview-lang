@@ -1,0 +1,61 @@
+-- Slicing commutes with lookup at each key. No sortedness or coverage
+-- premise is needed for the first equation, even on duplicate rows.
+def filterHit : (V : Type 0) -> (v : V) -> (s : Flag) -> (old : Cell V) ->
+  Path (Cell V) (prefer V flagYes (gate V s (some v)) (gate V s old)) (gate V s (some v)) :=
+  fun V v s old => caseInd Flag (fun f => Path (Cell V)
+    (prefer V flagYes (gate V f (some v)) (gate V f old)) (gate V f (some v))) refl refl s
+def filterChoice : (V : Type 0) -> (v : V) -> (e r s : Flag) -> (old : Cell V) ->
+  (Yes e -> Path Flag r s) ->
+  Path (Cell V) (prefer V e (gate V r (some v)) (gate V s old))
+    (gate V s (flagIf e (some v) old)) :=
+  fun V v e r s old => caseInd Flag (fun f => (Yes f -> Path Flag r s) ->
+    Path (Cell V) (prefer V f (gate V r (some v)) (gate V s old))
+      (gate V s (flagIf f (some v) old)))
+    (fun h => chain (Cell V) (prefer V flagYes (gate V r (some v)) (gate V s old))
+      (prefer V flagYes (gate V s (some v)) (gate V s old)) (gate V s (some v))
+      (fun i => prefer V flagYes (gate V (h refl @ i) (some v)) (gate V s old))
+      (filterHit V v s old))
+    (fun h => preferMiss V (gate V r (some v)) (gate V s old)) e
+def filterHead : (V : Type 0) -> (k x : K) -> (v : V) -> (r s : Flag) ->
+  (rs : Rows V) -> (old : Cell V) -> (Yes (matches k x) -> Path Flag r s) ->
+  Path (Cell V) (lookup V rs k) (gate V s old) ->
+  Path (Cell V) (lookup V (emitCell V x (gate V r (some v)) rs) k)
+    (gate V s (flagIf (matches k x) (some v) old)) :=
+  fun V k x v r s rs old agree ih =>
+    chain (Cell V) (lookup V (emitCell V x (gate V r (some v)) rs) k)
+      (prefer V (matches k x) (gate V r (some v)) (lookup V rs k))
+      (gate V s (flagIf (matches k x) (some v) old))
+      (readEmit V k x (gate V r (some v)) rs)
+      (chain (Cell V) (prefer V (matches k x) (gate V r (some v)) (lookup V rs k))
+        (prefer V (matches k x) (gate V r (some v)) (gate V s old))
+        (gate V s (flagIf (matches k x) (some v) old))
+        (fun i => prefer V (matches k x) (gate V r (some v)) (ih @ i))
+        (filterChoice V v (matches k x) r s old agree))
+
+def filterLookup : (V : Type 0) -> ByteReflect -> (s : K -> Flag) ->
+  (rows : Rows V) -> (k : K) ->
+  Path (Cell V) (lookup V (filterRows V s rows) k) (gate V (s k) (lookup V rows k)) :=
+  fun V reflect s rows k => listInd (Entry V)
+    (fun rs => Path (Cell V) (lookup V (filterRows V s rs) k)
+      (gate V (s k) (lookup V rs k)))
+    (backwards (Cell V) (gate V (s k) none) none (gatedNone V (s k)))
+    (fun row tail ih => filterHead V k (first row) (second row) (s (first row)) (s k)
+      (filterRows V s tail) (lookup V tail k)
+      (fun h i => s (sameKey reflect (first row) k h @ i)) ih) rows
+
+def sliceLookup : (V : Type 0) -> ByteRefl -> ByteReflect -> AlphabetCovers alphabet ->
+  (s : K -> Flag) -> (m : State V) -> (k : K) ->
+  Path (Cell V) (lookup V (slice V s m) k) (gate V (s k) (m k)) :=
+  fun V ref reflect cover s m k =>
+    chain (Cell V) (lookup V (slice V s m) k) (gate V (s k) (lookup V (entries V m) k))
+      (gate V (s k) (m k)) (filterLookup V reflect s (entries V m) k)
+      (fun i => gate V (s k) ((lookupEntries V ref reflect cover m @ i) k))
+
+-- A completed sparse representation carries both obligations.
+def Sparse : (V : Type 0) -> State V -> Type 0 :=
+  fun V m => Sigma (rows : Rows V) (Prod (Yes (ordered V rows))
+    (Path (State V) (lookup V rows) m))
+def sparse : (V : Type 0) -> ByteReflect -> (m : State V) -> (ks : List K) ->
+  Yes (orderedKeys ks) -> Covers V m ks -> Sparse V m :=
+  fun V reflect m ks orderedKs cover =>
+    pack (gather V m ks) (pair (gatherOrder V m ks orderedKs) (sparseLookup V reflect m ks cover))

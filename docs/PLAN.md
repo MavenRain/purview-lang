@@ -192,7 +192,9 @@ Keep these distinctions in examples and proofs.
   relevant commitments as a premise and prove reconstruction separately.
   A proposal off revision `i` can go stale after a change and its undo,
   even when the contents return to their old value.
-- Start the mode-indexed families in S4 alongside the general proofs.
+- S4 introduces the mode-indexed families alongside the general proofs
+  in [the guest library](VIEWS.md). Keep the byte equality and alphabet
+  premises explicit. Account decoding is a parameter here.
   In S7 supply checked SHA-256 and Keccak-256 primitives, reference
   definitions and shared vectors.
 - Keep visibility, completed writes, held snapshots and commit rights
@@ -357,7 +359,7 @@ paid listings and fundraising campaigns are separate decisions.
 | S1 | Record the twelve decisions, specification, host results, model checks and open obligations. |
 | S2 | Ported the kernel (`src/kernel/`, `kernel/prelude.lang`, `build/langc`) with directed graph maps, Dedekind paths, mixed substitution, Glue, checked `ua`/univalence, `hcomp`, `transp`, fixed HITs (`Coeq`, `Trunc`, `SetTrunc`), S3 evidence hooks and bounded scalar R1 refusals. Target emission remains refused. See [INTERVALS.md](INTERVALS.md) and [VALIDATION.md](VALIDATION.md). |
 | S3 | Implemented [portable program records and transactions](TRANSACTIONS.md), replay without ordinary dependent checks, closure checks for changed types, queries, rename, rollback, recovery, verification and export. See [validation](VALIDATION.md). |
-| S4 | Implement design sections 1 and 2. Check view and patch laws generally and introduce mode-indexed Ethereum types alongside them. |
+| S4 | Implemented [views and patches](VIEWS.md) for design sections 1 and 2, including general proofs, sparse traversal conditions, mode-indexed Ethereum observations and S3 replay against a fresh check. See [validation](VALIDATION.md). |
 | S5 | Add cells, duals and the quotient former. Check design section 3, including the moving action and finite observer. |
 | S6 | Check the common IR, bounds and first Wasm executable with its launcher against the evaluator. |
 | S7 | Add design sections 4 and 5. Check both modes, roots, differences, rebase and range replacement. |

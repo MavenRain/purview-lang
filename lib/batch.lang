@@ -1,0 +1,90 @@
+-- D2. The interpreter inspects the original operations in time order.
+def Op : Type 0 -> Type 0 := fun V => Sum (Prod K V) (Sum K K)
+def Batch : Type 0 -> Type 0 := fun V => List (Op V)
+def Put : (V : Type 0) -> K -> V -> Op V := fun V k v => inl (pair k v)
+def Delete : (V : Type 0) -> K -> Op V := fun V k => inr (inl k)
+def DeleteRange : (V : Type 0) -> K -> Op V := fun V s => inr (inr s)
+
+def mark : (V : Type 0) -> Flag -> Cell V -> Edit V :=
+  fun V hit c => flagIf hit (set V c) (keep V)
+def atom : (V : Type 0) -> Op V -> Patch V :=
+  fun V o k => either
+    (fun w => mark V (keyEq (first w) k) (some (second w)))
+    (fun d => either (fun x => mark V (keyEq x k) none)
+      (fun s => mark V (prefix (witness s) (witness k)) none) d) o
+def norm : (V : Type 0) -> Batch V -> Patch V :=
+  fun V xs => listInd (Op V) (fun ys => Patch V) (epsilon V)
+    (fun o tail ih => then V (atom V o) ih) xs
+
+def step : (V : Type 0) -> Op V -> State V -> State V :=
+  fun V o m k => either
+    (fun w => flagIf (keyEq (first w) k) (some (second w)) (m k))
+    (fun d => either (fun x => flagIf (keyEq x k) none (m k))
+      (fun s => flagIf (prefix (witness s) (witness k)) none (m k)) d) o
+def run : (V : Type 0) -> Batch V -> State V -> State V :=
+  fun V xs => listInd (Op V) (fun ys => State V -> State V) (fun m => m)
+    (fun o tail ih m => ih (step V o m)) xs
+
+def branch : (V : Type 0) -> (b : Flag) -> (c x : Cell V) ->
+  Path (Cell V) (act V (mark V b c) x) (flagIf b c x) :=
+  fun V b c x => caseInd Flag
+    (fun f => Path (Cell V) (act V (mark V f c) x) (flagIf f c x)) refl refl b
+
+def atomStep : (V : Type 0) -> (o : Op V) -> (m : State V) ->
+  Path (State V) (apply V (atom V o) m) (step V o m) :=
+  fun V o m => caseInd (Op V)
+    (fun a => Path (State V) (apply V (atom V a) m) (step V a m))
+    (fun w (i : I) k => branch V (keyEq (first w) k) (some (second w)) (m k) @ i)
+    (fun d => caseInd (Sum K K)
+      (fun a => Path (State V) (apply V (atom V (inr a)) m) (step V (inr a) m))
+      (fun x (i : I) k => branch V (keyEq x k) none (m k) @ i)
+      (fun s (i : I) k => branch V (prefix (witness s) (witness k)) none (m k) @ i)
+      d) o
+
+def clear : (V : Type 0) -> (m : State V) ->
+  Path (Prod (Patch V) (State V))
+    (pair (atom V (DeleteRange V emptyKey)) (run V (cons (DeleteRange V emptyKey) nil) m))
+    (pair (fun k => set V none) (empty V)) := fun V m => refl
+
+def startAppend : (V : Type 0) -> (p : Patch V) ->
+  Path (Patch V) p (then V (epsilon V) p) :=
+  fun V p => backwards (Patch V) (then V (epsilon V) p) p
+    (fun i => first (first (units V p @ i)))
+def extendAppend : (V : Type 0) -> (p t q r : Patch V) ->
+  Path (Patch V) t (then V q r) ->
+  Path (Patch V) (then V p t) (then V (then V p q) r) :=
+  fun V p t q r a =>
+    chain (Patch V) (then V p t) (then V p (then V q r)) (then V (then V p q) r)
+      (fun i => then V p (a @ i))
+      (backwards (Patch V) (then V (then V p q) r) (then V p (then V q r))
+        (assoc V p q r))
+
+def append : (V : Type 0) -> (xs ys : Batch V) ->
+  Path (Patch V) (norm V (catList (Op V) xs ys)) (then V (norm V xs) (norm V ys)) :=
+  fun V xs ys => listInd (Op V)
+    (fun zs => Path (Patch V) (norm V (catList (Op V) zs ys))
+      (then V (norm V zs) (norm V ys)))
+    (startAppend V (norm V ys))
+    (fun o tail ih => extendAppend V (atom V o) (norm V (catList (Op V) tail ys))
+      (norm V tail) (norm V ys) ih) xs
+
+def fusion : (V : Type 0) -> (xs : Batch V) -> (m : State V) ->
+  Path (State V) (apply V (norm V xs) m) (run V xs m) :=
+  fun V xs => listInd (Op V)
+    (fun ys => (m : State V) -> Path (State V) (apply V (norm V ys) m) (run V ys m))
+    (fun m => refl)
+    (fun o tail ih m =>
+      chain (State V) (apply V (then V (atom V o) (norm V tail)) m)
+        (apply V (norm V tail) (apply V (atom V o) m)) (run V tail (step V o m))
+        (action V (atom V o) (norm V tail) m)
+        (chain (State V) (apply V (norm V tail) (apply V (atom V o) m))
+          (apply V (norm V tail) (step V o m)) (run V tail (step V o m))
+          (fun i => apply V (norm V tail) (atomStep V o m @ i))
+          (ih (step V o m)))) xs
+
+def serial : (V : Type 0) -> (xs ys : Batch V) -> (m : State V) ->
+  Path (State V) (run V (catList (Op V) xs ys) m) (run V ys (run V xs m)) :=
+  fun V xs ys => listInd (Op V)
+    (fun zs => (m : State V) -> Path (State V) (run V (catList (Op V) zs ys) m)
+      (run V ys (run V zs m)))
+    (fun m => refl) (fun o tail ih m => ih (step V o m)) xs

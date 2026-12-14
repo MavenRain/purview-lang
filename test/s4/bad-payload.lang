@@ -1,0 +1,2 @@
+def wrong : (decode : Decoder) -> (a : Digest) -> V_h Ethereum (accountKey a) ->
+  Payload_h decode Ethereum (accountKey a) := fun decode a v => v

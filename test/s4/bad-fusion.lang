@@ -1,0 +1,3 @@
+def k : K := pack (cons 97 nil) refl
+def xs : Batch Nat := cons (Put Nat k 1) (cons (DeleteRange Nat k) nil)
+def wrong : Path (Cell Nat) (apply Nat (norm Nat xs) (empty Nat) k) (some 1) := refl

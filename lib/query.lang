@@ -1,0 +1,78 @@
+-- Exact lengths make the boundary between two hashes unambiguous.
+def TakeAt : Bytes -> Bytes -> Type 0 :=
+  fun fuel xs => Yes (lengthIs fuel xs) -> (ys : Bytes) ->
+    Path Bytes (takeBytes fuel (catList Byte xs ys)) xs
+def takeExact : (fuel xs : Bytes) -> TakeAt fuel xs :=
+  fun fuel => listInd Byte (fun bs => (xs : Bytes) -> TakeAt bs xs)
+    (fun xs => listInd Byte (TakeAt nil)
+      (fun h ys => refl)
+      (fun x tail ih h => impossible ((ys : Bytes) -> Path Bytes
+        (takeBytes nil (catList Byte (cons x tail) ys)) (cons x tail)) h) xs)
+    (fun b rest ih xs => listInd Byte (TakeAt (cons b rest))
+      (fun h => impossible ((ys : Bytes) -> Path Bytes
+        (takeBytes (cons b rest) (catList Byte nil ys)) nil) h)
+      (fun x tail unused h ys (i : I) => cons x (ih tail h ys @ i)) xs) fuel
+def DropAt : Bytes -> Bytes -> Type 0 :=
+  fun fuel xs => Yes (lengthIs fuel xs) -> (ys : Bytes) ->
+    Path Bytes (dropBytes fuel (catList Byte xs ys)) ys
+def dropExact : (fuel xs : Bytes) -> DropAt fuel xs :=
+  fun fuel => listInd Byte (fun bs => (xs : Bytes) -> DropAt bs xs)
+    (fun xs => listInd Byte (DropAt nil)
+      (fun h ys => refl)
+      (fun x tail ih h => impossible ((ys : Bytes) -> Path Bytes
+        (dropBytes nil (catList Byte (cons x tail) ys)) ys) h) xs)
+    (fun b rest ih xs => listInd Byte (DropAt (cons b rest))
+      (fun h => impossible ((ys : Bytes) -> Path Bytes
+        (dropBytes (cons b rest) (catList Byte nil ys)) ys) h)
+      (fun x tail unused h ys => ih tail h ys) xs) fuel
+def SplitAt : Bytes -> Bytes -> Type 0 :=
+  fun fuel xs => Yes (lengthIs fuel xs) -> (ys : Bytes) ->
+    Path (Prod Bytes Bytes) (splitBytes fuel (catList Byte xs ys)) (pair xs ys)
+def splitExact : (fuel xs : Bytes) -> SplitAt fuel xs :=
+  fun fuel xs h ys (i : I) =>
+    pair (takeExact fuel xs h ys @ i) (dropExact fuel xs h ys @ i)
+def appendNil : (xs : Bytes) -> Path Bytes xs (catList Byte xs nil) :=
+  fun xs => listInd Byte (fun ys => Path Bytes ys (catList Byte ys nil))
+    refl (fun b tail ih (i : I) => cons b (ih @ i)) xs
+def splitDigest : (a : Digest) ->
+  Path (Prod Bytes Bytes) (splitBytes bound32 (witness a)) (pair (witness a) nil) :=
+  fun a => chain (Prod Bytes Bytes) (splitBytes bound32 (witness a))
+    (splitBytes bound32 (catList Byte (witness a) nil)) (pair (witness a) nil)
+    (fun i => splitBytes bound32 (appendNil (witness a) @ i))
+    (splitExact bound32 (witness a) (payload a) nil)
+def digestSuccess : (a : Digest) -> Path (Option Digest) (digest (witness a)) (some a) :=
+  fun a => chosen Digest (is32 (witness a)) (fun h => pack (witness a) h) (payload a)
+def suffixPresent : (xs : Bytes) -> Yes (is32 xs) -> Path Flag (isEmpty xs) flagNo :=
+  fun xs => listInd Byte (fun bs => Yes (is32 bs) -> Path Flag (isEmpty bs) flagNo)
+    (impossible (Path Flag flagYes flagNo)) (fun x tail ih h => refl) xs
+
+def accountRoundTrip : (a : Digest) ->
+  Path (Option EthKey) (parseKey Ethereum (witness a)) (some (accountKey a)) :=
+  fun a => chain (Option EthKey) (parseKey Ethereum (witness a))
+    (readEthKey (pair (witness a) nil)) (some (accountKey a))
+    (fun i => readEthKey (splitDigest a @ i))
+    (fun i => decodedKey (digestSuccess a @ i) flagYes (digest nil))
+def slotRoundTrip : (a s : Digest) ->
+  Path (Option EthKey) (parseKey Ethereum (catList Byte (witness a) (witness s)))
+    (some (slotKey a s)) :=
+  fun a s => chain (Option EthKey) (parseKey Ethereum (catList Byte (witness a) (witness s)))
+    (readEthKey (pair (witness a) (witness s))) (some (slotKey a s))
+    (fun i => readEthKey (splitExact bound32 (witness a) (payload a) (witness s) @ i))
+    (fun i => decodedKey (digestSuccess a @ i) (suffixPresent (witness s) (payload s) @ i)
+      (digestSuccess s @ i))
+def parseEthBytes : (k : EthKey) -> Path (Option EthKey) (parseKey Ethereum (ethBytes k)) (some k) :=
+  fun k => caseInd EthKey (fun x => Path (Option EthKey) (parseKey Ethereum (ethBytes x)) (some x))
+    accountRoundTrip (fun p => slotRoundTrip (first p) (second p)) k
+def parseBytes : (h : Mode) -> (k : K_h h) ->
+  Path (Option (K_h h)) (parseKey h (keyBytes h k)) (some k) :=
+  fun h => caseInd Mode (fun t => (k : K_h t) ->
+    Path (Option (K_h t)) (parseKey t (keyBytes t k)) (some k))
+    keySuccess parseEthBytes h
+def logicalQuery : (h : Mode) -> (m : State_h h) -> (k : K_h h) ->
+  Path (Cell (Entry_h h)) (query_h h m (keyBytes h k))
+    (option none (fun v => some (pack k v)) (val_h h m k)) :=
+  fun h m k (i : I) => readKey h m (parseBytes h k @ i)
+def payloadQuery : (decode : Decoder) -> (h : Mode) -> (rows : Rows_h decode h) -> (k : K_h h) ->
+  Path (Cell Bytes) (queryRows decode h rows (keyBytes h k))
+    (option none (fun p => some (payloadBytes decode h k p)) (rows k)) :=
+  fun decode h rows k (i : I) => readPayload decode h rows (parseBytes h k @ i)

@@ -1,0 +1,10 @@
+-- Finite check of the literal alphabet, separate from the open byte laws.
+def pad256 : Bytes := twice (twice (twice pad32)) nil
+def neighbors : Bytes -> Flag :=
+  fun xs => listInd Byte (fun ys => Flag) flagYes
+    (fun b tail ih => flagIf (byteEq b b)
+      (flagIf (inspectBytes flagYes
+        (fun c rest => flagIf (byteEq b c) flagNo (byteLe b c)) tail) ih flagNo) flagNo) xs
+def fullAlphabet : Path (Prod Flag (Prod Flag Flag))
+  (pair (within alphabet pad256) (pair (within pad256 alphabet) (neighbors alphabet)))
+  (pair flagYes (pair flagYes flagYes)) := refl

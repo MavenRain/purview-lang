@@ -1,0 +1,21 @@
+def refuses : Decoder := fun bs => none
+def acceptedGeneric : List (Raw Bytes) -> Flag :=
+  fun xs => option flagNo (fun batch => flagYes) (genericBatch Ethereum xs)
+def acceptedFull : List (Raw Bytes) -> Flag :=
+  fun xs => option flagNo (fun batch => flagYes) (checkedBatch_h refuses Ethereum Ethereum xs)
+def raw : Bytes -> Bytes -> List (Raw Bytes) := fun k v => cons (rawPut Bytes k v) nil
+def decisions : List (Raw Bytes) -> Prod Flag Flag :=
+  fun xs => pair (acceptedGeneric xs) (acceptedFull xs)
+def checks : Type 0 := Prod Flag Flag
+def putChecks : Path (Prod checks (Prod checks (Prod checks checks)))
+  (pair (decisions (raw bound32 nil))
+    (pair (decisions (raw nil (cons 1 nil)))
+      (pair (decisions (raw bound32 (cons 1 nil)))
+        (decisions (raw (pad32 bound32) (cons 7 nil))))))
+  (pair (pair flagNo flagNo)
+    (pair (pair flagYes flagNo) (pair (pair flagYes flagNo) (pair flagYes flagYes)))) := refl
+def deleteChecks : Path (Prod Flag (Prod Flag Flag))
+  (pair (acceptedFull (cons (rawDelete Bytes bound32) nil))
+    (pair (acceptedFull (cons (rawDelete Bytes (cons 7 nil)) nil))
+      (acceptedFull (cons (rawRange Bytes nil) nil))))
+  (pair flagYes (pair flagNo flagYes)) := refl

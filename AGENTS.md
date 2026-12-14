@@ -1,7 +1,8 @@
-# Working on purview-lang at S3
+# Working on purview-lang at S4
 
 `build/langc` combines the S2 kernel and scalar evaluator with the
-S3 checked program database. TinyCC builds it from `src/kernel/`,
+S3 checked program database. [S4](docs/VIEWS.md) lives in `lib/*.lang`.
+TinyCC builds the compiler from `src/kernel/`,
 `src/db/` and `kernel/prelude.lang`. The S1 sample kit
 remains isolated under `build/kit/build/langc` (`make kit`). Use the
 [README table](README.md#when-to-use-purview-lang) to decide when this
@@ -24,9 +25,12 @@ compiler on your search path may belong to a different language. See
 | `build/langc eval-hex test/kernel/entries.lang plus 0x00000000000000130000000000000017` | Validates canonical hex bytes and prints `0x0001000000000000002a`. |
 | `make check-kernel` | Runs `maps`, `machine`, `evidence` and all 210 CLI cases (69 accepted, 141 refused). |
 | `make check-db` | Runs wire vectors, replay, store, transactions, integrity, rename, isolation, the S2 corpus and database CLI cases. |
-| `make check-sanitize` | Runs the kernel and database suites under Clang ASan and UBSan, including SQLite. |
+| `make build/views.lang` | Joins the library in dependency order. Check it with `build/langc check build/views.lang`. |
+| `make check-views` | Checks the S4 laws and examples, including 23 accepted cases and 35 exact refusals. |
+| `make check-views-db` | Compares proof reuse with an independent submission after two refused edits. |
+| `make check-sanitize SAN_DIR=PATH` | Runs the kernel, library and database suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
 | `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
-| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `kit` and `check-dashes`. Exits 0. Run before handoff. |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-views`, `check-views-db`, `kit` and `check-dashes`. Run before handoff. |
 
 `build/langc` enforces R1 refusals and refuses target emission
 (`build`, `js`, `evm`, `ir`, `abi` exit 1 with `REFUSE_TARGET`) until
@@ -35,6 +39,11 @@ and compares matching traps as a baseline only. Report failures with
 the exact input, expected result and observed result.
 
 ## Program database
+
+The S4 rules profile includes `caseInd`. Older databases fail with
+`DB_VERSION`. Keep an old database intact and recheck its sources into
+a new path. Program transactions implement R7 and R8. They do not
+model authenticated view transitions.
 
 Use `build/langc [--db PATH] [--tx ID] COMMAND`. The default file is
 `purview.db`. A writer accepts a unique transaction ID of 1 to 64 ASCII
@@ -82,7 +91,7 @@ The following work belongs to later slices in [the plan](docs/PLAN.md).
 
 | Slice | Planned work |
 |---|---|
-| S4, S5 | Authenticated view and patch laws, mode-indexed Ethereum types, cell signatures, productive duals and the finite observational quotient former. |
+| S5 | D3 histories, cell signatures, productive duals and the finite observational quotient former. |
 | S6 to S10 | Common IR, checked Wasm launcher and export, roots, rebase, finite-map verifier, completed commands, then JS ES module and EVM bytecode comparisons. |
 | S11 | Post-quantum STARK/FRI execution proofs against the common machine and separate soundness and privacy arguments. |
 | S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |

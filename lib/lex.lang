@@ -1,0 +1,87 @@
+-- A shared head reduces comparison to its tails. Different heads decide
+-- the whole block order independently of both tails.
+def LetterLT : Byte -> Byte -> Type 0 :=
+  fun b c => Yes (flagIf (byteEq b c) flagNo (byteLe b c))
+def LettersInOrder : Bytes -> Type 0 := Increasing Byte LetterLT
+def WordLT : Bytes -> Bytes -> Type 0 := fun xs ys => Yes (before xs ys)
+def KeyLT : K -> K -> Type 0 := fun x y => Yes (earlier x y)
+def headLT : (same less tails : Flag) -> Yes (flagIf same flagNo less) ->
+  Yes (flagIf same tails less) :=
+  fun same less tails => caseInd Flag (fun s => Yes (flagIf s flagNo less) ->
+    Yes (flagIf s tails less)) (impossible (Yes tails)) (fun p => p) same
+def childOrder : ByteRefl -> (words : List Bytes) -> Increasing Bytes WordLT words ->
+  (b : Byte) -> Increasing Bytes WordLT (children words b) :=
+  fun ref words h b => increasingMap Bytes Bytes WordLT WordLT (pushByte b)
+    (fun xs ys p (i : I) => flagIf (ref b @ i) (p @ i) (byteLe b b)) words h
+def everyChild : (words : List Bytes) -> (b : Byte) -> (P : Bytes -> Type 0) ->
+  ((xs : Bytes) -> P (cons b xs)) -> Every Bytes P (children words b) :=
+  fun words b P h => everyBind Bytes Bytes (fun xs => cons (cons b xs) nil) P
+    (fun xs => pair (h xs) unit) words
+def separateChildren : (words : List Bytes) -> (b c : Byte) -> LetterLT b c ->
+  Across Bytes WordLT (children words b) (children words c) :=
+  fun words b c lt =>
+    everyChild words b (fun xs => Every Bytes (WordLT xs) (children words c))
+      (fun xs => everyChild words c (WordLT (cons b xs))
+        (fun ys => headLT (byteEq b c) (byteLe b c) (before xs ys) lt))
+def wordStep : ByteRefl -> (letters : Bytes) -> LettersInOrder letters ->
+  (words : List Bytes) -> Increasing Bytes WordLT words ->
+  Increasing Bytes WordLT (cons nil (bindList Byte Bytes (children words) letters)) :=
+  fun ref letters h words ih => pair
+    (everyBind Byte Bytes (children words) (WordLT nil)
+      (fun b => everyChild words b (WordLT nil) (fun xs => refl)) letters)
+    (increasingBind Byte Bytes LetterLT WordLT (children words)
+      (childOrder ref words ih) (separateChildren words) letters h)
+def wordsInOrder : ByteRefl -> (letters : Bytes) -> LettersInOrder letters ->
+  (fuel : Bytes) -> Increasing Bytes WordLT (strings letters fuel) :=
+  fun ref letters h fuel => listInd Byte
+    (fun bs => Increasing Bytes WordLT (strings letters bs))
+    (pair unit unit)
+    (fun b tail ih => wordStep ref letters h (strings letters tail) ih) fuel
+
+-- Refinement can skip a word. A successful refinement retains the word,
+-- and its length evidence plays no part in the comparison.
+def chosenOnly : (A : Type 0) -> (P : A -> Type 0) -> (b : Flag) ->
+  (f : Yes b -> A) -> ((p : Yes b) -> P (f p)) -> Every A P (asList A (chooseYes A b f)) :=
+  fun A P b => caseInd Flag (fun c => (f : Yes c -> A) ->
+    ((p : Yes c) -> P (f p)) -> Every A P (asList A (chooseYes A c f)))
+    (fun f h => pair (h refl) unit) (fun f h => unit) b
+def keysOnly : (xs : Bytes) -> (P : K -> Type 0) ->
+  ((p : Yes (validKey xs)) -> P (pack xs p)) -> Every K P (asKeys xs) :=
+  fun xs P => chosenOnly K P (validKey xs) (fun p => pack xs p)
+def separateKeys : (xs ys : Bytes) -> WordLT xs ys -> Across K KeyLT (asKeys xs) (asKeys ys) :=
+  fun xs ys h => keysOnly xs (fun k => Every K (KeyLT k) (asKeys ys))
+    (fun p => keysOnly ys (KeyLT (pack xs p)) (fun q => h))
+def atMostOne : (k : Option K) -> Increasing K KeyLT (asList K k) :=
+  fun k => caseInd (Option K) (fun o => Increasing K KeyLT (asList K o))
+    unit (fun x => pair unit unit) k
+def testLater : (k : K) -> (ks : List K) -> Every K (KeyLT k) ks ->
+  Yes (allLater K identityKey k ks) :=
+  fun k ks => listInd K (fun xs => Every K (KeyLT k) xs -> Yes (allLater K identityKey k xs))
+    (fun p => refl)
+    (fun x tail ih p (i : I) => flagIf (first p @ i) (ih (second p) @ i) flagNo) ks
+def testOrder : (ks : List K) -> Increasing K KeyLT ks -> Yes (orderedKeys ks) :=
+  fun ks => listInd K (fun xs => Increasing K KeyLT xs -> Yes (orderedKeys xs))
+    (fun p => refl)
+    (fun x tail ih p (i : I) =>
+      flagIf (testLater x tail (first p) @ i) (ih (second p) @ i) flagNo) ks
+def boundedOrder : ByteRefl -> (letters : Bytes) -> LettersInOrder letters -> (fuel : Bytes) ->
+  Yes (orderedKeys (bindList Bytes K asKeys (strings letters fuel))) :=
+  fun ref letters h fuel => testOrder (bindList Bytes K asKeys (strings letters fuel))
+    (increasingBind Bytes K WordLT KeyLT asKeys (fun xs => atMostOne (key xs))
+      separateKeys (strings letters fuel) (wordsInOrder ref letters h fuel))
+
+-- Change the list by a path before comparing its flag. This keeps the
+-- checker from computing the all-pairs test during conversion.
+def orderAlong : (A : Type 0) -> (test : A -> Flag) -> (xs ys : A) ->
+  Path A xs ys -> Yes (test xs) -> Yes (test ys) :=
+  fun A test xs ys p h => chain Flag (test ys) (test xs) flagYes
+    (backwards Flag (test xs) (test ys) (fun i => test (p @ i))) h
+def keyOrder : ByteRefl -> LettersInOrder alphabet -> Yes (orderedKeys allKeys) :=
+  fun ref letters => orderAlong (List K) orderedKeys
+    (bindList Bytes K asKeys (strings alphabet bound1024)) allKeys refl
+    (boundedOrder ref alphabet letters bound1024)
+def entriesOrder : ByteRefl -> LettersInOrder alphabet -> (V : Type 0) -> (m : State V) ->
+  Yes (ordered V (entries V m)) :=
+  fun ref order V m => orderAlong (Rows V) (ordered V)
+    (gather V m allKeys) (entries V m) refl
+    (gatherOrder V m allKeys (keyOrder ref order))

@@ -1,0 +1,7 @@
+-- The query starts with 1025 zero bytes. The key [1] still follows it.
+def lower : Bytes := cons 0 bound1024
+def laterKey : K := pack (cons 1 nil) refl
+def rs : Rows Nat := cons (pair emptyKey 4) (cons (pair laterKey 9) nil)
+def observations : Path (Prod (Rows Nat) (Cell Nat))
+  (pair (filterRows Nat (from lower) rs) (query Nat (fun k => some 1) lower))
+  (pair (cons (pair laterKey 9) nil) none) := refl

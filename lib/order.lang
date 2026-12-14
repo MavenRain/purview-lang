@@ -1,0 +1,88 @@
+-- Ordering is an independent obligation. Lookup does not rule out
+-- duplicates. Test every later key rather than just adjacent keys.
+def rowKey : (V : Type 0) -> Entry V -> K := fun V e => first e
+def earlier : K -> K -> Flag := fun k x => before (witness k) (witness x)
+def allLater : (A : Type 0) -> (A -> K) -> K -> List A -> Flag :=
+  fun A project k xs => listInd A (fun ys => Flag) flagYes
+    (fun x tail ih => flagIf (earlier k (project x)) ih flagNo) xs
+def strict : (A : Type 0) -> (A -> K) -> List A -> Flag :=
+  fun A project xs => listInd A (fun ys => Flag) flagYes
+    (fun x tail ih => flagIf (allLater A project (project x) tail) ih flagNo) xs
+def orderedKeys : List K -> Flag := strict K identityKey
+def ordered : (V : Type 0) -> Rows V -> Flag :=
+  fun V => strict (Entry V) (rowKey V)
+def afterRow : (V : Type 0) -> K -> Rows V -> Flag :=
+  fun V => allLater (Entry V) (rowKey V)
+def emitLater : (V : Type 0) -> (k x : K) -> (c : Cell V) -> (rows : Rows V) ->
+  Yes (earlier k x) -> Yes (afterRow V k rows) ->
+  Yes (afterRow V k (emitCell V x c rows)) :=
+  fun V k x c rows a b => caseInd (Cell V)
+    (fun d => Yes (afterRow V k (emitCell V x d rows))) b
+    (fun v (i : I) => flagIf (a @ i) (b @ i) flagNo) c
+def selectLater : (A V : Type 0) -> (f : A -> K) -> (g : A -> Cell V) ->
+  (k : K) -> (xs : List A) -> Yes (allLater A f k xs) ->
+  Yes (afterRow V k (selectCells A V f g xs)) :=
+  fun A V f g k xs => listInd A (fun ys => Yes (allLater A f k ys) ->
+    Yes (afterRow V k (selectCells A V f g ys)))
+    (fun p => refl) (fun x tail ih h =>
+      emitLater V k (f x) (g x) (selectCells A V f g tail)
+        (first (bothYes (earlier k (f x)) (allLater A f k tail) h))
+        (ih (second (bothYes (earlier k (f x)) (allLater A f k tail) h)))) xs
+def emitOrder : (V : Type 0) -> (k : K) -> (c : Cell V) -> (rs : Rows V) ->
+  Yes (afterRow V k rs) -> Yes (ordered V rs) -> Yes (ordered V (emitCell V k c rs)) :=
+  fun V k c rs a b => caseInd (Cell V)
+    (fun d => Yes (ordered V (emitCell V k d rs))) b
+    (fun v (i : I) => flagIf (a @ i) (b @ i) flagNo) c
+def selectOrder : (A V : Type 0) -> (f : A -> K) -> (g : A -> Cell V) ->
+  (xs : List A) -> Yes (strict A f xs) -> Yes (ordered V (selectCells A V f g xs)) :=
+  fun A V f g xs => listInd A (fun ys => Yes (strict A f ys) ->
+    Yes (ordered V (selectCells A V f g ys)))
+    (fun h => refl) (fun x tail ih h =>
+      emitOrder V (f x) (g x) (selectCells A V f g tail)
+        (selectLater A V f g (f x) tail
+          (first (bothYes (allLater A f (f x) tail) (strict A f tail) h)))
+        (ih (second (bothYes (allLater A f (f x) tail) (strict A f tail) h)))) xs
+
+def gatherOrder : (V : Type 0) -> (m : State V) -> (ks : List K) ->
+  Yes (orderedKeys ks) -> Yes (ordered V (gather V m ks)) :=
+  fun V m ks => selectOrder K V identityKey m ks
+
+-- Bounds are unrestricted bytes. Tests are inclusive on both ends.
+def negate : Flag -> Flag := fun f => flagIf f flagNo flagYes
+def from : Bytes -> K -> Flag := fun l k => negate (before (witness k) l)
+def through : Bytes -> K -> Flag := fun u k => negate (before u (witness k))
+def interval : Option Bytes -> Option Bytes -> K -> Flag :=
+  fun lo hi k => flagIf (option flagYes (fun l => from l k) lo)
+    (option flagYes (fun u => through u k) hi) flagNo
+def keepIn : (V : Type 0) -> (K -> Flag) -> Entry V -> Cell V :=
+  fun V region row => flagIf (region (first row)) (some (second row)) none
+def filterRows : (V : Type 0) -> (K -> Flag) -> Rows V -> Rows V :=
+  fun V region => selectCells (Entry V) V (rowKey V) (keepIn V region)
+def slice : (V : Type 0) -> (K -> Flag) -> State V -> Rows V :=
+  fun V region m => filterRows V region (entries V m)
+def iter : (V : Type 0) -> State V -> Rows V := entries
+def iter_from : (V : Type 0) -> State V -> Bytes -> Rows V :=
+  fun V m l => slice V (from l) m
+
+def filterOrder : (V : Type 0) -> (region : K -> Flag) -> (rows : Rows V) ->
+  Yes (ordered V rows) -> Yes (ordered V (filterRows V region rows)) :=
+  fun V region rows =>
+    selectOrder (Entry V) V (rowKey V) (keepIn V region) rows
+
+def fromBranch : (V : Type 0) -> (k : K) -> (v : V) -> (rs : Rows V) -> (b : Flag) ->
+  Path (Rows V) (emitCell V k (flagIf (negate b) (some v) none) rs)
+    (flagIf b rs (cons (pair k v) rs)) :=
+  fun V k v rs b => caseInd Flag (fun f => Path (Rows V)
+    (emitCell V k (flagIf (negate f) (some v) none) rs) (flagIf f rs (cons (pair k v) rs)))
+    refl refl b
+
+def fromStep : (V : Type 0) -> (l : Bytes) -> (k : K) -> (v : V) -> (rs : Rows V) ->
+  Path (Rows V) (filterRows V (from l) (cons (pair k v) rs))
+    (flagIf (before (witness k) l)
+      (filterRows V (from l) rs) (cons (pair k v) (filterRows V (from l) rs))) :=
+  fun V l k v rs => fromBranch V k v (filterRows V (from l) rs) (before (witness k) l)
+
+def iterViews : (V : Type 0) -> (m : State V) -> (l : Bytes) ->
+  Path (Prod (Rows V) (Rows V))
+    (pair (iter V m) (iter_from V m l))
+    (pair (entries V m) (slice V (from l) m)) := fun V m l => refl

@@ -1,0 +1,2 @@
+-- This would give an account key the wrong domain.
+def Ethereum : Mode := flagYes

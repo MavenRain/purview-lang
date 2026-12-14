@@ -1,0 +1,112 @@
+-- Start D4 with the indexed observations. A decoder is a parameter.
+def Mode : Type 0 := Flag
+def MerkleDB : Mode := flagYes
+def Ethereum : Mode := flagNo
+def isEmpty : Bytes -> Flag := inspectBytes flagYes (fun b rest => flagNo)
+def nonempty : Bytes -> Flag := inspectBytes flagNo (fun b rest => flagYes)
+def lengthIs : Bytes -> Bytes -> Flag :=
+  fun xs => listInd Byte (fun bs => Bytes -> Flag) isEmpty
+    (fun b tail ih => inspectBytes flagNo (fun c rest => ih rest)) xs
+def is32 : Bytes -> Flag := lengthIs bound32
+def Digest : Type 0 := Sigma (xs : Bytes) (Yes (is32 xs))
+def digest : Bytes -> Option Digest := refine Bytes is32
+def Digest_h : Mode -> Type 0 :=
+  fun h => Sigma (tag : Mode) (Prod (Path Mode tag h) Digest)
+def tagged : (h : Mode) -> Digest -> Digest_h h := fun h d => pack h (pair refl d)
+def Root : Mode -> Type 0 := fun h => Option (Digest_h h)
+
+-- The first digest always denotes the address hash.
+def EthKey : Type 0 := Sum Digest (Prod Digest Digest)
+def accountKey : Digest -> EthKey := fun a => inl a
+def slotKey : Digest -> Digest -> EthKey := fun a s => inr (pair a s)
+def K_h : Mode -> Type 0 := fun h => flagIf h K EthKey
+def ethBytes : EthKey -> Bytes :=
+  fun k => either (fun a => witness a)
+    (fun w => catList Byte (witness (first w)) (witness (second w))) k
+def keyBytes : (h : Mode) -> K_h h -> Bytes :=
+  fun h => caseInd Mode (fun t => K_h t -> Bytes) (fun k => witness k) ethBytes h
+
+-- Logical accounts store fields 0, 1 and 3. Decoded fields also carry
+-- the supplied storage root at index 2. A slot keeps its bytes.
+def Account : Type 0 := Prod Bytes (Prod Bytes Digest)
+def account : Bytes -> Bytes -> Digest -> Account :=
+  fun nonce balance code => pair nonce (pair balance code)
+def Fields : Type 0 := Prod Bytes (Prod Bytes (Prod Digest Digest))
+def fields : Bytes -> Bytes -> Digest -> Digest -> Fields :=
+  fun nonce balance root code => pair nonce (pair balance (pair root code))
+def eraseRoot : Fields -> Account :=
+  fun f => account (first f) (first (second f)) (second (second (second f)))
+def NonemptyBytes : Type 0 := Sigma (xs : Bytes) (Yes (nonempty xs))
+def Slot : Type 0 := NonemptyBytes
+def Decoder : Type 0 := Bytes -> Option Fields
+def AccountPayload : Decoder -> Type 0 :=
+  fun decode => Sigma (bs : NonemptyBytes)
+    (Sigma (fs : Fields) (Path (Option Fields) (decode (witness bs)) (some fs)))
+
+def EthValue : EthKey -> Type 0 :=
+  fun k => either (fun a => Account) (fun w => Slot) k
+def EthPayload : Decoder -> EthKey -> Type 0 :=
+  fun decode k => either (fun a => AccountPayload decode) (fun w => Slot) k
+def V_h : (h : Mode) -> K_h h -> Type 0 :=
+  fun h => caseInd Mode (fun t => K_h t -> Type 0) (fun k => Bytes) EthValue h
+def Payload_h : Decoder -> (h : Mode) -> K_h h -> Type 0 :=
+  fun decode h => caseInd Mode (fun t => K_h t -> Type 0)
+    (fun k => Bytes) (EthPayload decode) h
+def State_h : Mode -> Type 0 := fun h => Cells (K_h h) (V_h h)
+def Rows_h : Decoder -> Mode -> Type 0 :=
+  fun decode h => Cells (K_h h) (Payload_h decode h)
+def val_h : (h : Mode) -> State_h h -> (k : K_h h) -> Cell (V_h h k) := fun h m k => m k
+def slots : State_h Ethereum -> Digest -> Digest -> Cell Slot := fun m a s => m (slotKey a s)
+def ext_h : (h : Mode) -> (m n : State_h h) ->
+  ((k : K_h h) -> Path (Cell (V_h h k)) (m k) (n k)) -> Path (State_h h) m n :=
+  fun h => cellsExt (K_h h) (V_h h)
+def at_h : (h : Mode) -> (m n : State_h h) -> Path (State_h h) m n ->
+  (k : K_h h) -> Path (Cell (V_h h k)) (m k) (n k) := fun h => cellsAt (K_h h) (V_h h)
+
+def logicalEth : (decode : Decoder) -> (k : EthKey) -> EthPayload decode k -> EthValue k :=
+  fun decode k => caseInd EthKey (fun x => EthPayload decode x -> EthValue x)
+    (fun a p => eraseRoot (witness (payload p))) (fun w p => p) k
+def logical : (decode : Decoder) -> (h : Mode) -> (k : K_h h) -> Payload_h decode h k -> V_h h k :=
+  fun decode h => caseInd Mode (fun t => (k : K_h t) -> Payload_h decode t k -> V_h t k)
+    (fun k v => v) (logicalEth decode) h
+def storedEth : (decode : Decoder) -> (k : EthKey) -> EthPayload decode k -> Bytes :=
+  fun decode k => caseInd EthKey (fun x => EthPayload decode x -> Bytes)
+    (fun a p => witness (witness p)) (fun w p => witness p) k
+def payloadBytes : (decode : Decoder) -> (h : Mode) -> (k : K_h h) ->
+  Payload_h decode h k -> Bytes :=
+  fun decode h => caseInd Mode (fun t => (k : K_h t) -> Payload_h decode t k -> Bytes)
+    (fun k v => v) (storedEth decode) h
+
+def keyShapes : (a s : Digest) ->
+  Path (Prod Bytes Bytes)
+    (pair (keyBytes Ethereum (accountKey a)) (keyBytes Ethereum (slotKey a s)))
+    (pair (witness a) (catList Byte (witness a) (witness s))) := fun a s => refl
+
+def indexedView : (h : Mode) -> (m n : State_h h) -> (p : Path (State_h h) m n) ->
+  Path (Prod (Prod (State_h h) (State_h h)) (Path (State_h h) m n))
+    (pair (pair (fun k => at_h h m n p k @ i0) (fun k => at_h h m n p k @ i1))
+      (ext_h h m n (at_h h m n p)))
+    (pair (pair m n) p) := fun h m n p => refl
+
+def merkleBytes : (decode : Decoder) -> (k : K) -> (v : Bytes) ->
+  Path (Prod Bytes Bytes)
+    (pair (logical decode MerkleDB k v) (payloadBytes decode MerkleDB k v))
+    (pair v v) := fun decode k v => refl
+
+def accountFields : (decode : Decoder) -> (a : Digest) -> (p : AccountPayload decode) ->
+  Path (Prod Account Bytes)
+    (pair (logical decode Ethereum (accountKey a) p)
+      (payloadBytes decode Ethereum (accountKey a) p))
+    (pair (eraseRoot (witness (payload p))) (witness (witness p))) :=
+  fun decode a p => refl
+def slotFields : (decode : Decoder) -> (a s : Digest) -> (p : Slot) ->
+  Path (Prod Slot Bytes)
+    (pair (logical decode Ethereum (slotKey a s) p)
+      (payloadBytes decode Ethereum (slotKey a s) p))
+    (pair p (witness p)) := fun decode a s p => refl
+
+def rootIrrelevant : (nonce balance : Bytes) -> (r t code : Digest) ->
+  Path (Prod Account Account)
+    (pair (eraseRoot (fields nonce balance r code)) (eraseRoot (fields nonce balance t code)))
+    (pair (account nonce balance code) (account nonce balance code)) :=
+  fun nonce balance r t code => refl

@@ -1,0 +1,31 @@
+def ka : K := pack (cons 97 nil) refl
+def kab : K := pack (cons 97 (cons 98 nil)) refl
+def kb : K := pack (cons 98 nil) refl
+def candidates : List K := cons emptyKey (cons ka (cons kab (cons kb nil)))
+def suffix : Rows Bytes := cons (pair kab (cons 8 nil)) (cons (pair kb nil) nil)
+def present : Rows Bytes := cons (pair emptyKey nil) suffix
+def m : State Bytes := lookup Bytes present
+def resultRows : Rows Bytes := gather Bytes m candidates
+def observation : Path (Prod Flag (Prod (Rows Bytes) (Prod (Cell Bytes) (Cell Bytes))))
+  (pair (ordered Bytes resultRows) (pair resultRows
+    (pair (lookup Bytes resultRows emptyKey) (lookup Bytes resultRows ka))))
+  (pair flagYes (pair present (pair (some nil) none))) := refl
+def slices : Path (Prod (Rows Bytes) (Prod (Rows Bytes) (Prod (Rows Bytes) (Rows Bytes))))
+  (pair (filterRows Bytes (from nil) resultRows)
+    (pair (filterRows Bytes (from (witness ka)) resultRows)
+      (pair (filterRows Bytes (from (witness kab)) resultRows)
+        (filterRows Bytes (interval (some (witness ka)) (some (witness kab))) resultRows))))
+  (pair present (pair suffix (pair suffix (cons (pair kab (cons 8 nil)) nil)))) := refl
+def readings : Path (Prod (Result Unit (Cell Bytes))
+    (Prod (Result Unit (Cell Bytes)) (Result Unit (Cell Bytes))))
+  (pair (readVal Bytes (inl m) nil)
+    (pair (readVal Bytes (inl m) (witness ka)) (readVal Bytes (inr unit) nil)))
+  (pair (inl (some nil)) (pair (inl none) (inr unit))) := refl
+
+-- A small mathematical enumeration can be reduced in full.
+def letters : Bytes := cons 0 (cons 255 nil)
+def tiny : List Bytes := strings letters (cons 0 (cons 0 nil))
+def enumeration : Path (List Bytes) tiny
+  (cons nil (cons (cons 0 nil) (cons (cons 0 (cons 0 nil))
+    (cons (cons 0 (cons 255 nil)) (cons (cons 255 nil)
+      (cons (cons 255 (cons 0 nil)) (cons (cons 255 (cons 255 nil)) nil))))))) := refl

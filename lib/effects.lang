@@ -1,0 +1,46 @@
+-- Observe the patch edit and the independent step on a cell together.
+def Effect : Type 0 -> Type 0 := fun V => Prod (Edit V) (Cell V)
+def effect : (V : Type 0) -> State V -> K -> Op V -> Effect V :=
+  fun V m k o => pair (atom V o k) (step V o m k)
+def replace : (V : Type 0) -> Cell V -> Effect V := fun V c => pair (set V c) c
+def touched : (V : Type 0) -> (b : Flag) -> (c old : Cell V) -> Yes b ->
+  Path (Effect V) (pair (mark V b c) (flagIf b c old)) (replace V c) :=
+  fun V b c old p (i : I) => pair (mark V (p @ i) c) (flagIf (p @ i) c old)
+
+def rangeInside : (V : Type 0) -> (m : State V) -> (s k : K) ->
+  Yes (prefix (witness s) (witness k)) ->
+  Path (Effect V) (effect V m k (DeleteRange V s)) (replace V none) :=
+  fun V m s k => touched V (prefix (witness s) (witness k)) none (m k)
+def rangeOutside : (V : Type 0) -> (m : State V) -> (s k : K) ->
+  Path Flag (prefix (witness s) (witness k)) flagNo ->
+  Path (Effect V) (effect V m k (DeleteRange V s)) (pair (keep V) (m k)) :=
+  fun V m s k => untouched V (prefix (witness s) (witness k)) none (m k)
+
+def pointAt : (V : Type 0) -> ByteRefl -> (m : State V) -> (x : K) ->
+  Path (Prod (V -> Effect V) (Prod (Effect V) (Effect V)))
+    (pair (fun v => effect V m x (Put V x v))
+      (pair (effect V m x (Delete V x)) (effect V m x (DeleteRange V x))))
+    (pair (fun v => replace V (some v)) (pair (replace V none) (replace V none))) :=
+  fun V ref m x (i : I) => pair
+    (fun v => touched V (keyEq x x) (some v) (m x)
+      (fun j => first (equalPrefix ref (witness x) @ j)) @ i)
+    (pair (touched V (keyEq x x) none (m x)
+      (fun j => first (equalPrefix ref (witness x) @ j)) @ i)
+      (rangeInside V m x x (fun j => first (second (equalPrefix ref (witness x) @ j))) @ i))
+def pointAway : (V : Type 0) -> (m : State V) -> (x k : K) -> Path Flag (keyEq x k) flagNo ->
+  Path (Prod (V -> Effect V) (Effect V))
+    (pair (fun v => effect V m k (Put V x v)) (effect V m k (Delete V x)))
+    (pair (fun v => pair (keep V) (m k)) (pair (keep V) (m k))) :=
+  fun V m x k h (i : I) => pair
+    (fun v => untouched V (keyEq x k) (some v) (m k) h @ i)
+    (untouched V (keyEq x k) none (m k) h @ i)
+
+def marksAgree : (V : Type 0) -> (c d : Cell V) -> Path (Cell V) c d ->
+  (b : Flag) -> Compatible V (mark V b c) (mark V b d) :=
+  fun V c d h b => caseInd Flag (fun f => Compatible V (mark V f c) (mark V f d)) h unit b
+def writeAgreement : (V : Type 0) -> (x : K) -> (v w : V) ->
+  Path (Cell V) (some v) (some w) ->
+  Path (Patch V) (then V (atom V (Put V x v)) (atom V (Put V x w)))
+    (then V (atom V (Put V x w)) (atom V (Put V x v))) :=
+  fun V x v w h => commute V (atom V (Put V x v)) (atom V (Put V x w))
+    (fun k => marksAgree V (some v) (some w) h (keyEq x k))

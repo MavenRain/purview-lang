@@ -56,6 +56,7 @@ static unsigned intern(Graph *g, N *x) {
   if (!x) return 0;
   Buffer *b=g->buf;
   Kernel *k=b->k;
+  require(k,x->id && x->id<=k->serial);
   if (g->index[x->id]) return g->index[x->id];
   enter_kernel(k);
   require(k,node_valid(x->tag,x->count,x->val,x->map));
@@ -125,10 +126,25 @@ static void write_step(Buffer *b, Graph *g, Event *e) {
   }
 }
 
+/* Only the encoded bytes survive a graph walk. Reserving a session-sized
+   index per definition would exhaust the arena on the S4 library. Keep
+   the scratch local to this kernel and start numbering afresh each time. */
+static unsigned *empty_index(Kernel *k) {
+  size_t n=(size_t)k->serial+1;
+  if (!n || n>SIZE_MAX/(2*sizeof(unsigned)))
+    refuse(k,"CHECK_MEMORY","proof index size");
+  if (k->proof_capacity<n) {
+    k->proof_index=allocate(k,2*n*sizeof(unsigned));
+    k->proof_capacity=2*n;
+  }
+  memset(k->proof_index,0,n*sizeof(unsigned));
+  return k->proof_index;
+}
+
 static Graph index_proof(Catalog *c, size_t owner, Proof proof, Buffer *b, unsigned char *edges) {
   Kernel *k=c->k;
   memset(edges,0,c->count);
-  Graph g={b,allocate(k,((size_t)k->serial+1)*sizeof(unsigned)),0,owner,c->count,edges};
+  Graph g={b,empty_index(k),0,owner,c->count,edges};
   for (size_t i=0; i<proof.count; i++) {
     Event *e=proof.step[i];
     intern(&g,e->ty);

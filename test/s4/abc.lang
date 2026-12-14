@@ -1,0 +1,53 @@
+-- The split between a and ab crosses the subtree removed by the prefix.
+def a : K := pack (cons 97 nil) refl
+def ab : K := pack (cons 97 (cons 98 nil)) refl
+def b : K := pack (cons 98 nil) refl
+def cutAtAB : K -> Flag := from (witness ab)
+def baseRows : Rows Nat :=
+  cons (pair a 1) (cons (pair ab 2) (cons (pair b 3) nil))
+def base : State Nat := lookup Nat baseRows
+def ABC : Type 0 := Prod (Cell Nat) (Prod (Cell Nat) (Cell Nat))
+def see : State Nat -> ABC := fun m => pair (m a) (pair (m ab) (m b))
+def setAB : Op Nat := Put Nat ab 7
+def prune : Op Nat := DeleteRange Nat a
+def restore : Batch Nat := cons prune (cons setAB nil)
+def remove : Batch Nat := cons setAB (cons prune nil)
+def restored : ABC := pair none (pair (some 7) (some 3))
+def removed : ABC := pair none (pair none (some 3))
+def routes : Batch Nat -> Prod ABC (Prod ABC ABC) :=
+  fun xs => pair (see (run Nat xs base))
+    (pair (see (normalized Nat xs base)) (see (partitioned Nat cutAtAB xs base)))
+def bothOrders : Path (Prod (Prod ABC (Prod ABC ABC)) (Prod ABC (Prod ABC ABC)))
+  (pair (routes restore) (routes remove))
+  (pair (pair restored (pair restored restored)) (pair removed (pair removed removed))) := refl
+def clearAll : Path (Prod ABC (Prod ABC ABC))
+  (routes (cons (DeleteRange Nat emptyKey) nil))
+  (pair (pair none (pair none none))
+    (pair (pair none (pair none none)) (pair none (pair none none)))) := refl
+
+def edits : Path (Prod (Edit Nat) (Prod (Edit Nat) (Edit Nat)))
+  (pair (atom Nat prune b) (pair (atom Nat prune a) (atom Nat setAB ab)))
+  (pair none (pair (some none) (some (some 7)))) := refl
+def pointOnly : Path (Prod ABC ABC)
+  (pair (see (step Nat (Delete Nat a) base)) (see (step Nat (Put Nat a 8) base)))
+  (pair (pair none (pair (some 2) (some 3)))
+    (pair (some 8) (pair (some 2) (some 3)))) := refl
+def write : Nat -> Patch Nat := fun v => atom Nat (Put Nat ab v)
+def writes : Path (Prod (Edit Nat) (Prod (Edit Nat) (Edit Nat)))
+  (pair (then Nat (write 7) (write 7) ab)
+    (pair (then Nat (write 7) (write 8) ab) (then Nat (write 8) (write 7) ab)))
+  (pair (some (some 7)) (pair (some (some 8)) (some (some 7)))) := refl
+def agrees : Compatible Nat (write 7 ab) (write 7 ab) := refl
+def commutes : Exchange Nat (write 7 ab) (write 7 ab) :=
+  swap Nat (write 7 ab) (write 7 ab) agrees
+def required : Path (Cell Nat) (some 7) (some 7) :=
+  agreeAt Nat (write 7 ab) (write 7 ab) commutes
+
+def input : List (Raw Nat) :=
+  cons (rawRange Nat (witness a)) (cons (rawPut Nat (witness ab) 7) nil)
+def output : Outcome Nat -> Option ABC :=
+  fun result => either (fun m => some (see m)) (fun e => none) result
+def ready : Ready Nat := prepare Nat (acceptAll Nat) input (inl baseRows)
+def accepted : Path (Prod (Option ABC) (Option ABC))
+  (pair (output (execute Nat (run Nat) ready)) (output (execute Nat (partitioned Nat cutAtAB) ready)))
+  (pair (some restored) (some restored)) := refl

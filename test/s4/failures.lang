@@ -1,0 +1,22 @@
+def k : K := pack (cons 1 nil) refl
+def one : Rows Nat := cons (pair k 3) nil
+def repeated : Rows Nat := cons (pair k 1) one
+def descending : Rows Nat := cons (pair k 2) (cons (pair emptyKey 1) nil)
+def Finished : Type 0 := Result (InputError Nat) (Rows Nat)
+def complete : Path (Prod Finished (Prod Finished Finished))
+  (pair (collect Nat (inl nil)) (pair (collect Nat (inl one)) (collect Nat (inr one))))
+  (pair (inl nil) (pair (inl one) (inr (interrupted Nat one)))) := refl
+def malformed : Path (Prod Finished Finished)
+  (pair (collect Nat (inl repeated)) (collect Nat (inl descending)))
+  (pair (inr (invalidOrder Nat)) (inr (invalidOrder Nat))) := refl
+def inputs : List (Raw Nat) := cons (rawRange Nat nil) (cons (rawPut Nat nil 9) nil)
+def failed : Path (Prod (Outcome Nat) (Prod (Outcome Nat) (Outcome Nat)))
+  (pair (execute Nat (run Nat) (prepare Nat (acceptAll Nat) inputs (inr one)))
+    (pair (execute Nat (partitioned Nat (from nil))
+            (prepare Nat (acceptAll Nat) inputs (inl repeated)))
+          (execute Nat (normalized Nat) (prepare Nat (fun key value => flagNo) inputs (inl nil)))))
+  (pair (inr (interrupted Nat one)) (pair (inr (invalidOrder Nat)) (inr (invalidWrite Nat)))) := refl
+def silence : Path (Prod (Cell Nat) (Prod (Cell Nat) (Cell Nat)))
+  (pair (act Nat (keep Nat) (some 4))
+    (pair (act Nat (set Nat none) (some 4)) (act Nat (set Nat (some 5)) none)))
+  (pair (some 4) (pair none (some 5))) := refl

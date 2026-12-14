@@ -1,0 +1,2 @@
+def wrong := caseInd (Sum Unit Nat) (fun s => Nat)
+  (fun u => 1) (fun (n : Unit) => 2) (inl unit)

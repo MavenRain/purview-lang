@@ -1,0 +1,2 @@
+def wrong : (V : Type 0) -> (m n : State V) -> (p : Points V m n) ->
+  Path (State V) (ext V m n p @ i0) n := fun V m n p => refl

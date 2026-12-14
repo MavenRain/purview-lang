@@ -1,0 +1,1 @@
+def wrong : Nat := caseInd Nat (fun n => Nat) 0 1 0

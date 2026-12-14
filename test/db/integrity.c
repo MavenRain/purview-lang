@@ -170,6 +170,8 @@ int main(void) {
   no_change("UPDATE records SET bytes=zeroblob(length(bytes)) WHERE hash=(SELECT hash FROM bindings WHERE name='law')","DB_INTEGRITY");
   no_change("UPDATE records SET bytes=zeroblob(length(bytes)) WHERE kind=0","DB_INTEGRITY");
   no_change("UPDATE meta SET rules=zeroblob(32)","DB_VERSION");
+  no_change("UPDATE meta SET rules=X'0aa0db2b6ac772b9b8ae57140064d2231111bdd512b23d28e2e5516338b936a5'",
+            "DB_VERSION");
   no_change("UPDATE meta SET prelude=zeroblob(32)","DB_VERSION");
   no_change("PRAGMA ignore_check_constraints=ON; UPDATE meta SET schema_id=4294967297","DB_VERSION");
   no_change("UPDATE history SET root=zeroblob(32)","DB_INTEGRITY");

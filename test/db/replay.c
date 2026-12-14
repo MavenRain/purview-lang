@@ -121,6 +121,35 @@ static void compare(Profile *p, const char *deps, const char *edit, const char *
   arena_release(&fresh.arena);
 }
 
+/* Earlier, unrelated allocations must neither alter a proof's local IDs
+   nor require a copy of the whole session index for every saved trace. */
+static void repeat_traces(Profile *p) {
+  static Kernel k;
+  init(&k);
+  MUST(full(&k,"def x := 19\ndef y := caseInd Flag (fun b => Nat) x 1 flagYes"));
+  Record defs[2];
+  Buffer before[2];
+  Hash names[2];
+  MUST(k.done==2);
+  encode(&k,p,defs,names,before);
+  jmp_buf failure;
+  k.abort=&failure;
+  if (setjmp(failure)) { diag_print(&k.diag,stderr); exit(1); }
+  for (int i=0; i<16384; i++) (void)node(&k,UNIT,0);
+  Proof proofs[]={collect_proof(&k,0),collect_proof(&k,1)};
+  k.arena.limit_bytes=k.arena.used_bytes+(1u<<20);
+  for (unsigned i=0; i<32; i++) {
+    size_t j=i%2;
+    Catalog c={&k,p,names,j};
+    unsigned char edges[2]={0};
+    Buffer b=save_proof(&c,j,proofs[j],names[j],edges);
+    MUST(b.n==before[j].n && !memcmp(b.p,before[j].p,b.n));
+    MUST(!j || (edges[0]&CALLS));
+  }
+  arena_release(&k.arena);
+  puts("traces: 32 identical saves after 16384 unrelated nodes within 1 MiB");
+}
+
 int main(void) {
   Kernel k;
   init(&k);
@@ -129,6 +158,7 @@ int main(void) {
   if (setjmp(failure)) { diag_print(&k.diag,stderr); return 1; }
   Profile p;
   init_profile(&k,&p);
+  repeat_traces(&p);
   const char *cases[]={
     "def law : Path Nat price 19 := refl",
     "def from : Fin price := 7\ndef tagged : Fin 19 := from",
@@ -153,7 +183,25 @@ int main(void) {
   compare(&p,"def out := flagIf flagYes 42 price","20",NULL);
   compare(&p,"def f := fun (i : I) => price\ndef g := fun (j : I) => f (j /\\ j)","20",NULL);
   compare(&p,"def elem := option price (fun (x : Nat) => x) none","20",NULL);
-  puts("replay: 26 fresh comparisons across saved derivations, zero ordinary dependent checks");
+  const char *dependent[]={
+    "def choice := caseInd Flag (fun b => Nat) 19 0 (natEq price 19)\n"
+    "def law : Path Nat choice 19 := refl",
+    "def proof := caseInd (Option Nat) (fun o => Path Nat (option 19 (fun n => price) o) 19)"
+    " refl (fun n => refl) none",
+    "def law : (s : Sum Unit Nat) -> Path Nat"
+    " (caseInd (Sum Unit Nat) (fun t => Nat) (fun u => price) (fun n => n) s)"
+    " (caseInd (Sum Unit Nat) (fun t => Nat) (fun u => 19) (fun n => n) s) := fun s => refl"
+  };
+  for (size_t i=0; i<sizeof dependent/sizeof *dependent; i++) {
+    compare(&p,dependent[i],"natAdd 10 9 fits",NULL);
+    compare(&p,dependent[i],"20","TYPE_REFL");
+  }
+  const char *alias=
+    "def domain := flagIf (natEq price 19) (Option Nat) Flag\n"
+    "def readCase : domain -> Nat := fun x => caseInd domain (fun t => Nat) 0 (fun n => n) x";
+  compare(&p,alias,"natAdd 10 9 fits",NULL);
+  compare(&p,alias,"20","DB_TYPE_CHANGE");
+  puts("replay: 34 fresh comparisons across saved derivations, zero ordinary dependent checks");
   arena_release(&k.arena);
   return 0;
 }

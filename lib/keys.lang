@@ -1,0 +1,88 @@
+-- D1. These word facts are parameters. No order or equality oracle.
+def ByteRefl : Type 0 := (b : Byte) -> Path Flag (byteEq b b) flagYes
+def ByteReflect : Type 0 := (b c : Byte) ->
+  Path Flag (byteEq b c) flagYes -> Path Byte b c
+
+def Yes : Flag -> Type 0 := fun b => Path Flag b flagYes
+def impossible : (A : Type 0) -> Yes flagNo -> A :=
+  fun A p => transp (fun i => flagIf (p @ i) A Unit) bot unit
+
+-- Only the evidence for a successful flag test needs to be a proposition.
+def canonicalYes : (b : Flag) -> Yes b -> Yes b :=
+  fun b => caseInd Flag (fun f => Yes f -> Yes f) (fun p => refl) (fun p => p) b
+def contractYes : (p : Yes flagYes) -> Path (Yes flagYes) refl p :=
+  fun p (i : I) j =>
+    hcomp Flag
+      (on (at0 i) (fun r => flagYes)
+      (on (at1 i) (fun r => p @ j)
+      (on (at0 j) (fun r => flagYes)
+      (on (at1 j) (fun r => canonicalYes (p @ i) (fun u => p @ (i \/ u)) @ r)
+        emptySys)))) (p @ (i /\ j))
+def sameYes : (b : Flag) -> (p q : Yes b) -> Path (Yes b) p q :=
+  fun b => caseInd Flag (fun f => (p q : Yes f) -> Path (Yes f) p q)
+    (fun p q => chain (Yes flagYes) p refl q
+      (backwards (Yes flagYes) refl p (contractYes p)) (contractYes q))
+    (fun p q => impossible (Path (Yes flagNo) p q) p) b
+
+-- Lift equality of bytes to the bounded pair. First slide the lower
+-- endpoint along the byte path. Then fix the evidence on both faces.
+def boundLine : (x y : K) -> (p : Path Bytes (witness x) (witness y)) ->
+  (i : I) -> Yes (validKey (p @ i)) :=
+  fun x y p i (j : I) =>
+    hcomp Flag (on (at0 j) (fun r => validKey (p @ (i /\ r)))
+                (on (at1 j) (fun r => flagYes) emptySys)) (payload x @ j)
+def keyPath : (x y : K) -> Path Bytes (witness x) (witness y) -> Path K x y :=
+  fun x y p (i : I) => pack (p @ i)
+    (hcomp (Yes (validKey (p @ i)))
+      (on (at0 i) (fun r => sameYes (validKey (witness x))
+        (boundLine x y p i0) (payload x) @ r)
+      (on (at1 i) (fun r => sameYes (validKey (witness y))
+        (boundLine x y p i1) (payload y) @ r) emptySys))
+      (boundLine x y p i))
+
+def bothYes : (a b : Flag) -> Yes (flagIf a b flagNo) -> Prod (Yes a) (Yes b) :=
+  fun a b => caseInd Flag (fun f => Yes (flagIf f b flagNo) -> Prod (Yes f) (Yes b))
+    (fun p => pair refl p) (fun p => impossible (Prod (Yes flagNo) (Yes b)) p) a
+def agreeBytes : Bytes -> Bytes -> Type 0 :=
+  fun xs ys => Yes (bytesEq xs ys) -> Path Bytes xs ys
+def agreeCons : ByteReflect -> (x y : Byte) -> (xs ys : Bytes) ->
+  agreeBytes xs ys -> agreeBytes (cons x xs) (cons y ys) :=
+  fun reflect x y xs ys tail h (i : I) => cons
+    (reflect x y (first (bothYes (byteEq x y) (bytesEq xs ys) h)) @ i)
+    (tail (second (bothYes (byteEq x y) (bytesEq xs ys) h)) @ i)
+def bytesReflect : ByteReflect -> (xs ys : Bytes) -> agreeBytes xs ys :=
+  fun reflect xs => listInd Byte (fun as => (bs : Bytes) -> agreeBytes as bs)
+    (fun ys => listInd Byte (fun bs => agreeBytes nil bs)
+      (fun h => refl)
+      (fun y tail ih => impossible (Path Bytes nil (cons y tail))) ys)
+    (fun x tail ih ys => listInd Byte (fun bs => agreeBytes (cons x tail) bs)
+      (impossible (Path Bytes (cons x tail) nil))
+      (fun y rest laterProof => agreeCons reflect x y tail rest (ih rest)) ys) xs
+
+def sameKey : ByteReflect -> (x y : K) -> Path Flag (keyEq x y) flagYes -> Path K x y :=
+  fun reflect x y h => keyPath x y (bytesReflect reflect (witness x) (witness y) h)
+
+def equalPrefix : ByteRefl -> (xs : Bytes) ->
+  Path (Prod Flag (Prod Flag Flag))
+    (pair (bytesEq xs xs) (pair (prefix xs xs) (before xs xs)))
+    (pair flagYes (pair flagYes flagNo)) :=
+  fun ref xs => listInd Byte
+    (fun ys => Path (Prod Flag (Prod Flag Flag))
+      (pair (bytesEq ys ys) (pair (prefix ys ys) (before ys ys)))
+      (pair flagYes (pair flagYes flagNo)))
+    refl (fun b tail ih (i : I) =>
+      pair (flagIf (ref b @ i) (first (ih @ i)) flagNo)
+        (pair (flagIf (ref b @ i) (first (second (ih @ i))) flagNo)
+          (flagIf (ref b @ i) (second (second (ih @ i))) (byteLe b b)))) xs
+
+def properPrefix : ByteRefl -> (xs : Bytes) -> (b : Byte) -> (ys : Bytes) ->
+  Path (Prod Flag Flag)
+    (pair (prefix xs (catList Byte xs (cons b ys))) (before xs (catList Byte xs (cons b ys))))
+    (pair flagYes flagYes) :=
+  fun ref xs b ys => listInd Byte
+    (fun zs => Path (Prod Flag Flag)
+      (pair (prefix zs (catList Byte zs (cons b ys))) (before zs (catList Byte zs (cons b ys))))
+      (pair flagYes flagYes))
+    refl (fun x tail ih (i : I) => pair
+      (flagIf (ref x @ i) (first (ih @ i)) flagNo)
+      (flagIf (ref x @ i) (second (ih @ i)) (byteLe x x))) xs

@@ -1,0 +1,31 @@
+-- A fixture decoder for one input. This is not an RLP implementation.
+def address : Digest := pack bound32 refl
+def amount : Bytes := cons 9 nil
+def raw : Bytes := cons 193 (cons 2 nil)
+def fs : Fields := fields nil amount address address
+def decode : Decoder := fun xs => flagIf (bytesEq xs raw) (some fs) none
+def supplied : AccountPayload decode := pack (pack raw refl) (pack fs refl)
+def value : Account := account nil amount address
+def slot : Slot := pack amount refl
+def logicalState : State_h Ethereum :=
+  fun k => caseInd EthKey (fun x => Cell (V_h Ethereum x))
+    (fun a => some value) (fun w => some slot) k
+def stored : Rows_h decode Ethereum :=
+  fun k => caseInd EthKey (fun x => Cell (Payload_h decode Ethereum x))
+    (fun a => some supplied) (fun w => some slot) k
+def accountObservations : Path (Prod (Cell Account) (Cell Bytes))
+  (pair (val_h Ethereum logicalState (accountKey address)) (queryRows decode Ethereum stored bound32))
+  (pair (some value) (some raw)) := refl
+def slotObservations : Path (Prod (Cell Slot) (Cell Bytes))
+  (pair (slots logicalState address address) (queryRows decode Ethereum stored (pad32 bound32)))
+  (pair (some slot) (some amount)) := refl
+def invalidQueries : Path (Prod (Cell (Entry_h Ethereum)) (Cell Bytes))
+  (pair (query_h Ethereum logicalState nil) (queryRows decode Ethereum stored (cons 1 nil)))
+  (pair none none) := refl
+def merkleEmpty : Path (Option (Entry_h MerkleDB))
+  (checkedPair decode MerkleDB nil nil) (some (pack emptyKey nil)) := refl
+def parsedAccount : Path (Option (Entry_h Ethereum))
+  (checkedPair decode Ethereum bound32 raw) (some (pack (accountKey address) value)) := refl
+def parsedSlot : Path (Option (Entry_h Ethereum))
+  (checkedPair decode Ethereum (pad32 bound32) amount)
+  (some (pack (slotKey address address) slot)) := refl

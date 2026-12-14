@@ -1,0 +1,1 @@
+def wrong : Nat := caseInd Flag (fun (n : Nat) => Nat) 0 1 flagYes

@@ -1,0 +1,3 @@
+def left : Patch Nat := atom Nat (Put Nat emptyKey 3)
+def right : Patch Nat := atom Nat (Put Nat emptyKey 9)
+def wrong : Path (Edit Nat) (then Nat left right emptyKey) (then Nat right left emptyKey) := refl

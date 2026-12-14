@@ -1,0 +1,1 @@
+def wrong : Compatible Nat (set Nat (some 7)) (set Nat (some 8)) := refl

@@ -1,0 +1,140 @@
+-- Structural enumeration and its coverage proof.
+def bindList : (A B : Type 0) -> (A -> List B) -> List A -> List B :=
+  fun A B f xs => listInd A (fun ys => List B) nil
+    (fun x tail ih => catList B (f x) ih) xs
+def mapList : (A B : Type 0) -> (A -> B) -> List A -> List B :=
+  fun A B f => bindList A B (fun x => cons (f x) nil)
+def asList : (A : Type 0) -> Option A -> List A :=
+  fun A o => option nil (fun x => cons x nil) o
+def orElse : Flag -> Flag -> Flag := fun a b => flagIf a flagYes b
+def any : (A : Type 0) -> (A -> Flag) -> List A -> Flag :=
+  fun A test xs => listInd A (fun ys => Flag) flagNo
+    (fun x tail ih => orElse (test x) ih) xs
+
+def orAssoc : (a b c : Flag) ->
+  Path Flag (orElse a (orElse b c)) (orElse (orElse a b) c) :=
+  fun a b c => caseInd Flag
+    (fun f => Path Flag (orElse f (orElse b c)) (orElse (orElse f b) c))
+    refl refl a
+def anyCat : (A : Type 0) -> (f : A -> Flag) -> (xs ys : List A) ->
+  Path Flag (any A f (catList A xs ys)) (orElse (any A f xs) (any A f ys)) :=
+  fun A f xs ys => listInd A
+    (fun zs => Path Flag (any A f (catList A zs ys)) (orElse (any A f zs) (any A f ys)))
+    refl (fun x tail ih => chain Flag (orElse (f x) (any A f (catList A tail ys)))
+      (orElse (f x) (orElse (any A f tail) (any A f ys)))
+      (orElse (orElse (f x) (any A f tail)) (any A f ys))
+      (fun i => orElse (f x) (ih @ i)) (orAssoc (f x) (any A f tail) (any A f ys))) xs
+def anyBind : (A B : Type 0) -> (f : A -> List B) -> (test : B -> Flag) -> (xs : List A) ->
+  Path Flag (any B test (bindList A B f xs)) (any A (fun x => any B test (f x)) xs) :=
+  fun A B f test xs => listInd A (fun ys => Path Flag (any B test (bindList A B f ys))
+    (any A (fun x => any B test (f x)) ys))
+    refl (fun x tail ih => chain Flag (any B test (catList B (f x) (bindList A B f tail)))
+      (orElse (any B test (f x)) (any B test (bindList A B f tail)))
+      (orElse (any B test (f x)) (any A (fun y => any B test (f y)) tail))
+      (anyCat B test (f x) (bindList A B f tail))
+      (fun i => orElse (any B test (f x)) (ih @ i))) xs
+
+-- A per-element coverage test. A successful predicate remains successful
+-- when searched for in the list. The predicate need not decide equality.
+def Visits : (A : Type 0) -> A -> List A -> Type 0 :=
+  fun A x xs => (test : A -> Flag) -> Yes (test x) -> Yes (any A test xs)
+
+def visitsHead : (A : Type 0) -> (x : A) -> (xs : List A) -> Visits A x (cons x xs) :=
+  fun A x xs f h (i : I) => orElse (h @ i) (any A f xs)
+def visitsTail : (A : Type 0) -> (x y : A) -> (xs : List A) ->
+  Visits A y xs -> Visits A y (cons x xs) :=
+  fun A x y xs h f p => caseInd Flag (fun b => Yes (orElse b (any A f xs)))
+    refl (h f p) (f x)
+def visitsBind : (A B : Type 0) -> (f : A -> List B) -> (x : A) -> (xs : List A) ->
+  (y : B) -> Visits A x xs -> Visits B y (f x) -> Visits B y (bindList A B f xs) :=
+  fun A B f x xs y h k test p => chain Flag (any B test (bindList A B f xs))
+    (any A (fun a => any B test (f a)) xs) flagYes
+    (anyBind A B f test xs) (h (fun a => any B test (f a)) (k test p))
+def visitsMap : (A B : Type 0) -> (f : A -> B) -> (x : A) -> (xs : List A) ->
+  Visits A x xs -> Visits B (f x) (mapList A B f xs) :=
+  fun A B f x xs h => visitsBind A B (fun a => cons (f a) nil)
+    x xs (f x) h (visitsHead B (f x) nil)
+def visitsSome : (A : Type 0) -> (x : A) -> (o : Option A) ->
+  Path (Option A) o (some x) -> Visits A x (asList A o) :=
+  fun A x o h f p => chain Flag (any A f (asList A o)) (any A f (cons x nil))
+    flagYes (fun i => any A f (asList A (h @ i))) (visitsHead A x nil f p)
+
+-- Each row lists consecutive bytes. Keep the finite alphabet independent
+-- of word arithmetic and of the size of the set of strings.
+def eight : Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Bytes -> Bytes :=
+  fun a b c d e f g h rest =>
+    cons a (cons b (cons c (cons d (cons e (cons f (cons g (cons h rest)))))))
+def alphabet : Bytes :=
+  eight 0 1 2 3 4 5 6 7
+  (eight 8 9 10 11 12 13 14 15
+  (eight 16 17 18 19 20 21 22 23
+  (eight 24 25 26 27 28 29 30 31
+  (eight 32 33 34 35 36 37 38 39
+  (eight 40 41 42 43 44 45 46 47
+  (eight 48 49 50 51 52 53 54 55
+  (eight 56 57 58 59 60 61 62 63
+  (eight 64 65 66 67 68 69 70 71
+  (eight 72 73 74 75 76 77 78 79
+  (eight 80 81 82 83 84 85 86 87
+  (eight 88 89 90 91 92 93 94 95
+  (eight 96 97 98 99 100 101 102 103
+  (eight 104 105 106 107 108 109 110 111
+  (eight 112 113 114 115 116 117 118 119
+  (eight 120 121 122 123 124 125 126 127
+  (eight 128 129 130 131 132 133 134 135
+  (eight 136 137 138 139 140 141 142 143
+  (eight 144 145 146 147 148 149 150 151
+  (eight 152 153 154 155 156 157 158 159
+  (eight 160 161 162 163 164 165 166 167
+  (eight 168 169 170 171 172 173 174 175
+  (eight 176 177 178 179 180 181 182 183
+  (eight 184 185 186 187 188 189 190 191
+  (eight 192 193 194 195 196 197 198 199
+  (eight 200 201 202 203 204 205 206 207
+  (eight 208 209 210 211 212 213 214 215
+  (eight 216 217 218 219 220 221 222 223
+  (eight 224 225 226 227 228 229 230 231
+  (eight 232 233 234 235 236 237 238 239
+  (eight 240 241 242 243 244 245 246 247
+  (eight 248 249 250 251 252 253 254 255 nil))))))))
+    )))))))) )))))))) )))))))
+def AlphabetCovers : Bytes -> Type 0 := fun letters => (b : Byte) -> Visits Byte b letters
+
+-- Enumerate the empty string before the 256 subtrees at each level.
+def pushByte : Byte -> Bytes -> Bytes := fun b xs => cons b xs
+def children : List Bytes -> Byte -> List Bytes :=
+  fun smaller b => mapList Bytes Bytes (pushByte b) smaller
+def extensions : Bytes -> Bytes -> List Bytes :=
+  fun letters fuel => listInd Byte (fun bs => List Bytes) nil
+    (fun b tail ih => bindList Byte Bytes (children (cons nil ih)) letters) fuel
+def strings : Bytes -> Bytes -> List Bytes :=
+  fun letters fuel => cons nil (extensions letters fuel)
+def asKeys : Bytes -> List K := fun xs => asList K (key xs)
+def allKeys : List K := bindList Bytes K asKeys (strings alphabet bound1024)
+
+def chosen : (A : Type 0) -> (b : Flag) -> (f : Yes b -> A) -> (h : Yes b) ->
+  Path (Option A) (chooseYes A b f) (some (f h)) :=
+  fun A b => caseInd Flag (fun t => (f : Yes t -> A) -> (h : Yes t) ->
+    Path (Option A) (chooseYes A t f) (some (f h)))
+    (fun f h (i : I) => some (f (contractYes h @ i)))
+    (fun f h => impossible (Path (Option A) (chooseYes A flagNo f) (some (f h))) h) b
+def keySuccess : (k : K) -> Path (Option K) (key (witness k)) (some k) :=
+  fun k => chosen K (validKey (witness k)) (fun h => pack (witness k) h) (payload k)
+
+def coversWords : (a : Bytes) -> AlphabetCovers a -> (xs fuel : Bytes) ->
+  Yes (within xs fuel) -> Visits Bytes xs (strings a fuel) :=
+  fun a cover xs => listInd Byte
+    (fun word => (fuel : Bytes) -> Yes (within word fuel) -> Visits Bytes word (strings a fuel))
+    (fun fuel h => visitsHead Bytes nil (extensions a fuel))
+    (fun x tail ih fuel => listInd Byte
+      (fun bs => Yes (within (cons x tail) bs) -> Visits Bytes (cons x tail) (strings a bs))
+      (impossible (Visits Bytes (cons x tail) (strings a nil)))
+      (fun b rest shorter h => visitsTail Bytes nil (cons x tail) (extensions a (cons b rest))
+        (visitsBind Byte Bytes (children (strings a rest)) x a (cons x tail)
+          (cover x) (visitsMap Bytes Bytes (pushByte x) tail (strings a rest) (ih rest h))))
+      fuel) xs
+
+def coversKeys : AlphabetCovers alphabet -> (k : K) -> Visits K k allKeys :=
+  fun cover k => visitsBind Bytes K asKeys (witness k) (strings alphabet bound1024) k
+    (coversWords alphabet cover (witness k) bound1024 (payload k))
+    (visitsSome K k (key (witness k)) (keySuccess k))

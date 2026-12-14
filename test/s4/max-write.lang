@@ -1,0 +1,3 @@
+def seen : Option (Batch Bytes) -> Flag := fun o => option flagNo (fun xs => flagYes) o
+def max : Path Flag (seen (genericBatch MerkleDB (cons (rawPut Bytes bound1024 nil) nil)))
+  flagYes := refl

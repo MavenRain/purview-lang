@@ -1,6 +1,8 @@
 #ifndef PURVIEW_KERNEL_H
 #define PURVIEW_KERNEL_H
 
+#define PURVIEW_KERNEL_VERSION "s4-v2"
+
 #include <setjmp.h>
 #include "front/parser.h"
 #include "kernel/dim.h"
@@ -17,6 +19,7 @@ enum {
   COEQ, CLASS_OF, LINK, COEQ_IND, TRUNC, INC, SQUASH, TRUNC_IND,
   SET_TRUNC, SET_INC, SQUASH2, SET_IND,
   LIST, NIL, CONS, LIST_IND,
+  CASE_IND,
   TAG_COUNT
 };
 
@@ -79,6 +82,9 @@ typedef struct {
   Context ctx;
   char different[100];
   unsigned fuel, depth, serial;
+  /* Arena scratch for one proof graph at a time. */
+  unsigned *proof_index;
+  size_t proof_capacity;
   unsigned computing, ordinary;
   DeclList decls;
   Definition *defs;
@@ -133,6 +139,7 @@ N *hit_step(Kernel *k, N *call);
 int hit_equal(Kernel *k, N *a, N *b);
 Judgement hit(Kernel *k, int op, const Term **a);
 N *motive(Kernel *k, const Term *t, N *dom);
+N *case_branch(Kernel *k, N *type, N *family, int right);
 N *check(Kernel *k, const Term *t, N *ty);
 Judgement infer(Kernel *k, const Term *t);
 N *type_term(Kernel *k, const Term *t, int *level);
