@@ -1,0 +1,7 @@
+build/
+scratch/
+*.tmp
+__pycache__/
+.kanon-exec/
+.kanon-wait/
+.kanon-replies/
