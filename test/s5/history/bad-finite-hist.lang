@@ -1,0 +1,6 @@
+-- A concrete one-row table of Hist Bytes misses a longer byte write.
+def oneHistRow : List (Hist Bytes) := cons (byteBatch nil) nil
+def missesLonger : (s : IsSet Bytes) ->
+  Yes (any (Hist Bytes)
+    (fun x => bytesEq (byteRead s x) (byteRead s (byteBatch (cons 0 nil))))
+    oneHistRow) := fun s => refl

@@ -1,0 +1,8 @@
+-- A query along the moving action can run on the projected patch.
+def watchAction : (V : Type 0) -> (d : Model V) -> (W J : Type 0) ->
+  (key : J -> K) -> (f : V -> W) -> (z : Hist V) -> (m : State V) -> (i : I) ->
+  Path (Seen J W) (view V W J key f ((actionPath V d @ i) (alongHist V d z @ i) m))
+    (observedApply J W (project V W J key f (normal V (first d) (first (second d)) z))
+      (view V W J key f m)) :=
+  fun V d W J key f z m i r =>
+    second (projection V W J key f (normal V (first d) (first (second d)) z) (epsilon V) m @ r)

@@ -1,0 +1,28 @@
+def over : (xs : Bytes) -> Path Flag (within (tooLong xs) xs) flagNo := beyond
+def atHead : (xs ys : Bytes) -> Yes (within xs (catList Byte xs ys)) := fitHead
+def atTail : (zs xs ys : Bytes) -> Yes (within xs ys) ->
+  Yes (within xs (catList Byte zs ys)) := fitTail
+def extraFuel : (xs ys : Bytes) -> (b : Byte) -> Yes (within xs ys) ->
+  Yes (within xs (cons b ys)) := growFuel
+def byEither : (A : Type 0) -> (p q : Flag) -> (Yes p -> A) -> (Yes q -> A) ->
+  Yes (orElse p q) -> A := useOr
+def coveredSize : (A : Type 0) -> (f : A -> Bytes) -> (e : A -> A -> Flag) ->
+  Decides A e -> (rows : List A) -> (x : A) -> Yes (any A (e x) rows) ->
+  Yes (within (f x) (totalBytes A f rows)) := fitsRows
+def newWord : (A : Type 0) -> Finite A -> (f : A -> Bytes) ->
+  Sigma (xs : Bytes) ((x : A) -> Path Bytes (f x) xs -> Yes flagNo) := outsideTable
+def neverRound : (A : Type 0) -> Finite A -> (f : A -> Bytes) -> (put : Bytes -> A) ->
+  ((xs : Bytes) -> Path Bytes (f (put xs)) xs) -> Yes flagNo := noEncoding
+def payloadLost : (A B J : Type 0) -> (o : A -> B) -> Image A B o J ->
+  (get : A -> Bytes) -> (put : Bytes -> A) -> ((xs : Bytes) -> Path Bytes (get (put xs)) xs) ->
+  Respects A Bytes (Kernel A B o) get -> Yes flagNo := noFullImage
+def patchesUnbounded : Finite (Patch Bytes) -> Yes flagNo := noFinitePatches
+def historiesUnbounded : IsSet Bytes -> Finite (Hist Bytes) -> Yes flagNo := noFiniteHist
+def byteListsAreSets : ByteRefl -> ByteReflect -> IsSet Bytes := bytesSet
+def noLosslessObserver : (s : IsSet Bytes) -> (o : Observer (Hist Bytes)) -> Certified (Hist Bytes) o ->
+  ((p q : Hist Bytes) -> Related (Hist Bytes) o p q -> Path (Hist Bytes) p q) -> Yes flagNo :=
+  noFullObserver
+def sizes : Path (Prod Bytes Bytes)
+  (pair (witness (outsideTable Flag twoFlags (fun b => flagIf b (cons 3 nil) (cons 4 nil))))
+    (tooLong nil))
+  (pair (cons 3 (cons 4 (cons 0 nil))) (cons 0 nil)) := refl

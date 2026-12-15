@@ -1,0 +1,2 @@
+def unused : Path (Prod (Cell Flag) (Cell Flag)) (bothWatches (actOn Flag duplicateWatch writeClass
+  (seeState Flag duplicateWatch (empty Flag)))) (pair (some flagYes) (some flagNo)) := refl

@@ -1,0 +1,54 @@
+-- The kernel of a projection is an equivalence by the path operations.
+def Kernel : (A B : Type 0) -> (A -> B) -> Rel A :=
+  fun A B o x y => Path B (o x) (o y)
+
+-- An index must be constant on related values. Every index is reached
+-- and the representative of a value's index retains its observation.
+def Image : (A B : Type 0) -> (A -> B) -> Type 0 -> Type 0 :=
+  fun A B o J => Prod (Finite J)
+    (Sigma (ix : A -> J) (Sigma (rep : J -> A)
+      (Prod (Respects A J (Kernel A B o) ix)
+        (Prod ((j : J) -> Path J (ix (rep j)) j)
+          ((x : A) -> Kernel A B o (rep (ix x)) x)))))
+def indexOf : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> Image A B o J -> A -> J :=
+  fun A B o J d => witness (second d)
+def repr : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> Image A B o J -> J -> A :=
+  fun A B o J d => witness (payload (second d))
+def classSound : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  Respects A J (Kernel A B o) (indexOf A B o J d) :=
+  fun A B o J d => first (payload (payload (second d)))
+def ixRep : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  (j : J) -> Path J (indexOf A B o J d (repr A B o J d j)) j :=
+  fun A B o J d => first (second (payload (payload (second d))))
+def repIx : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  (x : A) -> Kernel A B o (repr A B o J d (indexOf A B o J d x)) x :=
+  fun A B o J d => second (second (payload (payload (second d))))
+def classComplete : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) ->
+  (d : Image A B o J) -> (x y : A) ->
+  Path J (indexOf A B o J d x) (indexOf A B o J d y) -> Kernel A B o x y :=
+  fun A B o J d x y p (i : I) => hcomp B
+    (on (at0 i) (fun r => repIx A B o J d x @ r)
+    (on (at1 i) (fun r => repIx A B o J d y @ r) emptySys))
+    (o (repr A B o J d (p @ i)))
+
+def code : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  Quot A (Kernel A B o) -> J :=
+  fun A B o J d => descend A (Kernel A B o) J (finiteSet J (first d))
+    (indexOf A B o J d) (classSound A B o J d)
+def decode : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  J -> Quot A (Kernel A B o) :=
+  fun A B o J d j => inject A (Kernel A B o) (repr A B o J d j)
+def codeDecode : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  (j : J) -> Path J (code A B o J d (decode A B o J d j)) j := ixRep
+def decodeCode : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  (z : Quot A (Kernel A B o)) ->
+  Path (Quot A (Kernel A B o)) (decode A B o J d (code A B o J d z)) z :=
+  fun A B o J d => quotInd A (Kernel A B o)
+    (fun z => Path (Quot A (Kernel A B o)) (decode A B o J d (code A B o J d z)) z)
+    (fun z => quotSet A (Kernel A B o) (decode A B o J d (code A B o J d z)) z)
+    (fun x => identify A (Kernel A B o) (repr A B o J d (indexOf A B o J d x)) x
+      (repIx A B o J d x))
+def imageEquiv : (A B : Type 0) -> (o : A -> B) -> (J : Type 0) -> (d : Image A B o J) ->
+  Equiv (Quot A (Kernel A B o)) J :=
+  fun A B o J d => change (Quot A (Kernel A B o)) J (finiteSet J (first d))
+    (code A B o J d) (decode A B o J d) (codeDecode A B o J d) (decodeCode A B o J d)

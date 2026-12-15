@@ -1,15 +1,42 @@
 # purview-lang status
 
-S4 adds [views and patches](VIEWS.md) to the S2 kernel and
-[S3 program database](TRANSACTIONS.md). The checked prelude
-(`kernel/prelude.lang`) stays small. Load the library explicitly
-with `make build/views.lang` and `build/langc check build/views.lang`.
+S5 adds [cells, histories and finite observations](CELLS.md) to the
+S2 kernel, [S3 program database](TRANSACTIONS.md) and
+[S4 views and patches](VIEWS.md). The checked prelude
+(`kernel/prelude.lang`) has 11 definitions. Load the library explicitly.
+For example, run `make build build/history.lang` followed by
+`build/langc check build/history.lang`. Use separate fresh databases
+for `views`, `cells`, `history` and `indexed`.
 The S1 sample kit remains available unchanged under `build/kit/build/langc`
 (`make kit`) as a separate comparison baseline. Start with the
 [current commands](../README.md#try-purview-lang).
 
 ## What works
 
+- **Cells and duals.** The kernel checks `Free`, `leaf`, `fork`
+  and `freeInd`. The library checks dependent signatures with
+  coherent arity transport, monad laws, duals on finite words, both
+  counits, coextension and interaction with requests. A checked
+  reader bounds observation depth, including composed demands.
+- **Finite observations.** A first-class projection, a suite of tests
+  and finite image evidence give a local set quotient. The free and
+  dual instances also require the corresponding operation laws.
+  Two-sided contexts act in time order with the opposite product on
+  the right. The tests include bounded observations of the dual.
+- **D3 histories.** Equality of action on every starting state
+  is equivalent to equality of normal patches for inhabited values.
+  Setness and a covering enumeration with byte premises give the
+  equivalence of history classes and patches. The action computes
+  along the whole type path. The [indexed proofs](CELLS.md#histories-for-each-mode)
+  construct witnesses per key and cover account and slot keys as
+  well as MerkleDB keys. They check the logical batches, both
+  inverse laws, the moving action and observation throughout the
+  interval. Watches preserve both option layers, composition, application
+  and agreement after common successful edits. Injections of both
+  class tables into tuples give the [product bounds](CELLS.md#bounds-and-exact-sizes).
+  Repeating one presence watch still gives two states and three edits. With
+  byte-list setness, one key suffices to prove that no certified
+  finite observer on full byte histories can reflect equality.
 - **S4 library (`lib/`).** Check view extensionality, lookup after
   enumeration, strict order, slices, both units, associativity, last
   write, idempotence, both commutation directions, append, action,
@@ -21,8 +48,9 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   Parsing a typed key's bytes recovers it. Account observations erase
   the supplied root. Slot observations retain their payload.
 - **Dependent cases.** `caseInd` checks dependent branches for
-  `Flag`, `Option` and `Sum`. S4 changes the rule digest and refuses
-  old stores with `DB_VERSION`. Recheck source in a fresh store.
+  `Flag`, `Option` and `Sum`. The current `s5-v4` rules refuse S3
+  and S4 stores with `DB_VERSION`. Keep the originals intact and
+  recheck source in a fresh store.
 
 - **Checked programs (`src/db/`).** `add` and `update` publish immutable
   Poseidon2 records, resolved types, names, evidence and dependency
@@ -74,14 +102,17 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   process with the pinned SQLite build. A live file can have journals.
   Use `export` before copying it. [Limits and the replay argument](TRANSACTIONS.md)
   describe bounded refusal, the hand proof and its assumptions.
-- **No enabled compilation targets in S4.** `build/langc` refuses Wasm,
+- **No enabled compilation targets in S5.** `build/langc` refuses Wasm,
   JS and EVM emission (`REFUSE_TARGET`). Wasm emission in `src/wasm.c`
   belongs only to the S1 comparison kit (`make kit`), which still allows
   arithmetic traps. Checked Wasm lowering with its launcher belongs to S6,
   JS ES module to S9, and EVM bytecode to S10.
 - **Scalar evaluator scope.** The S2 evaluator covers straight-line scalar
   entries only. Compound entry layouts, runtime loops/folds, closures and
-  residual Kan or HIT expressions are refused before execution.
+  residual Kan, HIT or free induction expressions are refused before
+  execution. A word budget alone does not bound the work of an
+  arbitrary label function. `invert` and `presenceEntry` have scalar
+  certificates. `oneAdvance` gets `REFUSE_DEMAND`.
 - **Loader vs caller preconditions.** In C (`machine_run`), the caller
   must supply valid, disjoint, aligned buffers matching the reported byte
   capacity, step budget and frame count. In the CLI (`eval`, `eval-hex`),
@@ -91,9 +122,11 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   S4 gives no physical traversal or storage correspondence proof.
   Account decoding is a parameter. Publication, storage roots and
   authenticated transitions remain in S7 and S8.
-- **Open slices and proof gaps.** D3 histories, general cell signatures,
-  productive duals and the finite observational quotient former belong to
-  S5. Execution proofs (STARK/FRI) belong to S11, and formatter, JSON
+- **Open slices and proof gaps.** S5 covers the stated container scheme.
+  There is no arbitrary recursive HIT declaration or general
+  productivity inference. Full `Hist` can be infinite. Finite views
+  cannot justify a new key, root, rebase or commit decision.
+  Execution proofs (STARK/FRI) belong to S11, and formatter, JSON
   diagnostics, Skill and MCP tools belong to S12 and S13. Mechanized
   metatheory for global subject reduction, confluence and presheaf model
   soundness remains open. See [SPEC section 9](../SPEC.md#9-decisions-and-remaining-limits)

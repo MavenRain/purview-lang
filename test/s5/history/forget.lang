@@ -1,0 +1,11 @@
+def sameHere : Path (Seen Flag Flag)
+  (view Flag Flag Flag twiceKey onlyClass (empty Flag))
+  (view Flag Flag Flag twiceKey onlyClass another) := refl
+def differentThere : Path (Prod (Cell Flag) (Cell Flag))
+  (pair (empty Flag anotherKey) (another anotherKey)) (pair none (some flagYes)) := refl
+def largerTest : Path (State Flag) (empty Flag) another -> Yes flagNo := separatesKey
+def losesValue : Path (Prod (Cell Flag) (Cell Flag))
+  (pair (seenBit Flag (some flagNo)) (seenBit Flag (some flagYes)))
+  (pair (some flagYes) (some flagYes)) := refl
+def allValues : (xs : Bytes) -> Path Bytes (payloadAt (singleWrite xs)) xs :=
+  fun xs => refl

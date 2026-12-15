@@ -1,0 +1,1 @@
+def blackBox : (A : Type 0) -> Observer A -> Type 0 := Observed

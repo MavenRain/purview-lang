@@ -1,0 +1,5 @@
+def noChange : (V : Type 0) -> (d : Model V) -> (z : Hist V) -> (m : State V) -> (i : I) ->
+  Path (Seen Unit Flag)
+    (view V Flag Unit (fun j => emptyKey) (fun x => flagYes)
+      ((actionPath V d @ i) (alongHist V d z @ i) m))
+    (view V Flag Unit (fun j => emptyKey) (fun x => flagYes) m) := fun V d z m i => refl

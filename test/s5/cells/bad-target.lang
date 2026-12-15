@@ -1,0 +1,2 @@
+def noFlip : CoMap buttons toggleData toggleData readFlip :=
+  pack (fun x => x) (fun x => refl)

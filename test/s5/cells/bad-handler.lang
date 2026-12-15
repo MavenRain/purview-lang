@@ -1,0 +1,3 @@
+def lookLeft : FiniteFree switch answers -> Flag :=
+  observeElim (Tree switch answers) (treeObs switch answers) (treeProof switch answers)
+    Flag flagSet (follow switch (fun c => flagNo) Flag) (fun x y h => h)

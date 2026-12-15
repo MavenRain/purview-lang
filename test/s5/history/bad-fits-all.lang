@@ -1,0 +1,1 @@
+def fitsAll : Yes (within (tooLong (cons 0 nil)) (cons 0 nil)) := refl

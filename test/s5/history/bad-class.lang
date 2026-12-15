@@ -1,0 +1,3 @@
+def loseOrder : Path (PatchClass Flag duplicateWatch)
+  (actThen Flag duplicateWatch writeClass deleteClass)
+  (actThen Flag duplicateWatch deleteClass writeClass) := refl

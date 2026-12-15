@@ -1,0 +1,26 @@
+-- Supply exact images for this choice of watches and classifier.
+def monitor : (V W J : Type 0) -> (key : J -> K) -> (f : V -> W) ->
+  (M N : Type 0) -> IsSet (Cell W) ->
+  Image (Patch V) (Watched J W) (project V W J key f) M ->
+  Image (State V) (Seen J W) (view V W J key f) N -> Monitor V :=
+  fun V W J key f M N s dp ds =>
+    pack (patchObserver V W J key f M s) (pack (stateObserver V W J key f N s)
+      (pair (patchCertificate V W J key f M s dp)
+        (pair (stateCertificate V W J key f N s ds)
+          (pair (fun p q x y h e i => hcompBack (Watched J W)
+            (on (at0 i) (fun r => first (projection V W J key f p x (empty V) @ r))
+            (on (at1 i) (fun r => first (projection V W J key f q y (empty V) @ r)) emptySys))
+            (observedThen J W (h @ i) (e @ i)))
+          (fun p q m n h e i => hcompBack (Seen J W)
+            (on (at0 i) (fun r => second (projection V W J key f p (epsilon V) m @ r))
+            (on (at1 i) (fun r => second (projection V W J key f q (epsilon V) n @ r)) emptySys))
+            (observedApply J W (h @ i) (e @ i)))))))
+def repeated : (V : Type 0) -> V -> (J : Type 0) -> J -> K -> Monitor V :=
+  fun V v J j k => monitor V Flag J (fun u => k) (fun x => flagYes) (Option Flag) Flag
+    (optionSet Flag flagYes flagSet) (presencePatches V v J j k) (presenceStates V v J j k)
+def repeatedEdits : (V : Type 0) -> (v : V) -> (J : Type 0) -> (j : J) -> (k : K) ->
+  Equiv (PatchClass V (repeated V v J j k)) (Option Flag) :=
+  fun V v J j k => finiteEquiv (Patch V) (editsOf V (repeated V v J j k)) (editsOK V (repeated V v J j k))
+def repeatedStates : (V : Type 0) -> (v : V) -> (J : Type 0) -> (j : J) -> (k : K) ->
+  Equiv (StateClass V (repeated V v J j k)) Flag :=
+  fun V v J j k => finiteEquiv (State V) (statesOf V (repeated V v J j k)) (statesOK V (repeated V v J j k))

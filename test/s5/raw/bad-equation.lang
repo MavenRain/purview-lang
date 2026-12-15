@@ -1,0 +1,5 @@
+def Label := Coeq Unit Flag (fun u => flagYes) (fun u => flagNo)
+def positions : Label -> Type 0 :=
+  fun c => coeqInd Label (fun z => Type 0) (fun b => flagIf b Nat Flag)
+    (fun u => refl) c
+def Family := Free Label positions Nat

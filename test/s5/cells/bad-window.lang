@@ -1,0 +1,2 @@
+def shorten : (u v : List Unit) -> Demand buttons u -> Demand buttons v -> Demand buttons u :=
+  fun u v q p => joinDemand buttons u v q p

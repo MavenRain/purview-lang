@@ -1,0 +1,2 @@
+def laterSeparates : Path Flag
+  (blank (context (Option Flag) tagMonoid (pair none (some flagYes)) (some flagNo))) flagNo := refl

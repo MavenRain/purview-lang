@@ -1,0 +1,26 @@
+-- Observe the leaf reached by a fixed response policy.
+def Policy : CellSig -> Type 0 := fun S => (c : Shape S) -> Pos S c
+def follow : (S : CellSig) -> Policy S -> (X : Type 0) -> FreeCells S X -> X :=
+  fun S r X => cellInd S X (fun t => X) (fun x => x) (fun c k ih => ih (r c))
+def followSub : (S : CellSig) -> (r : Policy S) -> (X Y : Type 0) ->
+  (f : X -> FreeCells S Y) -> (t : FreeCells S X) ->
+  Path Y (follow S r Y (substitute S X Y f t)) (follow S r Y (f (follow S r X t))) :=
+  fun S r X Y f => cellInd S X (fun t => Path Y
+    (follow S r Y (substitute S X Y f t)) (follow S r Y (f (follow S r X t))))
+    (fun x => refl) (fun c k ih => ih (r c))
+def followRespects : (S : CellSig) -> (r : Policy S) -> (X Y : Type 0) ->
+  Substitutions S X Y (Kernel (FreeCells S X) X (follow S r X))
+    (Kernel (FreeCells S Y) Y (follow S r Y)) :=
+  fun S r X Y f g e t u p (i : I) => hcompBack Y
+    (on (at0 i) (fun j => followSub S r X Y f t @ j)
+    (on (at1 i) (fun j => followSub S r X Y g u @ j) emptySys))
+    (e (p @ i) @ i)
+
+def choiceData : (S : CellSig) -> Policy S -> (X : Type 0) -> Finite X -> FreeData S :=
+  fun S r X fin => pack X (pack (watches (FreeCells S X) X (follow S r X))
+    (pair (covered (FreeCells S X) X (follow S r X) (pureCell S X) (fun x => refl) fin)
+      (pair (fun c f g h => h (r c)) (followRespects S r X X))))
+def choiceLink : (S : CellSig) -> (r : Policy S) -> (X Y : Type 0) ->
+  (a : Finite X) -> (b : Finite Y) ->
+  LinkSub S (choiceData S r X a) (choiceData S r Y b) :=
+  fun S r X Y a b => followRespects S r X Y

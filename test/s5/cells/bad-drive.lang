@@ -1,0 +1,3 @@
+def zeroFuel : Path (Option Bits)
+  (drive buttons Bits tick nil (cons flagNo nil) (pair flagNo flagYes))
+  (some (pair flagYes flagNo)) := refl

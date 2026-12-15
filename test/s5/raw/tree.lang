@@ -1,0 +1,49 @@
+-- Arbitrary arity, including higher and dependent result families.
+def T : (C : Type 0) -> (C -> Type 0) -> Type 0 -> Type 0 :=
+  fun C B X => Free C B X
+def beta : (C : Type 0) -> (B : C -> Type 0) -> (X : Type 0) ->
+  (P : T C B X -> Type 1) -> (l : (x : X) -> P (leaf (T C B X) x)) ->
+  (n : (c : C) -> (f : B c -> T C B X) -> ((b : B c) -> P (f b)) ->
+    P (fork (T C B X) c f)) -> (x : X) -> (c : C) -> (f : B c -> T C B X) ->
+  Path (Prod (P (leaf (T C B X) x)) (P (fork (T C B X) c f)))
+    (pair (freeInd (T C B X) P l n (leaf (T C B X) x))
+      (freeInd (T C B X) P l n (fork (T C B X) c f)))
+    (pair (l x) (n c f (fun b => freeInd (T C B X) P l n (f b)))) :=
+  fun C B X P l n x c f => refl
+
+def U : Type 1 := Free (Type 0) (fun A => A) (Type 0)
+def big : U := fork U Unit (fun u => leaf U Nat)
+def bigValue : Path (Type 0)
+  (freeInd U (fun t => Type 0) (fun A => A) (fun A f recs => Flag) big) Flag := refl
+
+def F : Type 0 := Free Flag (fun b => flagIf b Flag Unit) Nat
+def pick : F -> Nat := fun t => freeInd F (fun z => Nat) (fun n => n)
+  (fun b f ih => caseInd Flag (fun c => (flagIf c Flag Unit -> Nat) -> Nat)
+    (fun r => r flagNo) (fun r => r unit) b ih) t
+def sample : F := fork F flagYes (fun b => flagIf b (leaf F 8)
+  (fork F flagNo (fun u => leaf F 19)))
+def chooseBranch : Path Nat (pick sample) 19 := refl
+def pickResult : Nat := pick sample
+
+def Fork : Type 0 := Free (Flag -> Flag) (fun c => Flag) (Flag -> Flag)
+def childEta : (c : Flag -> Flag) -> (f : Flag -> Fork) ->
+  Path (Prod Fork Fork)
+    (pair (leaf Fork (fun x => c x)) (fork Fork (fun b => c b) (fun b => f b)))
+    (pair (leaf Fork c) (fork Fork c f)) := fun c f => refl
+def neutral : (P : Fork -> Type 0) -> (l : (c : Flag -> Flag) -> P (leaf Fork c)) ->
+  (n : (c : Flag -> Flag) -> (f : Flag -> Fork) -> ((b : Flag) -> P (f b)) ->
+    P (fork Fork c f)) -> (t : Fork) ->
+  Path (P t) (freeInd Fork P l n t)
+    (freeInd Fork (fun x => P x) (fun c => l (fun b => c b))
+      (fun c f ih => n c (fun b => f b) (fun b => ih b)) t) :=
+  fun P l n t => refl
+
+def mixed : (d : D 1) -> (i : I) -> (x : Nat) -> F :=
+  fun d i x => fork F flagNo (fun u => leaf F
+    (hcomp Nat (on (both (d0 d 0) (at1 i)) (fun r => x) emptySys) x))
+def face : (i : I) -> (x : Nat) ->
+  Path Nat (pick (mixed (vertex m0) (i \/ i1) x)) x := fun i x => refl
+def moving : (t u : F) -> (p : Path F t u) ->
+  Path (Prod Nat Nat)
+    (pair (pick (p @ i0)) (pick (p @ i1))) (pair (pick t) (pick u)) :=
+  fun t u p => refl

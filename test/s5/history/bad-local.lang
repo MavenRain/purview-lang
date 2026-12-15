@@ -1,0 +1,1 @@
+def allPaths : (V : Type 0) -> IsSet V := fun V => histTrunc V

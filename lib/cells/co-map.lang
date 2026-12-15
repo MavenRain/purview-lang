@@ -1,0 +1,71 @@
+-- A Kleisli map of the dual needs a target state realizing its whole
+-- coextension. This prevents stepping outside the presented carrier.
+def CoMap : (S : CellSig) -> (a b : DualData S) ->
+  (Dual S (Label S a) -> Label S b) -> Type 0 :=
+  fun S a b f => Sigma (m : NodeD S a -> NodeD S b)
+    ((x : NodeD S a) -> Path (Dual S (Label S b)) (behave S b (m x))
+      (coextend S (Label S a) (Label S b) f (behave S a x)))
+def coIdentity : (S : CellSig) -> (a : DualData S) -> CoMap S a a (counit S (Label S a)) :=
+  fun S a => pack (fun x => x) (fun x => backwards (Dual S (Label S a))
+    (coextend S (Label S a) (Label S a) (counit S (Label S a)) (behave S a x))
+    (behave S a x) (coUnit S (Label S a) (behave S a x)))
+def qCoextend : (S : CellSig) -> (a b : DualData S) -> (f : Dual S (Label S a) -> Label S b) ->
+  CoMap S a b f -> FiniteDual S a -> FiniteDual S b :=
+  fun S a b f h z => dClass S b (witness h (dRep S a z))
+def qCoLaw : (S : CellSig) -> (a b : DualData S) ->
+  (f : Dual S (Label S a) -> Label S b) -> (h : CoMap S a b f) -> (z : FiniteDual S a) ->
+  Path (Dual S (Label S b)) (qBehavior S b (qCoextend S a b f h z))
+    (coextend S (Label S a) (Label S b) f (qBehavior S a z)) :=
+  fun S a b f h z => chain (Dual S (Label S b))
+    (qBehavior S b (qCoextend S a b f h z)) (behave S b (witness h (dRep S a z)))
+    (coextend S (Label S a) (Label S b) f (qBehavior S a z))
+    (behaviorPoint S b (witness h (dRep S a z))) (payload h (dRep S a z))
+def qCoLeft : (S : CellSig) -> (a b : DualData S) ->
+  (f : Dual S (Label S a) -> Label S b) -> (h : CoMap S a b f) -> (z : FiniteDual S a) ->
+  Path (Label S b) (qCounit S b (qCoextend S a b f h z)) (f (qBehavior S a z)) :=
+  fun S a b f h z i => counit S (Label S b) (qCoLaw S a b f h z @ i)
+def qCoRight : (S : CellSig) -> (a : DualData S) -> (z : FiniteDual S a) ->
+  Path (FiniteDual S a) (qCoextend S a a (counit S (Label S a)) (coIdentity S a) z) z :=
+  dRound
+
+-- Compose the two behavior equations before specializing to a carrier.
+def coThrough : (S : CellSig) -> (X Y Z : Type 0) ->
+  (f : Dual S X -> Y) -> (g : Dual S Y -> Z) ->
+  (x : Dual S X) -> (y : Dual S Y) -> (z : Dual S Z) ->
+  Path (Dual S Y) y (coextend S X Y f x) ->
+  Path (Dual S Z) z (coextend S Y Z g y) ->
+  Path (Dual S Z) z (coextend S X Z (fun d => g (coextend S X Y f d)) x) :=
+  fun S X Y Z f g x y z p q (i : I) => hcomp (Dual S Z)
+    (on (at0 i) (fun r => backwards (Dual S Z) z (coextend S Y Z g y) q @ r)
+    (on (at1 i) (fun r => coAssoc S X Y Z f g x @ r) emptySys))
+    (coextend S Y Z g (p @ i))
+
+def composeCo : (S : CellSig) -> (a b c : DualData S) ->
+  (f : Dual S (Label S a) -> Label S b) -> (g : Dual S (Label S b) -> Label S c) ->
+  CoMap S a b f -> CoMap S b c g ->
+  CoMap S a c (fun w => g (coextend S (Label S a) (Label S b) f w)) :=
+  fun S a b c f g h j => pack (fun x => witness j (witness h x))
+    (fun x => coThrough S (Label S a) (Label S b) (Label S c) f g
+      (behave S a x) (behave S b (witness h x)) (behave S c (witness j (witness h x)))
+      (payload h x) (payload j (witness h x)))
+
+-- Compare by the full behavior, independently of the chosen realization.
+def qCoAssoc : (S : CellSig) -> (a b c : DualData S) ->
+  (f : Dual S (Label S a) -> Label S b) -> (g : Dual S (Label S b) -> Label S c) ->
+  (h : CoMap S a b f) -> (j : CoMap S b c g) ->
+  (k : CoMap S a c (fun w => g (coextend S (Label S a) (Label S b) f w))) ->
+  (z : FiniteDual S a) -> Path (FiniteDual S c)
+    (qCoextend S b c g j (qCoextend S a b f h z))
+    (qCoextend S a c (fun w => g (coextend S (Label S a) (Label S b) f w)) k z) :=
+  fun S a b c f g h j k z => behaviorReflect S c
+    (qCoextend S b c g j (qCoextend S a b f h z))
+    (qCoextend S a c (fun w => g (coextend S (Label S a) (Label S b) f w)) k z)
+    (fun i => hcompBack (Dual S (Label S c))
+      (on (at0 i) (fun r => coThrough S (Label S a) (Label S b) (Label S c) f g
+        (qBehavior S a z) (qBehavior S b (qCoextend S a b f h z))
+        (qBehavior S c (qCoextend S b c g j (qCoextend S a b f h z)))
+        (qCoLaw S a b f h z) (qCoLaw S b c g j (qCoextend S a b f h z)) @ r)
+      (on (at1 i) (fun r => qCoLaw S a c
+        (fun w => g (coextend S (Label S a) (Label S b) f w)) k z @ r) emptySys))
+      (coextend S (Label S a) (Label S c)
+        (fun w => g (coextend S (Label S a) (Label S b) f w)) (qBehavior S a z)))

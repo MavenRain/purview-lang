@@ -1,0 +1,29 @@
+def checkedAtEdges : (h : Mode) -> (s : IsSet Bytes) -> (xs ys : Batch_h h) ->
+  (a : SameAction_h h xs ys) -> (i : I) -> Path (Prod (Patch_h h) (Patch_h h))
+    (pair (normal_h h s (pack_h h xs)) (normal_h h s (glue_h h xs ys a @ i)))
+    (pair (norm_h h xs) (reflectBatch_h h (probe_h h) xs ys a @ i)) := packGlue_h
+def checkedAtSquare : (h : Mode) -> (s : IsSet Bytes) -> (x y : Hist_h h) ->
+  (p q : Path (Hist_h h) x y) -> (i j : I) -> Path (Patch_h h)
+  (normal_h h s (trunc_h h x y p q @ i @ j))
+  (patchSet_h h (valueSet_h s h) (normal_h h s x) (normal_h h s y)
+    (fun r => normal_h h s (p @ r)) (fun r => normal_h h s (q @ r)) @ i @ j) := normalTrunc_h
+def restoresBoth : (h : Mode) -> (s : IsSet Bytes) -> ByteReflect ->
+  (ks : List (K_h h)) -> Cover_h h ks -> (p : Patch_h h) -> (z : Hist_h h) ->
+  Path (Prod (Patch_h h) (Hist_h h))
+    (pair (normal_h h s (realize_h h ks p)) (realize_h h ks (normal_h h s z))) (pair p z) :=
+  fun h s d ks c p z i => pair (section_h h s d ks c p @ i) (roundtrip_h h s d ks c z @ i)
+def concreteChange : ByteRefl -> ByteReflect -> AlphabetCovers alphabet -> (h : Mode) ->
+  Equiv (Hist_h h) (Patch_h h) :=
+  fun a d c h => equiv_h h (model_h a d c h)
+def atEveryPoint : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) -> (i : I) ->
+  Path (State_h h -> State_h h)
+    ((actionPath_h h d @ i) (along_h h d z @ i)) (runHist_h h d z) := actionComputes_h
+def bothEnds : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) ->
+  Path (Prod (Prod (Hist_h h) (Patch_h h)) (Prod (Hist_h h -> State_h h -> State_h h)
+    (Patch_h h -> State_h h -> State_h h)))
+    (pair (pair (along_h h d z @ i0) (along_h h d z @ i1))
+      (pair (actionPath_h h d @ i0) (actionPath_h h d @ i1)))
+    (pair (pair z (normal_h h (first d) z)) (pair (runHist_h h d) (apply_h h))) :=
+  actionFaces_h
+def asPatch : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) ->
+  Path (Patch_h h) (transp (fun i => u_h h d @ i) bot z) (normal_h h (first d) z) := move_h

@@ -1,0 +1,2 @@
+def stream : CellSig := pack Flag (fun c => Flag)
+def spin : Dual stream Flag := fun w => spin (cons flagYes w)

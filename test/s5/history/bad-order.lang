@@ -1,0 +1,8 @@
+-- Reversed watch composition disagrees with patch composition on put then delete.
+def putYes : Patch Flag := fun k => set Flag (some flagYes)
+def delAll : Patch Flag := fun k => set Flag none
+def wrongOrder : Path (Watched Unit Flag)
+  (project Flag Flag Unit (fun u => emptyKey) (fun b => b) (then Flag putYes delAll))
+  (observedThen Unit Flag
+    (project Flag Flag Unit (fun u => emptyKey) (fun b => b) delAll)
+    (project Flag Flag Unit (fun u => emptyKey) (fun b => b) putYes)) := refl

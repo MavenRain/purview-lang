@@ -1,0 +1,63 @@
+-- The constructors below build local setness proofs. No global UIP rule.
+def IsProp : Type 0 -> Type 0 := fun A => (x y : A) -> Path A x y
+def IsSet : Type 0 -> Type 0 := fun A => (x y : A) -> IsProp (Path A x y)
+def Decides : (A : Type 0) -> (A -> A -> Flag) -> Type 0 :=
+  fun A eq => Prod ((x : A) -> Yes (eq x x))
+    ((x y : A) -> Yes (eq x y) -> Path A x y)
+def equalTest : (A : Type 0) -> (eq : A -> A -> Flag) -> Decides A eq ->
+  (x y : A) -> Path A x y -> Yes (eq x y) :=
+  fun A eq d x y p => transp (fun i => Yes (eq x (p @ i))) bot (first d x)
+
+-- Over each initial segment of p and q, choose paths by the test.
+-- At the far side the two choices agree by uniqueness of Yes.
+def decisionSet : (A : Type 0) -> (eq : A -> A -> Flag) -> Decides A eq -> IsSet A :=
+  fun A eq d x y p q (j : I) i =>
+    hcomp A
+      (on (at0 j) (fun r => second d x (p @ i)
+        (equalTest A eq d x (p @ i) (fun k => p @ (i /\ k))) @ r)
+      (on (at1 j) (fun r => second d x (q @ i)
+        (equalTest A eq d x (q @ i) (fun k => q @ (i /\ k))) @ r)
+      (on (at0 i) (fun r => second d x x (equalTest A eq d x x refl) @ r)
+      (on (at1 i) (fun r => second d x y
+        (sameYes (eq x y) (equalTest A eq d x y p) (equalTest A eq d x y q) @ j) @ r)
+        emptySys)))) x
+
+def flagEq : Flag -> Flag -> Flag :=
+  fun x y => flagIf x y (flagIf y flagNo flagYes)
+def flagDecision : Decides Flag flagEq :=
+  pair (fun x => caseInd Flag (fun a => Yes (flagEq a a)) refl refl x)
+    (fun x => caseInd Flag
+      (fun a => (y : Flag) -> Yes (flagEq a y) -> Path Flag a y)
+      (fun y => caseInd Flag (fun b => Yes (flagEq flagYes b) -> Path Flag flagYes b)
+        (fun h => refl) (impossible (Path Flag flagYes flagNo)) y)
+      (fun y => caseInd Flag (fun b => Yes (flagEq flagNo b) -> Path Flag flagNo b)
+        (impossible (Path Flag flagNo flagYes)) (fun h => refl) y) x)
+def flagSet : IsSet Flag := decisionSet Flag flagEq flagDecision
+
+def prodSet : (A B : Type 0) -> IsSet A -> IsSet B -> IsSet (Prod A B) :=
+  fun A B a b x y p q (i j : I) =>
+    pair (a (first x) (first y) (fun r => first (p @ r)) (fun r => first (q @ r)) @ i @ j)
+      (b (second x) (second y) (fun r => second (p @ r)) (fun r => second (q @ r)) @ i @ j)
+def functionSet : (A B : Type 0) -> IsSet B -> IsSet (A -> B) :=
+  fun A B s f g p q (i j : I) x =>
+    s (f x) (g x) (fun r => (p @ r) x) (fun r => (q @ r) x) @ i @ j
+
+-- Lift the square in B back to A. Move all four sides by the retraction.
+def retractSet : (A B : Type 0) -> (f : A -> B) -> (g : B -> A) ->
+  ((x : A) -> Path A (g (f x)) x) -> IsSet B -> IsSet A :=
+  fun A B f g ret s =>
+    transp (fun i => (x y : A) -> (p q : Path A x y) ->
+      Path (Path A (ret x @ i) (ret y @ i))
+        (fun r => ret (p @ r) @ i) (fun r => ret (q @ r) @ i)) bot
+      (fun x y p q (i j : I) =>
+        g (s (f x) (f y) (fun r => f (p @ r)) (fun r => f (q @ r)) @ i @ j))
+
+def tagCell : (V : Type 0) -> V -> Option V -> Prod Flag V :=
+  fun V v c => option (pair flagNo v) (fun x => pair flagYes x) c
+def untag : (V : Type 0) -> Prod Flag V -> Option V :=
+  fun V p => flagIf (first p) (some (second p)) none
+def optionSet : (V : Type 0) -> V -> IsSet V -> IsSet (Option V) :=
+  fun V v s => retractSet (Option V) (Prod Flag V) (tagCell V v) (untag V)
+    (fun x => caseInd (Option V) (fun y => Path (Option V) (untag V (tagCell V v y)) y)
+      refl (fun w => refl) x)
+    (prodSet Flag V flagSet s)

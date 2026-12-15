@@ -1,0 +1,18 @@
+-- Contract a fibre using the two inverse laws. Setness of the codomain
+-- joins the second components over the varying first component.
+def fibreBase : (A B : Type 0) -> (f : A -> B) -> (g : B -> A) ->
+  ((x : A) -> Path A (g (f x)) x) ->
+  (y : B) -> (x : A) -> Path B y (f x) -> Path A (g y) x :=
+  fun A B f g ret y x p (i : I) =>
+    hcomp A (on (at0 i) (fun r => g y) (on (at1 i) (fun r => ret x @ r) emptySys))
+      (g (p @ i))
+
+def change : (A B : Type 0) -> IsSet B -> (f : A -> B) -> (g : B -> A) ->
+  ((y : B) -> Path B (f (g y)) y) ->
+  ((x : A) -> Path A (g (f x)) x) -> Equiv A B :=
+  fun A B s f g sec ret => pack f (fun y =>
+    pack (pack (g y) (backwards B (f (g y)) y (sec y))) (fun w (i : I) =>
+      pack (fibreBase A B f g ret y (witness w) (payload w) @ i)
+        (propLine (fun r => Path B y (f (fibreBase A B f g ret y (witness w) (payload w) @ r)))
+          (fun r => s y (f (fibreBase A B f g ret y (witness w) (payload w) @ r)))
+          (backwards B (f (g y)) y (sec y)) (payload w) @ i)))

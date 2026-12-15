@@ -1,0 +1,52 @@
+-- Each advance consumes one token. At zero an empty word still reads
+-- the current node. A remaining input gets an explicit refusal.
+def drive : (S : CellSig) -> (A : Type 0) ->
+  (A -> (c : Shape S) -> Prod A (Pos S c)) -> List Unit -> List (Shape S) -> A -> Option A :=
+  fun S A next u => listInd Unit (fun fs => List (Shape S) -> A -> Option A)
+    (fun w => listInd (Shape S) (fun v => A -> Option A)
+      (fun x => some x) (fun c v ih x => none) w)
+    (fun t fs prev w => listInd (Shape S) (fun v => A -> Option A)
+      (fun x => some x) (fun c v ih x => prev v (first (next x c))) w) u
+def DriveAt : (S : CellSig) -> (A : Type 0) ->
+  (A -> (c : Shape S) -> Prod A (Pos S c)) -> List Unit -> List (Shape S) -> Type 0 :=
+  fun S A next u w => (x : A) ->
+    Path (Option A) (drive S A next u w x) (flagIf (fitsWord S u w) (some (walk S A next w x)) none)
+def driveLaw : (S : CellSig) -> (A : Type 0) ->
+  (next : A -> (c : Shape S) -> Prod A (Pos S c)) ->
+  (u : List Unit) -> (w : List (Shape S)) -> DriveAt S A next u w :=
+  fun S A next u => listInd Unit (fun fs => (w : List (Shape S)) -> DriveAt S A next fs w)
+    (fun w => listInd (Shape S) (DriveAt S A next nil) (fun x => refl) (fun c v ih x => refl) w)
+    (fun t fs prev w => listInd (Shape S) (DriveAt S A next (cons t fs))
+      (fun x => refl) (fun c v ih x => prev v (first (next x c))) w) u
+def driveBounded : (S : CellSig) -> (A : Type 0) ->
+  (next : A -> (c : Shape S) -> Prod A (Pos S c)) ->
+  (u : List Unit) -> (q : Demand S u) -> (x : A) ->
+  Path (Option A) (drive S A next u (witness q) x) (some (walk S A next (witness q) x)) :=
+  fun S A next u q x => chain (Option A) (drive S A next u (witness q) x)
+    (flagIf (fitsWord S u (witness q)) (some (walk S A next (witness q) x)) none)
+    (some (walk S A next (witness q) x))
+    (driveLaw S A next u (witness q) x)
+    (fun i => flagIf (payload q @ i) (some (walk S A next (witness q) x)) none)
+def outputAt : (S : CellSig) -> (A X : Type 0) -> (A -> X) ->
+  (A -> (c : Shape S) -> Prod A (Pos S c)) -> Option A -> Option (Reply S X) :=
+  fun S A X get next o => option none (fun x => some (pair (get x) (fun c => second (next x c)))) o
+def receive : (S : CellSig) -> (A X : Type 0) -> (A -> X) ->
+  (A -> (c : Shape S) -> Prod A (Pos S c)) -> List Unit -> List (Shape S) -> A -> Option (Reply S X) :=
+  fun S A X get next u w x => outputAt S A X get next (drive S A next u w x)
+def receiveBounded : (S : CellSig) -> (A X : Type 0) -> (get : A -> X) ->
+  (next : A -> (c : Shape S) -> Prod A (Pos S c)) ->
+  (u : List Unit) -> (q : Demand S u) -> (x : A) ->
+  Path (Option (Reply S X)) (receive S A X get next u (witness q) x)
+    (some (bounded S X u (unfoldDual S A X get next x) q)) :=
+  fun S A X get next u q x i => outputAt S A X get next (driveBounded S A next u q x @ i)
+
+-- Quantifying over all budgets covers every node of the cofree tree.
+def tokens : (S : CellSig) -> List (Shape S) -> List Unit :=
+  fun S w => listInd (Shape S) (fun v => List Unit) nil (fun c v ih => cons unit ih) w
+def fitsTokens : (S : CellSig) -> (w : List (Shape S)) -> Yes (fitsWord S (tokens S w) w) :=
+  fun S w => listInd (Shape S) (fun v => Yes (fitsWord S (tokens S v) v)) refl
+    (fun c v ih => ih) w
+def allWords : (S : CellSig) -> (X : Type 0) -> (x y : Dual S X) ->
+  ((u : List Unit) -> (q : Demand S u) ->
+    Path (Reply S X) (bounded S X u x q) (bounded S X u y q)) -> Path (Dual S X) x y :=
+  fun S X x y h (i : I) w => h (tokens S w) (pack w (fitsTokens S w)) @ i

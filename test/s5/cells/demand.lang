@@ -1,0 +1,8 @@
+def stream : CellSig := pack Flag (fun c => Flag)
+def machine : Dual stream Flag := unfoldDual stream Flag Flag
+  (fun s => s) (fun s c => pair (flagIf c flagYes s) s) flagNo
+def two : List Unit := cons unit (cons unit nil)
+def requestTwo : Demand stream two := pack (cons flagYes (cons flagNo nil)) refl
+def product : Path (Prod Flag Flag)
+  (pair (counit stream Flag machine) (first (bounded stream Flag two machine requestTwo)))
+  (pair flagNo flagYes) := refl

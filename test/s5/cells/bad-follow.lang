@@ -1,0 +1,3 @@
+def impossibleBranch : Path (FiniteFree switch answers) (treeClass switch answers yesTree)
+  (qPure switch answers flagNo) :=
+  treeGlue switch answers yesTree (pureCell switch Flag flagNo) refl

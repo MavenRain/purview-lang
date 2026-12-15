@@ -1,0 +1,3 @@
+def wrong : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y : M) ->
+  ((q : Query M t) -> Path (Answer M t q) (ask M t q x) (ask M t q y)) ->
+  Together M d t x y := fun M d t x y h p q => h q

@@ -1,0 +1,3 @@
+def noValue : (V : Type 0) -> Image (Patch V) (Watched Flag Flag)
+  (project V Flag Flag (fun j => emptyKey) (fun v => flagYes)) (Option Flag) :=
+  fun V => presencePatches V flagYes Flag flagNo emptyKey

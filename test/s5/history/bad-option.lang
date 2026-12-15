@@ -1,0 +1,2 @@
+def notKeep : Path (Edit Flag) (liftEdit Flag Flag (fun b => b) (set Flag none)) (keep Flag) :=
+  refl

@@ -1,0 +1,5 @@
+def T := Free Nat (fun n => Unit) Nat
+def allSame : (x : T) -> Path Nat
+  (freeInd T (fun t => Nat) (fun n => n) (fun c f ih => ih unit) x)
+  (freeInd T (fun t => Nat) (fun n => n) (fun c f ih => c) x) :=
+  fun x => refl

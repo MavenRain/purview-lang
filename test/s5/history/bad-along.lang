@@ -1,0 +1,3 @@
+def substituted : (V : Type 0) -> (d : Model V) -> (x y : Hist V) -> (i : I) ->
+  Path (State V -> State V) ((actionPath V d @ i) (alongHist V d x @ i)) (runHist V d y) :=
+  fun V d x y i => refl

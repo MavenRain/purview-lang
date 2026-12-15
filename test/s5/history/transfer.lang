@@ -1,0 +1,13 @@
+def onePoint : (A Q : Type 0) -> (f : A -> Q) -> (r : Q -> A) ->
+  ((z : Q) -> Path Q (f (r z)) z) -> (P : Q -> Type 0) ->
+  ((x : A) -> P (f x)) -> (z : Q) -> P z := viaPoints
+def threePoints : (A B Q T : Type 0) ->
+  (f : A -> Q) -> (r : Q -> A) -> ((z : Q) -> Path Q (f (r z)) z) ->
+  (g : B -> T) -> (s : T -> B) -> ((z : T) -> Path T (g (s z)) z) ->
+  (P : Q -> Q -> T -> Type 0) -> ((x y : A) -> (z : B) -> P (f x) (f y) (g z)) ->
+  (x y : Q) -> (z : T) -> P x y z := viaTriple
+def watchesThroughChange : (V : Type 0) -> (d : Model V) -> (W J : Type 0) ->
+  (key : J -> K) -> (f : V -> W) -> (z : Hist V) -> (m : State V) -> (i : I) ->
+  Path (Seen J W) (view V W J key f ((actionPath V d @ i) (alongHist V d z @ i) m))
+    (observedApply J W (project V W J key f (normal V (first d) (first (second d)) z))
+      (view V W J key f m)) := watchAction

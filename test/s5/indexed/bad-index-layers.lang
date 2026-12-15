@@ -1,0 +1,3 @@
+def confused : Path (Edit Flag)
+  (project_h MerkleDB Flag Unit (fun j => emptyKey) (fun j x => flagYes)
+    (fun k => some none) unit) none := refl

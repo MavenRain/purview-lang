@@ -1,0 +1,3 @@
+def lostPut : Path (Cell Bytes)
+  (run_h MerkleDB (cons (inr (inl emptyKey)) (cons (inl (pack emptyKey nil)) nil))
+    (fun k => none) emptyKey) none := refl

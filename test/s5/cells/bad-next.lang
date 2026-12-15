@@ -1,0 +1,5 @@
+def leakNext : Machine buttons Flag := generate buttons (Prod Flag Flag) Flag
+  (fun x => first x) (fun x c => pair (pair (second x) c) c)
+def breaks : DualOK buttons Flag leakNext bitObserver :=
+  pair bitCertificate (pair (fun x y p i => first ((p @ i) nil))
+    (pair (fun x y h i => pair (h @ i) (fun c => c)) (fun x y h c => h)))

@@ -1,0 +1,1 @@
+def old : (b c : Flag) -> Path Flag (oneAdvance b c) b := fun b c => refl

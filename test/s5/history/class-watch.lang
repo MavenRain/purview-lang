@@ -1,0 +1,36 @@
+def eachWatch : (V W J : Type 0) -> (key : J -> K) -> (f : V -> W) ->
+  (M N : Type 0) -> IsSet (Cell W) ->
+  Image (Patch V) (Watched J W) (project V W J key f) M ->
+  Image (State V) (Seen J W) (view V W J key f) N -> Monitor V := monitor
+def duplicateWatch : Monitor Flag := repeated Flag flagYes Flag flagNo emptyKey
+def editClasses : Equiv (PatchClass Flag duplicateWatch) (Option Flag) :=
+  repeatedEdits Flag flagYes Flag flagNo emptyKey
+def stateClasses : Equiv (StateClass Flag duplicateWatch) Flag :=
+  repeatedStates Flag flagYes Flag flagNo emptyKey
+def writeClass : PatchClass Flag duplicateWatch :=
+  seePatch Flag duplicateWatch (fun k => set Flag (some flagNo))
+def deleteClass : PatchClass Flag duplicateWatch :=
+  seePatch Flag duplicateWatch (fun k => set Flag none)
+def bothWatches : StateClass Flag duplicateWatch -> Prod (Cell Flag) (Cell Flag) :=
+  fun m => pair (readWatch Flag duplicateWatch flagYes m) (readWatch Flag duplicateWatch flagNo m)
+def afterDelete : PatchClass Flag duplicateWatch := actThen Flag duplicateWatch writeClass deleteClass
+def afterWrite : PatchClass Flag duplicateWatch := actThen Flag duplicateWatch deleteClass writeClass
+def unseen : StateClass Flag duplicateWatch := seeState Flag duplicateWatch (empty Flag)
+def absentAgain : StateClass Flag duplicateWatch := actOn Flag duplicateWatch afterDelete unseen
+def presentNow : StateClass Flag duplicateWatch := actOn Flag duplicateWatch afterWrite unseen
+def bothCases : Path (Prod (Prod (Cell Flag) (Cell Flag)) (Prod (Cell Flag) (Cell Flag)))
+  (pair (bothWatches absentAgain) (bothWatches presentNow))
+  (pair (pair none none) (pair (some flagYes) (some flagYes))) := refl
+def onClasses : (V : Type 0) -> (a : Monitor V) -> (p q : Patch V) -> (m : State V) ->
+  Path (Prod (PatchClass V a) (StateClass V a))
+    (pair (actThen V a (seePatch V a p) (seePatch V a q))
+      (actOn V a (seePatch V a p) (seeState V a m)))
+    (pair (seePatch V a (then V p q)) (seeState V a (apply V p m))) := seeAction
+def onSequences : (V : Type 0) -> (a : Monitor V) ->
+  (p q : PatchClass V a) -> (m : StateClass V a) ->
+  Path (StateClass V a) (actOn V a (actThen V a p q) m) (actOn V a q (actOn V a p m)) :=
+  classAction
+def onIdentity : (V : Type 0) -> (a : Monitor V) -> (m : StateClass V a) ->
+  Path (StateClass V a) (actOn V a (seePatch V a (epsilon V)) m) m := classIdentity
+def classComposition : (V : Type 0) -> (a : Monitor V) ->
+  Hom (Patch V) (PatchClass V a) (patchMonoid V) (classMonoid V a) (seePatch V a) := classHom

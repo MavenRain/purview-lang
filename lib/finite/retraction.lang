@@ -1,0 +1,11 @@
+-- A surjective summary with a chosen section yields its own index.
+-- Declare every flag-valued test of that summary.
+def watches : (A J : Type 0) -> (A -> J) -> Observer A :=
+  fun A J f => pack J (pack f (pack J (pack (J -> Flag)
+    (pack (fun test => Flag) (pair (fun test => flagSet) (fun test x => test (f x)))))))
+def covered : (A J : Type 0) -> (f : A -> J) -> (rep : J -> A) ->
+  ((j : J) -> Path J (f (rep j)) j) -> Finite J -> Certified A (watches A J f) :=
+  fun A J f rep sec fin => pair (finiteSet J fin)
+    (pair (pair fin (pack f (pack rep
+      (pair (fun x y h => h) (pair sec (fun x => sec (f x)))))))
+      (fun test x y h i => test (h @ i)))

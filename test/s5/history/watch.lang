@@ -1,0 +1,22 @@
+def projectBoth : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  (p q : Patch V) -> (m : State V) ->
+  Path (Prod (Watched J W) (Seen J W))
+    (pair (project V W J key classify (then V p q))
+      (view V W J key classify (apply V p m)))
+    (pair (observedThen J W (project V W J key classify p) (project V W J key classify q))
+      (observedApply J W (project V W J key classify p) (view V W J key classify m))) :=
+  projection
+def successful : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  (m n : State V) -> Path (Seen J W) (view V W J key classify m) (view V W J key classify n) ->
+  (ps : List (Patch V)) -> Path (Seen J W)
+    (view V W J key classify (succeed V ps m)) (view V W J key classify (succeed V ps n)) :=
+  stableLater
+def successfulBatch : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  (m n : State V) -> Path (Seen J W) (view V W J key classify m) (view V W J key classify n) ->
+  (xs : Batch V) -> Path (Seen J W)
+    (view V W J key classify (run V xs m)) (view V W J key classify (run V xs n)) :=
+  stableBatch
+def layers : (V W : Type 0) -> (f : V -> W) -> (x : V) ->
+  Path (Prod (Edit W) (Prod (Edit W) (Edit W)))
+    (pair (liftEdit V W f none) (pair (liftEdit V W f (some none)) (liftEdit V W f (some (some x)))))
+    (pair none (pair (some none) (some (some (f x))))) := fun V W f x => refl

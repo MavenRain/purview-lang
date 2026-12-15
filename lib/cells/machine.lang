@@ -1,0 +1,62 @@
+-- The carrier is a presented subcoalgebra. Its states may be repeated.
+-- Closure under advance is required for every input, even at zero fuel.
+def Machine : CellSig -> Type 0 -> Type 1 :=
+  fun S X => Sigma (A : Type 0) (Sigma (z : A -> Dual S X)
+    (Sigma (move : A -> Shape S -> A) ((x : A) -> (c : Shape S) ->
+      Path (Dual S X) (z (move x c)) (advance S X (z x) c))))
+def Nodes : (S : CellSig) -> (X : Type 0) -> Machine S X -> Type 0 :=
+  fun S X m => witness m
+def behavior : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) -> Nodes S X m -> Dual S X :=
+  fun S X m => witness (payload m)
+def transition : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) ->
+  Nodes S X m -> Shape S -> Nodes S X m :=
+  fun S X m => witness (payload (payload m))
+def advanceLaw : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) ->
+  (x : Nodes S X m) -> (c : Shape S) ->
+  Path (Dual S X) (behavior S X m (transition S X m x c)) (advance S X (behavior S X m x) c) :=
+  fun S X m => payload (payload (payload m))
+def fullDual : (S : CellSig) -> (X : Type 0) -> Machine S X :=
+  fun S X => pack (Dual S X) (pack (fun d => d) (pack (advance S X) (fun x c => refl)))
+def generate : (S : CellSig) -> (A X : Type 0) -> (A -> X) ->
+  (A -> (c : Shape S) -> Prod A (Pos S c)) -> Machine S X :=
+  fun S A X get next => pack A (pack (unfoldDual S A X get next)
+    (pack (fun x c => first (next x c)) (fun x c => refl)))
+
+-- Do not give two indices to a single behavior. Conversely, related
+-- states must agree on the label and every reply, and stay related.
+def StableSteps : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) ->
+  Rel (Nodes S X m) -> Type 0 :=
+  fun S X m R => Prod
+    ((x y : Nodes S X m) ->
+      Path (Dual S X) (behavior S X m x) (behavior S X m y) -> R x y)
+    (Prod (Respects (Nodes S X m) (Reply S X) R (fun x => behavior S X m x nil))
+      ((x y : Nodes S X m) -> R x y -> (c : Shape S) ->
+        R (transition S X m x c) (transition S X m y c)))
+def DualOK : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) ->
+  Observer (Nodes S X m) -> Type 0 :=
+  fun S X m o => Prod (Certified (Nodes S X m) o)
+    (StableSteps S X m (Related (Nodes S X m) o))
+def DualData : CellSig -> Type 1 :=
+  fun S => Sigma (X : Type 0) (Sigma (m : Machine S X)
+    (Sigma (o : Observer (Nodes S X m)) (DualOK S X m o)))
+def Label : (S : CellSig) -> DualData S -> Type 0 := fun S a => witness a
+def machineOf : (S : CellSig) -> (a : DualData S) -> Machine S (Label S a) :=
+  fun S a => witness (payload a)
+def NodeD : (S : CellSig) -> DualData S -> Type 0 :=
+  fun S a => Nodes S (Label S a) (machineOf S a)
+def behave : (S : CellSig) -> (a : DualData S) -> NodeD S a -> Dual S (Label S a) :=
+  fun S a => behavior S (Label S a) (machineOf S a)
+def moveD : (S : CellSig) -> (a : DualData S) -> NodeD S a -> Shape S -> NodeD S a :=
+  fun S a => transition S (Label S a) (machineOf S a)
+def dObs : (S : CellSig) -> (a : DualData S) -> Observer (NodeD S a) :=
+  fun S a => witness (payload (payload a))
+def dValid : (S : CellSig) -> (a : DualData S) ->
+  DualOK S (Label S a) (machineOf S a) (dObs S a) :=
+  fun S a => payload (payload (payload a))
+def dProof : (S : CellSig) -> (a : DualData S) -> Certified (NodeD S a) (dObs S a) :=
+  fun S a => first (dValid S a)
+def dRel : (S : CellSig) -> (a : DualData S) -> Rel (NodeD S a) :=
+  fun S a => Related (NodeD S a) (dObs S a)
+def dSteps : (S : CellSig) -> (a : DualData S) ->
+  StableSteps S (Label S a) (machineOf S a) (dRel S a) :=
+  fun S a => second (dValid S a)

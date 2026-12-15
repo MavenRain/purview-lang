@@ -1,0 +1,36 @@
+-- The classifier at a watch sees the value type of its own key.
+def view_h : (h : Mode) -> (W J : Type 0) -> (key : J -> K_h h) ->
+  ((j : J) -> V_h h (key j) -> W) -> State_h h -> Seen J W :=
+  fun h W J key f m j => liftCell (V_h h (key j)) W (f j) (m (key j))
+def project_h : (h : Mode) -> (W J : Type 0) -> (key : J -> K_h h) ->
+  ((j : J) -> V_h h (key j) -> W) -> Patch_h h -> Watched J W :=
+  fun h W J key f p j => liftEdit (V_h h (key j)) W (f j) (p (key j))
+def projection_h : (h : Mode) -> (W J : Type 0) -> (key : J -> K_h h) ->
+  (f : (j : J) -> V_h h (key j) -> W) -> (p q : Patch_h h) -> (m : State_h h) ->
+  Path (Prod (Watched J W) (Seen J W))
+    (pair (project_h h W J key f (then_h h p q)) (view_h h W J key f (apply_h h p m)))
+    (pair (observedThen J W (project_h h W J key f p) (project_h h W J key f q))
+      (observedApply J W (project_h h W J key f p) (view_h h W J key f m))) :=
+  fun h W J key f p q m i => pair
+    (fun j => first (liftStep (V_h h (key j)) W (f j) (p (key j)) (q (key j)) none @ i))
+    (fun j => second (liftStep (V_h h (key j)) W (f j) none (p (key j)) (m (key j)) @ i))
+def stableBatch_h : (h : Mode) -> (W J : Type 0) -> (key : J -> K_h h) ->
+  (f : (j : J) -> V_h h (key j) -> W) -> (m n : State_h h) ->
+  Path (Seen J W) (view_h h W J key f m) (view_h h W J key f n) ->
+  (xs : Batch_h h) -> Path (Seen J W)
+    (view_h h W J key f (run_h h xs m)) (view_h h W J key f (run_h h xs n)) :=
+  fun h W J key f m n e xs (i : I) => hcomp (Seen J W)
+    (on (at0 i) (fun r => view_h h W J key f (fusion_h h xs m @ r))
+    (on (at1 i) (fun r => view_h h W J key f (fusion_h h xs n @ r)) emptySys))
+    (hcompBack (Seen J W)
+      (on (at0 i) (fun r => second (projection_h h W J key f (norm_h h xs) (epsilon_h h) m @ r))
+      (on (at1 i) (fun r => second (projection_h h W J key f (norm_h h xs) (epsilon_h h) n @ r))
+        emptySys))
+      (observedApply J W (project_h h W J key f (norm_h h xs)) (e @ i)))
+def watchAction_h : (h : Mode) -> (d : Model_h h) -> (W J : Type 0) ->
+  (key : J -> K_h h) -> (f : (j : J) -> V_h h (key j) -> W) ->
+  (z : Hist_h h) -> (m : State_h h) -> (i : I) ->
+  Path (Seen J W) (view_h h W J key f ((actionPath_h h d @ i) (along_h h d z @ i) m))
+    (observedApply J W (project_h h W J key f (normal_h h (first d) z)) (view_h h W J key f m)) :=
+  fun h d W J key f z m i r =>
+    second (projection_h h W J key f (normal_h h (first d) z) (epsilon_h h) m @ r)

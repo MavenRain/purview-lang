@@ -5,7 +5,10 @@ S2 ported the mixed cubical kernel, fixed higher inductive types,
 in-memory S3 conversion evidence and bounded scalar R1 refusals into
 `src/kernel/` (`build/langc`), keeping the S1 kit isolated under
 `make kit`. S3 adds immutable program records, conversion replay and
-checked publication in `src/db/`. The [specification](../SPEC.md) distinguishes required
+checked publication in `src/db/`. S4 checks [views and patches](VIEWS.md).
+S5 checks [cell signatures, duals and finite observers](CELLS.md)
+including D3 histories and the moving action.
+The [specification](../SPEC.md) distinguishes required
 behavior from proposed implementation details, and
 [validation](VALIDATION.md) records the measured evidence.
 
@@ -109,7 +112,11 @@ smaller than the bound. Unbounded byte values can make the full
 `Hist` infinite even with finitely many keys. Keep this general set
 quotient separate. Admit `key` and `classify` as value parameters
 of the [finite former](../SPEC.md#finite-former). Require evidence
-of reachable classes for the actual parameters.
+of reachable classes for the actual parameters. [S5](CELLS.md)
+uses dependent containers with shape paths, duals on finite request
+words and exact images of projections. The library checks the
+operations and inverse laws for these signatures. Its depth bounds
+still need separate execution certificates for residual computations.
 
 ## 3. No run-time errors (R1)
 
@@ -360,7 +367,7 @@ paid listings and fundraising campaigns are separate decisions.
 | S2 | Ported the kernel (`src/kernel/`, `kernel/prelude.lang`, `build/langc`) with directed graph maps, Dedekind paths, mixed substitution, Glue, checked `ua`/univalence, `hcomp`, `transp`, fixed HITs (`Coeq`, `Trunc`, `SetTrunc`), S3 evidence hooks and bounded scalar R1 refusals. Target emission remains refused. See [INTERVALS.md](INTERVALS.md) and [VALIDATION.md](VALIDATION.md). |
 | S3 | Implemented [portable program records and transactions](TRANSACTIONS.md), replay without ordinary dependent checks, closure checks for changed types, queries, rename, rollback, recovery, verification and export. See [validation](VALIDATION.md). |
 | S4 | Implemented [views and patches](VIEWS.md) for design sections 1 and 2, including general proofs, sparse traversal conditions, mode-indexed Ethereum observations and S3 replay against a fresh check. See [validation](VALIDATION.md). |
-| S5 | Add cells, duals and the quotient former. Check design section 3, including the moving action and finite observer. |
+| S5 | Implemented [cells, duals and the finite former](CELLS.md). Checked design section 3 over general values and in both modes, including the moving action and observation. Checked the two-sided context action and exact finite classes. See [validation](VALIDATION.md). |
 | S6 | Check the common IR, bounds and first Wasm executable with its launcher against the evaluator. |
 | S7 | Add design sections 4 and 5. Check both modes, roots, differences, rebase and range replacement. |
 | S8 | Model design sections 6 to 8 and check a finite-map verifier, world transitions and page stability. Keep the wire and persistence abstract. Track unproved correspondence claims. |

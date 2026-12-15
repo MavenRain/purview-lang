@@ -27,6 +27,7 @@ static const Builtin ops[] = {
   {"Fin",FIN,1},{"finValue",FIN_VAL,1},{"Map",MAP,2},{"NonZero",NONZERO,1},
   {"List",LIST,1},{"nil",NIL,0},{"cons",CONS,2},{"listInd",LIST_IND,5},
   {"caseInd",CASE_IND,5},
+  {"Free",FREE_TREE,3},{"leaf",LEAF,2},{"fork",FORK,3},{"freeInd",FREE_IND,5},
   {"AddFits",FIT_ADD,2},{"MulFits",FIT_MUL,2},{"fits",FIT,0},
   {"natAdd",ADD,3},{"natMul",MUL,3},{"natSub",SUB,2},{"natEq",EQ,2},
   {"natLe",LE,2},{"natDiv",UNSAFE_DIV,2},{"natMod",UNSAFE_DIV,2},
@@ -274,17 +275,16 @@ static N *line_type(Kernel *k, T *t, int *level) {
   return conclude(e,bind(k,LAM,dom,v,a),bind(k,PI,dom,v,universe(k,*level)));
 }
 
-N *motive(Kernel *k, T *t, N *dom) {
+static N *family_type(Kernel *k, T *t, N *dom, int *level) {
   Context saved = k->ctx;
   if (t->kind == TERM_LAM && !t->left) {
     Event *e=annotation(k,t,NULL);
     fresh_name(k,t->name);
     N *v = push(k,t->name,dom);
-    int level;
-    N *body = type_term(k,t->right,&level);
-    fibrant(k,level);
+    N *body = type_term(k,t->right,level);
+    fibrant(k,*level);
     k->ctx = saved;
-    return conclude(e,bind(k,LAM,dom,v,body),bind(k,PI,dom,v,universe(k,level)));
+    return conclude(e,bind(k,LAM,dom,v,body),bind(k,PI,dom,v,universe(k,*level)));
   }
   Judgement j = infer(k,t);
   N *pi = whnf(k,j.ty);
@@ -294,8 +294,14 @@ N *motive(Kernel *k, T *t, N *dom) {
   N *u = whnf(k,open_body(k,pi,v));
   if (u->tag != UNIV || u->val >= EXTERNAL)
     refuse(k,"UNIVERSE","the motive must return a fibrant type");
+  *level = (int)u->val;
   k->ctx = saved;
   return j.x;
+}
+
+N *motive(Kernel *k, T *t, N *dom) {
+  int level;
+  return family_type(k,t,dom,&level);
 }
 
 static Judgement path_op(Kernel *k, int op, T **a, N *want) {
@@ -615,6 +621,51 @@ static Judgement case_ind(Kernel *k, T **a) {
   return (Judgement){node(k,CASE_IND,5,t,p,l,r,s),app_typed(k,p,s,t)};
 }
 
+/* Checked containers have exactly one recursive field, B c -> T.
+   C, B and X are already formed when T becomes available. */
+N *free_branch(Kernel *k, N *tree, N *family, int fork) {
+  N *v = node(k,VAR,0);
+  if (!fork)
+    return bind(k,PI,tree->a[2],v,app_typed(k,family,node(k,LEAF,2,tree,v),tree));
+  N *pos = app_typed(k,tree->a[1],v,tree->a[0]);
+  N *f = node(k,VAR,0), *b = node(k,VAR,0);
+  N *ih = bind(k,PI,pos,b,app_typed(k,family,app_typed(k,f,b,pos),tree));
+  N *goal = app_typed(k,family,node(k,FORK,3,tree,v,f),tree);
+  return bind(k,PI,tree->a[0],v,bind(k,PI,arrow(k,pos,tree),f,arrow(k,ih,goal)));
+}
+
+static Judgement free_op(Kernel *k, int op, T **a) {
+  int level;
+  if (op == FREE_TREE) {
+    int arity, result;
+    N *c = type_term(k,a[0],&level);
+    fibrant(k,level);
+    N *b = family_type(k,a[1],c,&arity);
+    N *x = type_term(k,a[2],&result);
+    fibrant(k,result);
+    level = higher(level,higher(arity,result));
+    if (level > 1) refuse(k,"UNIVERSE","Free requires fields in Type 0 or Type 1");
+    return (Judgement){node(k,FREE_TREE,3,c,b,x),universe(k,level)};
+  }
+  N *t = whnf(k,type_term(k,a[0],&level));
+  need(k,t->tag == FREE_TREE,"expected a Free type");
+  if (op == LEAF) {
+    N *x = check(k,a[1],t->a[2]);
+    return (Judgement){node(k,LEAF,2,t,x),t};
+  }
+  if (op == FORK) {
+    N *c = check(k,a[1],t->a[0]);
+    N *pos = app_typed(k,t->a[1],c,t->a[0]);
+    N *f = check(k,a[2],arrow(k,pos,t));
+    return (Judgement){node(k,FORK,3,t,c,f),t};
+  }
+  N *p = motive(k,a[1],t);
+  N *l = check(k,a[2],free_branch(k,t,p,0));
+  N *n = check(k,a[3],free_branch(k,t,p,1));
+  N *s = check(k,a[4],t);
+  return (Judgement){node(k,FREE_IND,5,t,p,l,n,s),app_typed(k,p,s,t)};
+}
+
 static Judgement list_ind(Kernel *k, T **a) {
   int level;
   N *elem = type_term(k,a[0],&level);
@@ -680,6 +731,7 @@ static Judgement operation(Kernel *k, const Builtin *b, T **a, N *want) {
   case BIT: return (Judgement){literal(k,BIT,!strcmp(b->name,"flagYes")),node(k,FLAG,0)};
   case LIST_IND: return list_ind(k,a);
   case CASE_IND: return case_ind(k,a);
+  case FREE_TREE: case LEAF: case FORK: case FREE_IND: return free_op(k,op,a);
   case NIL: case CONS: {
     if (!want) refuse(k,"TYPE_INFER","give the list element type");
     need(k,want->tag == LIST,"expected a list");

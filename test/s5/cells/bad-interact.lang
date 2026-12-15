@@ -1,0 +1,3 @@
+def noAdvance : (d : Dual buttons Flag) -> Path (Dual buttons Flag)
+  (second (play buttons Flag Flag (request buttons Flag flagYes (pureCell buttons Flag)) d)) d :=
+  fun d => refl

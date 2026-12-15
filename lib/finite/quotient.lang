@@ -1,0 +1,62 @@
+-- Dependent paths in proposition-valued families, with both ends fixed.
+def propLine : (P : I -> Type 0) -> ((i : I) -> IsProp (P i)) ->
+  (x : P i0) -> (y : P i1) -> PathP P x y :=
+  fun P s x y (i : I) =>
+    hcomp (P i)
+      (on (at0 i) (fun r => x)
+      (on (at1 i) (fun r => s i1 (transp P bot x) y @ r) emptySys))
+      (transp (fun r => P (i /\ r)) (at0 i) x)
+def propPaths : (P : I -> Type 0) -> ((i : I) -> IsProp (P i)) ->
+  (x : P i0) -> (y : P i1) -> IsProp (PathP P x y) :=
+  fun P s x y a b (i j : I) =>
+    hcomp (P j)
+      (on (at0 i) (fun r => s j (a @ j) (a @ j) @ r)
+      (on (at1 i) (fun r => s j (a @ j) (b @ j) @ r)
+      (on (at0 j) (fun r => s i0 x x @ r)
+      (on (at1 j) (fun r => s i1 y y @ r) emptySys)))) (a @ j)
+def propSquare : (P : (i j : I) -> Type 0) -> ((i j : I) -> IsProp (P i j)) ->
+  (x : (i : I) -> P i i0) -> (y : (i : I) -> P i i1) ->
+  (a : PathP (P i0) (x i0) (y i0)) -> (b : PathP (P i1) (x i1) (y i1)) ->
+  PathP (fun i => PathP (P i) (x i) (y i)) a b :=
+  fun P s x y a b => propLine (fun i => PathP (P i) (x i) (y i))
+    (fun i => propPaths (P i) (s i) (x i) (y i)) a b
+
+-- A coequalizer freely adds the requested paths. Only its set truncation
+-- identifies parallel paths. A relation need not already be closed.
+def Rel : Type 0 -> Type 1 := fun A => A -> A -> Type 0
+def Edges : (A : Type 0) -> Rel A -> Type 0 :=
+  fun A R => Sigma (x : A) (Sigma (y : A) (R x y))
+def Joined : (A : Type 0) -> Rel A -> Type 0 :=
+  fun A R => Coeq (Edges A R) A (fun e => witness e) (fun e => witness (payload e))
+def Quot : (A : Type 0) -> Rel A -> Type 0 :=
+  fun A R => SetTrunc (Joined A R)
+def inject : (A : Type 0) -> (R : Rel A) -> A -> Quot A R :=
+  fun A R x => setInc (Joined A R) (classOf (Joined A R) x)
+def identify : (A : Type 0) -> (R : Rel A) -> (x y : A) ->
+  R x y -> Path (Quot A R) (inject A R x) (inject A R y) :=
+  fun A R x y h (i : I) => setInc (Joined A R) (link (Joined A R) (pack x (pack y h)) @ i)
+def quotSet : (A : Type 0) -> (R : Rel A) -> IsSet (Quot A R) :=
+  fun A R x y p q => squash2 (Joined A R) x y p q
+
+def Respects : (A B : Type 0) -> Rel A -> (A -> B) -> Type 0 :=
+  fun A B R f => (x y : A) -> R x y -> Path B (f x) (f y)
+def descend : (A : Type 0) -> (R : Rel A) -> (B : Type 0) -> IsSet B ->
+  (f : A -> B) -> Respects A B R f -> Quot A R -> B :=
+  fun A R B s f g z => setInd (Joined A R) (fun t => B)
+    (fun w => coeqInd (Joined A R) (fun t => B) f
+      (fun e => g (witness e) (witness (payload e)) (payload (payload e))) w)
+    (fun x y p q u v a b => s u v a b) z
+
+def quotInd : (A : Type 0) -> (R : Rel A) ->
+  (P : Quot A R -> Type 0) -> ((z : Quot A R) -> IsProp (P z)) ->
+  ((a : A) -> P (inject A R a)) -> (z : Quot A R) -> P z :=
+  fun A R P s f z => setInd (Joined A R) P
+    (fun w => coeqInd (Joined A R) (fun t => P (setInc (Joined A R) t)) f
+      (fun e => propLine
+        (fun i => P (setInc (Joined A R) (link (Joined A R) e @ i)))
+        (fun i => s (setInc (Joined A R) (link (Joined A R) e @ i)))
+        (f (witness e)) (f (witness (payload e)))) w)
+    (fun x y p q u v a b => propSquare
+      (fun i j => P (squash2 (Joined A R) x y p q @ i @ j))
+      (fun i j => s (squash2 (Joined A R) x y p q @ i @ j))
+      (fun i => u) (fun i => v) a b) z

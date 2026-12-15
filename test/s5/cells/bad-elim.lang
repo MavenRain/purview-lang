@@ -1,0 +1,4 @@
+def split : CellSig := present Flag Unit (fun u => flagYes) (fun u => flagNo)
+  (fun b => Flag) (fun u => refl)
+def bad : Shape split -> Flag := fun x =>
+  coeqInd (Shape split) (fun c => Flag) (fun b => b) (fun u => refl) x

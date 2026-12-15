@@ -1,0 +1,4 @@
+def T := Free Flag (fun b => Flag) Nat
+def value := freeInd T (fun t => Nat) (fun n => n) (fun b f ih => ih flagNo)
+  (fork T flagYes (fun b => leaf T (flagIf b 4 7)))
+def other : Path Nat value 4 := refl

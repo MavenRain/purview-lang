@@ -1,0 +1,3 @@
+def readHiddenLeft : Binary Flag Flag Flag (fun x y => Unit) (fun x y => Unit)
+  (fun x y => Path Flag x y) (fun x y => x) :=
+  pair (fun x y z e => refl) (fun x y z e => refl)

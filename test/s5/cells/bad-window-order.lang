@@ -1,0 +1,4 @@
+def reversed : Path (List Flag)
+  (witness (joinDemand buttons (cons unit nil) (cons unit nil)
+    (pack (cons flagYes nil) refl) (pack (cons flagNo nil) refl)))
+  (cons flagNo (cons flagYes nil)) := refl

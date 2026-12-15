@@ -1,0 +1,2 @@
+def tick : Bits -> Flag -> Prod Bits Flag :=
+  fun x c => pair (pair (invert (first x)) c) (flagIf flagYes c flagNo)

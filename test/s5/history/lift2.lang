@@ -1,0 +1,4 @@
+def pointPair : (A B C : Type 0) -> (R : Rel A) -> (S : Rel B) -> (T : Rel C) ->
+  (f : A -> B -> C) -> (h : Binary A B C R S T f) -> (x : A) -> (y : B) ->
+  Path (Quot C T) (descendPair A B C R S T f h (inject A R x) (inject B S y))
+    (inject C T (f x y)) := fun A B C R S T f h x y => refl

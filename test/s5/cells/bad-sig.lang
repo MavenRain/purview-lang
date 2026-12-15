@@ -1,0 +1,2 @@
+def split : CellSig := present Flag Unit (fun u => flagYes) (fun u => flagNo)
+  (fun b => flagIf b Flag Nat) (fun u => refl)

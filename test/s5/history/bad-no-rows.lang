@@ -1,0 +1,3 @@
+def noCoordinates : Path (Flag -> Flag) (fun b => b) (fun b => flagNo) :=
+  samplesReflect Flag Flag flagEq flagDecision nil (fun j => refl)
+    (fun b => b) (fun b => flagNo) refl

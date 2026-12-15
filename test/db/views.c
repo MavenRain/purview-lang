@@ -14,11 +14,33 @@
 static Library lib;
 static Report last;
 static char edited[1024], fresh[1024];
-static const char *proofs[]={"--proof","units","--proof","fusion","--proof","append",
-  "--proof","lookupEntries","--proof","partitionLaw","--proof","accountFields",
-  "--proof","action_h","--proof","rowsLookup"};
+enum { MAX_PROOFS = 12 };
+typedef struct {
+  const char *name, *source, *marker, *equivalent;
+  const char *bad1, *code1, *bad2, *code2;
+  const char *proofs[MAX_PROOFS];
+} Example;
 
-#define MUST(x) do { if (!(x)) { fprintf(stderr,"views:%d: %s\n%s\n",__LINE__,#x,last.message); exit(1); } } while (0)
+static const Example examples[]={
+  {"views","build/views.lang","def later :","test/db/s4/equivalent.lang",
+   "test/db/s4/first.lang","TYPE_REFL","test/db/s4/mode.lang","DB_TYPE_CHANGE",
+   {"fusion","units","append","lookupEntries","partitionLaw","accountFields","action_h","rowsLookup"}},
+  {"cells","build/cells.lang","def tick :","test/db/s5/tick.lang",
+   "test/db/s5/substitute.lang","TYPE_MISMATCH","test/db/s5/response.lang","PATH_BOUNDARY",
+   {"tickEntry","subRequest","subAssoc","qRight","qAssoc","coAssoc","qCoAssoc","unfoldStep",
+    "mapCellComp","mapDualComp","qMapPoint","qMapBehavior"}},
+  {"history","build/history.lang","def useTag :","test/db/s5/tag.lang",
+   "test/db/s5/normal.lang","TYPE_REFL","test/db/s5/ignore.lang","TYPE_REFL",
+   {"actionComputes","normalTrunc","section","roundtrip","actionFaces","presenceAction",
+    "recoverContext","presenceEntryLaw","watchAction","classAction","noFiniteHist","noFullObserver"}},
+  {"indexed","build/indexed.lang","def recoverEdit :","test/db/s5/recover.lang",
+   "test/db/s5/empty.lang","TYPE_REFL","test/db/s5/put.lang","TYPE_REFL",
+   {"actionComputes_h","normalTrunc_h","roundtrip_h","watchAction_h",
+    "reflect_h","reflectAt","recoverAct","recoverApply","preserve","reflect","action_h","rowsLookup"}}
+};
+static const Example *example;
+
+#define MUST(x) do { if (!(x)) { fprintf(stderr,"%s:%d: %s\n%s\n",example->name,__LINE__,#x,last.message); exit(1); } } while (0)
 
 static void temporary(char *path) {
   const char *dir=getenv("TMPDIR");
@@ -31,15 +53,17 @@ static void run(Request q, const char *expected) {
   int ok=db_execute(&lib,&q,&last,stdout);
   MUST(ok==(expected==NULL));
   if (!ok) MUST(!strcmp(last.code,expected));
-  printf("views %s %s %s ordinary=%u dependent=%u rebound=%u replay=%u proofs=%u\n",
-         q.verb,q.a ? q.a : "-",expected ? expected : "ok",last.stats.ordinary,
+  printf("%s %s %s %s ordinary=%u dependent=%u rebound=%u replay=%u proofs=%u\n",
+         example->name,q.verb,q.a ? q.a : "-",expected ? expected : "ok",last.stats.ordinary,
          last.stats.dependent,last.stats.rebindings,last.stats.replays,last.stats.proofs);
   fflush(stdout);
 }
 
-static void reject(const char *file, const char *id, const char *code) {
+static void reject(const char *file, const char *id, const char *code, Snapshot base) {
   run((Request){.path=edited,.verb="update",.tx=id,.a=file},code);
   run((Request){.path=edited,.verb="query",.a="transaction",.b=id},"DB_UNKNOWN");
+  run((Request){.path=edited,.verb="query",.a="details",.b=example->proofs[0]},NULL);
+  MUST(last.snapshot.gen==base.gen && hash_equal(last.snapshot.root,base.root));
 }
 
 static size_t read_source(const char *file, char *buf, size_t cap) {
@@ -53,9 +77,9 @@ static size_t read_source(const char *file, char *buf, size_t cap) {
 
 static char *candidate(void) {
   static char source[1024*1024], edit[4096];
-  const char *marker="def later :";
-  size_t n=read_source("build/views.lang",source,sizeof source);
-  size_t m=read_source("test/db/s4/equivalent.lang",edit,sizeof edit);
+  const char *marker=example->marker;
+  size_t n=read_source(example->source,source,sizeof source);
+  size_t m=read_source(example->equivalent,edit,sizeof edit);
   char *start=strstr(source,marker);
   MUST(start && !strstr(start+1,marker) && !strncmp(edit,marker,strlen(marker)));
   char *end=strstr(start,"\ndef ");
@@ -103,25 +127,40 @@ static unsigned compare(void) {
   return count;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+  const char *name=argc==1 ? "views" : argv[1];
+  for (size_t i=0; i<sizeof examples/sizeof *examples; i++)
+    if (!strcmp(name,examples[i].name)) example=&examples[i];
+  if (!example || argc>2) return 2;
+  const char *proofs[2*MAX_PROOFS];
+  unsigned named=0;
+  while (named<MAX_PROOFS && example->proofs[named]) {
+    proofs[2*named]="--proof";
+    proofs[2*named+1]=example->proofs[named];
+    named++;
+  }
+  MUST(named==(!strcmp(name,"views") ? 8 : MAX_PROOFS));
   temporary(edited);
   temporary(fresh);
   MUST(library_init(&lib,stderr));
-  Request put={.path=edited,.verb="add",.a="build/views.lang",
-               .argc=sizeof proofs/sizeof *proofs,.args=proofs};
+  Request put={.path=edited,.verb="add",.a=example->source,
+               .argc=(int)(2*named),.args=proofs};
   run(put,NULL);
   Snapshot base=last.snapshot;
   unsigned defs=last.stats.ordinary;
-  MUST(base.gen==1 && defs>0 && !last.stats.dependent && last.stats.proofs>=8);
-  reject("test/db/s4/first.lang","first","TYPE_REFL");
-  reject("test/db/s4/mode.lang","mixed","DB_TYPE_CHANGE");
-  run((Request){.path=edited,.verb="query",.a="details",.b="fusion"},NULL);
-  MUST(last.snapshot.gen==1 && hash_equal(last.snapshot.root,base.root));
-  run((Request){.path=edited,.verb="update",.tx="same",.a="test/db/s4/equivalent.lang"},NULL);
+  MUST(base.gen==1 && defs>0 && !last.stats.dependent && last.stats.proofs>=named);
+  unsigned initial_proofs=last.stats.proofs;
+  reject(example->bad1,"first",example->code1,base);
+  reject(example->bad2,"mixed",example->code2,base);
+  run((Request){.path=edited,.verb="update",.tx="same",.a=example->equivalent},NULL);
   Snapshot changed=last.snapshot;
   Stats reuse=last.stats;
   MUST(changed.gen==2 && !hash_equal(changed.root,base.root));
   MUST(reuse.ordinary==1 && !reuse.dependent && reuse.rebindings && reuse.replays && reuse.proofs);
+  library_release(&lib);
+  MUST(library_init(&lib,stderr));
+  run((Request){.path=edited,.verb="query",.a="transaction",.b="same"},NULL);
+  MUST(last.snapshot.gen==2 && hash_equal(changed.root,last.snapshot.root));
   run((Request){.path=edited,.verb="verify"},NULL);
   MUST(last.snapshot.gen==2 && hash_equal(changed.root,last.snapshot.root));
   MUST(!last.stats.ordinary && !last.stats.dependent && last.stats.replays);
@@ -131,12 +170,13 @@ int main(void) {
   put.text=candidate();
   run(put,NULL);
   MUST(last.snapshot.gen==1 && last.stats.ordinary==defs && !last.stats.dependent);
+  MUST(last.stats.proofs==initial_proofs);
   library_release(&lib);
   unsigned matched=compare();
   MUST(matched==defs);
   MUST(!discard_fixture(edited) && !discard_fixture(fresh));
-  printf("views: %u fresh definitions matched, 2 rejected updates, %u rebindings, "
+  printf("%s: %u fresh definitions matched, 2 rejected updates, %u rebindings, "
          "%u replayed comparisons, zero ordinary dependent rechecks\n",
-         matched,reuse.rebindings,reuse.replays);
+         example->name,matched,reuse.rebindings,reuse.replays);
   return 0;
 }

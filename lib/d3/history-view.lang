@@ -1,0 +1,36 @@
+-- A finite observer on the full quotient. Use the covering inverse
+-- for a constant patch at every key. Only this key is observed.
+def atHistory : (V : Type 0) -> Model V -> K -> Hist V -> Option Flag :=
+  fun V d k z => patchTag V k (normal V (first d) (first (second d)) z)
+def finiteHistory : (V : Type 0) -> Model V -> K -> Observer (Hist V) :=
+  fun V d k => watches (Hist V) (Option Flag) (atHistory V d k)
+def makeHistory : (V : Type 0) -> Model V -> Option Flag -> Hist V :=
+  fun V d z => realize V (witness (second (second (second d)))) (fun k => tagEdit V (first d) z)
+def readTagEdit : (V : Type 0) -> (v : V) -> (z : Option Flag) ->
+  Path (Option Flag) (editTag V (tagEdit V v z)) z :=
+  fun V v z => caseInd (Option Flag)
+    (fun x => Path (Option Flag) (editTag V (tagEdit V v x)) x)
+    refl (fun b => caseInd Flag (fun a =>
+      Path (Option Flag) (editTag V (tagEdit V v (some a))) (some a)) refl refl b) z
+def historySection : (V : Type 0) -> (d : Model V) -> (k : K) -> (z : Option Flag) ->
+  Path (Option Flag) (atHistory V d k (makeHistory V d z)) z :=
+  fun V d k z => chain (Option Flag) (atHistory V d k (makeHistory V d z))
+    (editTag V (tagEdit V (first d) z)) z
+    (fun i => patchTag V k
+      (section V (first d) (first (second d)) (first (second (second d)))
+        (witness (second (second (second d)))) (payload (second (second (second d))))
+        (fun x => tagEdit V (first d) z) @ i))
+    (readTagEdit V (first d) z)
+def historyCertificate : (V : Type 0) -> (d : Model V) -> (k : K) ->
+  Certified (Hist V) (finiteHistory V d k) :=
+  fun V d k => covered (Hist V) (Option Flag) (atHistory V d k)
+    (makeHistory V d) (historySection V d k) threeEdits
+
+-- Even a one-key batch can carry an arbitrary list of bytes.
+def singleWrite : Bytes -> Patch Bytes :=
+  fun xs => norm Bytes (cons (Put Bytes emptyKey xs) nil)
+def payloadAt : Patch Bytes -> Bytes :=
+  fun p => option nil (fun xs => xs) (act Bytes (p emptyKey) none)
+def readFull : (s : IsSet Bytes) -> (xs : Bytes) ->
+  Path Bytes (payloadAt (normal Bytes nil s (histPack Bytes (cons (Put Bytes emptyKey xs) nil)))) xs :=
+  fun s xs => refl

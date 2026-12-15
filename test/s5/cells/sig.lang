@@ -1,0 +1,11 @@
+def edge : (C E : Type 0) -> (l r : E -> C) -> (B : C -> Type 0) ->
+  (a : (e : E) -> Path (Type 0) (B (l e)) (B (r e))) -> (e : E) -> (i : I) ->
+  Path (Type 0) (Pos (present C E l r B a) (link (Coeq E C l r) e @ i)) (a e @ i) :=
+  fun C E l r B a e i => refl
+def split : CellSig := present Flag Unit (fun u => flagYes) (fun u => flagNo)
+  (fun b => Flag) (fun u => refl)
+def makeBranch : Shape split -> FreeCells split Flag :=
+  fun b => request split Flag b (fun a => pureCell split Flag flagYes)
+def moveBranch : Path (FreeCells split Flag)
+  (makeBranch (classOf (Shape split) flagYes)) (makeBranch (classOf (Shape split) flagNo)) :=
+  fun i => makeBranch (link (Shape split) unit @ i)

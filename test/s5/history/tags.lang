@@ -1,0 +1,16 @@
+def mapTags : (V : Type 0) -> (k : K) ->
+  FiniteHom (Patch V) (Option Flag) (patchMonoid V) tagMonoid (patchTag V k) := tagHom
+def mapHistory : (V : Type 0) -> (k : K) ->
+  FiniteHom (Batch V) (Option Flag) (batchMonoid V) tagMonoid (historyTag V k) := historyHom
+def rightWatch : (V : Type 0) -> (k : K) -> (p : Patch V) -> (m : State V) ->
+  Path Flag (presence V (apply V p m k)) (useTag (patchTag V k p) (presence V (m k))) :=
+  presenceAction
+def allThree : (x y : Option Flag) -> Together (Option Flag) tagMonoid blankTests x y ->
+  Path (Option Flag) x y := recoverContext
+def differs : Path (Prod (Prod Flag Flag) (Prod Flag Flag))
+  (pair (pair (blank none) (blank (some flagNo)))
+    (pair (blank (context (Option Flag) tagMonoid (pair (some flagYes) none) none))
+      (blank (context (Option Flag) tagMonoid (pair (some flagYes) none) (some flagNo)))))
+  (pair (pair flagNo flagNo) (pair flagYes flagNo)) := refl
+def unequal : Together (Option Flag) tagMonoid blankTests none (some flagNo) -> Yes flagNo :=
+  putSeparates

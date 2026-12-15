@@ -1,0 +1,16 @@
+def stablePath : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) ->
+  (R : Rel (Nodes S X m)) -> StableSteps S X m R ->
+  (w : List (Shape S)) -> (x y : Nodes S X m) -> R x y ->
+  Path (Reply S X) (behavior S X m x w) (behavior S X m y w) := machineWords
+def everyBounded : (S : CellSig) -> (a : DualData S) ->
+  (d : Monoid (NodeD S a)) -> (m : Monoid (Summary (NodeD S a) (dObs S a))) ->
+  FiniteHom (NodeD S a) (Summary (NodeD S a) (dObs S a)) d m
+    (summary (NodeD S a) (dObs S a)) ->
+  (s : IsSet (Reply S (Label S a))) -> (x y : NodeD S a) -> dRel S a x y ->
+  (p : Tw (NodeD S a)) -> (u : List Unit) -> (q : Demand S u) ->
+  Path (Reply S (Label S a))
+    (bounded S (Label S a) u (behave S a (context (NodeD S a) d p x)) q)
+    (bounded S (Label S a) u (behave S a (context (NodeD S a) d p y)) q) :=
+  fun S a d m h s x y e p u q => contextualDual S a d m h s x y e p (pack u q)
+def acrossToggle : Together Bits bitMonoid toggleTests (pair flagNo flagYes) (pair flagNo flagNo) :=
+  sameEveryWord

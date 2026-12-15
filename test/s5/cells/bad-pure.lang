@@ -1,0 +1,4 @@
+def S : CellSig := pack Unit (fun u => Flag)
+def bad : Path (FreeCells S Flag)
+  (substitute S Flag Flag (fun b => pureCell S Flag flagNo) (pureCell S Flag flagYes))
+  (pureCell S Flag flagYes) := refl

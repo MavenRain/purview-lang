@@ -1,0 +1,39 @@
+-- The relation ranges over all logical maps of this mode. Its
+-- quotient sees neither the payload decoder nor a world transition.
+def Hist_h : Mode -> Type 0 := fun h => Quot (Batch_h h) (SameAction_h h)
+def pack_h : (h : Mode) -> Batch_h h -> Hist_h h :=
+  fun h => inject (Batch_h h) (SameAction_h h)
+def glue_h : (h : Mode) -> (xs ys : Batch_h h) -> SameAction_h h xs ys ->
+  Path (Hist_h h) (pack_h h xs) (pack_h h ys) :=
+  fun h => identify (Batch_h h) (SameAction_h h)
+def trunc_h : (h : Mode) -> IsSet (Hist_h h) :=
+  fun h => quotSet (Batch_h h) (SameAction_h h)
+def normal_h : (h : Mode) -> IsSet Bytes -> Hist_h h -> Patch_h h :=
+  fun h s => descend (Batch_h h) (SameAction_h h) (Patch_h h)
+    (patchSet_h h (valueSet_h s h)) (norm_h h) (reflectBatch_h h (probe_h h))
+def packGlue_h : (h : Mode) -> (s : IsSet Bytes) -> (xs ys : Batch_h h) ->
+  (a : SameAction_h h xs ys) -> (i : I) -> Path (Prod (Patch_h h) (Patch_h h))
+    (pair (normal_h h s (pack_h h xs)) (normal_h h s (glue_h h xs ys a @ i)))
+    (pair (norm_h h xs) (reflectBatch_h h (probe_h h) xs ys a @ i)) :=
+  fun h s xs ys a i => refl
+def normalTrunc_h : (h : Mode) -> (s : IsSet Bytes) -> (x y : Hist_h h) ->
+  (p q : Path (Hist_h h) x y) -> (i j : I) -> Path (Patch_h h)
+    (normal_h h s (trunc_h h x y p q @ i @ j))
+    (patchSet_h h (valueSet_h s h) (normal_h h s x) (normal_h h s y)
+      (fun r => normal_h h s (p @ r)) (fun r => normal_h h s (q @ r)) @ i @ j) :=
+  fun h s x y p q i j => refl
+
+def realize_h : (h : Mode) -> List (K_h h) -> Patch_h h -> Hist_h h :=
+  fun h ks p => pack_h h (emit_h h ks p)
+def section_h : (h : Mode) -> (s : IsSet Bytes) -> ByteReflect ->
+  (ks : List (K_h h)) -> Cover_h h ks -> (p : Patch_h h) ->
+  Path (Patch_h h) (normal_h h s (realize_h h ks p)) p :=
+  fun h s d => normEmit_h d h
+def roundtrip_h : (h : Mode) -> (s : IsSet Bytes) -> ByteReflect ->
+  (ks : List (K_h h)) -> Cover_h h ks -> (z : Hist_h h) ->
+  Path (Hist_h h) (realize_h h ks (normal_h h s z)) z :=
+  fun h s d ks c => quotInd (Batch_h h) (SameAction_h h)
+    (fun z => Path (Hist_h h) (realize_h h ks (normal_h h s z)) z)
+    (fun z => trunc_h h (realize_h h ks (normal_h h s z)) z)
+    (fun xs => glue_h h (emit_h h ks (norm_h h xs)) xs
+      (preserve_h h (emit_h h ks (norm_h h xs)) xs (section_h h s d ks c (norm_h h xs))))

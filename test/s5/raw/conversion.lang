@@ -1,0 +1,12 @@
+-- The common head can discard a nonconvertible argument, even in
+-- a telescope where its arithmetic safety premise is impossible.
+def discard : Nat -> Type 0 := fun n => Flag
+def ignore : (h : AddFits 18446744073709551615 1) ->
+  Path (Type 0) (discard (natAdd 18446744073709551615 1 h)) (discard 0) :=
+  fun h => refl
+def constant : (A : Type 0) -> A -> Type 0 := fun A x => Unit
+def differentDomains : Path (Type 0) (constant Flag flagYes) (constant Nat 0) := refl
+def binding : (A : Type 0) -> A -> Type 0 := fun A x => Path A x x
+def throughAliases : (A : Type 0) -> (f : Flag -> A) ->
+  Path (Type 0) (binding (Flag -> A) (fun b => f b)) (binding (Flag -> A) f) :=
+  fun A f => refl

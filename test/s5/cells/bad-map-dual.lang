@@ -1,0 +1,3 @@
+def wrongAnswer : Path Flag
+  (respond buttons Flag (mapDual buttons Flag Flag invert
+    (behave buttons toggleData (pair flagYes flagYes))) flagNo) flagYes := refl

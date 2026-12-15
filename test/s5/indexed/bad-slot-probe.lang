@@ -1,0 +1,2 @@
+def emptySlot : (a b : Digest) ->
+  Path Bytes (witness (probe_h Ethereum (slotKey a b))) nil := fun a b => refl

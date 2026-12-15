@@ -1,0 +1,2 @@
+def wrongType : IsSet Bytes -> (a : Digest) -> IsSet Slot :=
+  fun d a => valueSet_h d Ethereum (accountKey a)

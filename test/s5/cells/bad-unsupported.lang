@@ -1,0 +1,3 @@
+def wrong : Observed (Prod Flag Flag) watchFirst firstProof -> Flag :=
+  observeElim (Prod Flag Flag) watchFirst firstProof Flag flagSet
+    (fun p => second p) (fun p q h => refl)

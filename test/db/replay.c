@@ -150,6 +150,49 @@ static void repeat_traces(Profile *p) {
   puts("traces: 32 identical saves after 16384 unrelated nodes within 1 MiB");
 }
 
+/* Every entry starts with the same price definition. Compare both
+   outcomes with a separate parse and check, including all active hashes. */
+static void cell_replay(Profile *p) {
+  const struct { const char *source, *code; } cases[]={
+    {"def familyAt : Nat -> Type 0 := fun n => Free (Fin price) (fun c => Fin n) Nat\n"
+     "def compareName : Path (Type 0) (familyAt price) (familyAt 19) := refl","TYPE_REFL"},
+    {"def named : Unit -> Nat := fun u => price\n"
+     "def familyAt : Nat -> Type 0 := fun n => Free (Fin price) (fun c => Fin n) Nat\n"
+     "def compareCall : Path (Type 0) (familyAt (named unit)) (familyAt 19) := refl","TYPE_REFL"},
+    {"def T := Free Flag (fun b => Fin price) Nat\n"
+     "def x := fork T flagYes (fun (u : Fin 19) => leaf T (finValue u))","TYPE_MISMATCH"},
+    {"def T := flagIf (natEq price 19) (Free Unit (fun b => Unit) Nat) Flag\n"
+     "def l := leaf T 19","DB_TYPE_CHANGE"},
+    {"def law : (C : Type 0) -> (B : C -> Type 0) -> "
+     "Path (Free C B Nat) (leaf (Free C B Nat) price) (leaf (Free C B Nat) 19) :="
+     " fun C B => refl","TYPE_REFL"},
+    {"def T := Free (Fin price) (fun x => Unit) Nat\n"
+     "def tree := fork T 18 (fun u => leaf T price)\n"
+     "def law : Path Nat"
+     " (freeInd T (fun x => Nat) (fun n => n) (fun b f ih => ih unit) tree) 19 := refl",
+     "TYPE_REFL"},
+    {"def T := Free (Fin price) (fun c => Unit) Nat\n"
+     "def proof := freeInd T (fun x => Path Nat price 19)"
+     " (fun n => refl) (fun c f ih => ih unit) (leaf T 0)","TYPE_REFL"},
+    {"def T := Free Unit (fun b => Unit) (Fin price)\n"
+     "def law : (t : T) -> Path Nat"
+     " (freeInd T (fun x => Nat) (fun n => 0) (fun b f ih => price) t)"
+     " (freeInd T (fun x => Nat) (fun n => 0) (fun b f ih => 19) t) := fun t => refl",
+     "TYPE_REFL"},
+    {"def T := Free Unit (fun b => Unit) (Fin price)\n"
+     "def dead := freeInd T (fun t => Nat) (fun n => 0)"
+     " (fun b f ih => natAdd price 18446744073709551596 fits) (leaf T 0)","REFUSE_TRAP"},
+    {"def T := Free Unit (fun b => Fin price) Nat\n"
+     "def mixed : (d : D 1) -> (i : I) -> T := fun d i => fork T unit (fun u =>"
+     " leaf T (hcomp Nat (on (both (d1 d 0) (at0 i)) (fun r => price) emptySys) 19))",
+     "HCOMP_CAP"}
+  };
+  for (size_t i=0; i<sizeof cases/sizeof *cases; i++) {
+    compare(p,cases[i].source,"natAdd 10 9 fits",NULL);
+    compare(p,cases[i].source,"20",cases[i].code);
+  }
+}
+
 int main(void) {
   Kernel k;
   init(&k);
@@ -202,6 +245,8 @@ int main(void) {
   compare(&p,alias,"natAdd 10 9 fits",NULL);
   compare(&p,alias,"20","DB_TYPE_CHANGE");
   puts("replay: 34 fresh comparisons across saved derivations, zero ordinary dependent checks");
+  cell_replay(&p);
+  puts("cells: 20 fresh comparisons across saved derivations, zero ordinary dependent checks");
   arena_release(&k.arena);
   return 0;
 }

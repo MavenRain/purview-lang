@@ -254,6 +254,23 @@ static void read_node(Input *in, size_t owner, size_t total, unsigned char *edge
   if (tag==PI || tag==SIG || tag==ABS || tag==LAM)
     require(k,x->a[1]->tag==variable_sort(x->a[0]->tag) &&
             (tag!=ABS || x->a[1]->tag==PVAR));
+  if (tag==LEAF || tag==FORK || tag==FREE_IND)
+    require(k,x->a[0]->tag==FREE_TREE);
+  if (tag==CLASS_OF || tag==LINK || tag==COEQ_IND)
+    require(k,x->a[0]->tag==COEQ);
+  if (tag==INTRO || tag==UNGLUE)
+    require(k,x->a[0]->tag==GLUE);
+  if (tag==AT)
+    require(k,x->a[2]->tag==PATH);
+  if (tag==EITHER)
+    require(k,x->a[3]->tag==SUM);
+  if (tag==OPT)
+    require(k,x->a[3]->tag==OPTION);
+  if (tag==GLUE) {
+    N *s=x->a[1];
+    for (; s->tag==ARM; s=s->a[2]) require(k,s->a[1]->tag==VIA);
+    require(k,s->tag==NO_ARMS);
+  }
   in->node[++in->n]=x;
   in->depth[in->n]=depth;
 }

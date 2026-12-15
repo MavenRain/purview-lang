@@ -1,0 +1,2 @@
+def skip : (S : CellSig) -> (X : Type 0) -> (o : Observer (FreeCells S X)) ->
+  Certified (FreeCells S X) o -> FreeData S := fun S X o d => pack X (pack o d)

@@ -1,0 +1,3 @@
+def sent : FreeCells buttons Flag := request buttons Flag flagYes (pureCell buttons Flag)
+def starts : Dual buttons Flag := behavior buttons Flag toggleMachine (pair flagNo flagYes)
+def wrongReply : Path Flag (first (play buttons Flag Flag sent starts)) flagNo := refl

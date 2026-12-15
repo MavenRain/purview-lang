@@ -1,0 +1,4 @@
+-- The old children still have leaf type X.
+def substitute : (S : CellSig) -> (X Y : Type 0) -> (X -> FreeCells S Y) ->
+  FreeCells S X -> FreeCells S Y :=
+  fun S X Y f => cellInd S X (fun t => FreeCells S Y) f (fun c k ih => request S Y c k)

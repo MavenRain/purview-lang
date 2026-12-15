@@ -1,0 +1,1 @@
+def tooLongForLength : Yes (within (cons 0 nil) nil) := exactFits nil (cons 0 nil) refl

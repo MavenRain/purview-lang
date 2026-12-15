@@ -1,0 +1,2 @@
+def invalid : Monoid Flag := pack flagYes (pack (fun a b => a)
+  (pair (fun x => refl) (fun x y z => refl)))

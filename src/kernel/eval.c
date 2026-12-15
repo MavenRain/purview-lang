@@ -15,7 +15,8 @@ const char *tag_name(int tag) {
     "bot","top","at0","at1","d0","d1","both","union","emptySys","on","hcomp","transp",
     "Glue","via","glue","unglue",
     "Coeq","classOf","link","coeqInd","Trunc","inc","squash","truncInd",
-    "SetTrunc","setInc","squash2","setInd","List","nil","cons","listInd","caseInd"
+    "SetTrunc","setInc","squash2","setInd","List","nil","cons","listInd","caseInd",
+    "Free","leaf","fork","freeInd"
   };
   return names[tag];
 }
@@ -205,6 +206,21 @@ static N *step(Kernel *k, N *x) {
       return app_typed(k,x->a[a->tag == INL ? 2 : 3],a->a[0],t->a[a->tag == INR]);
     break;
   }
+  case FREE_IND: {
+    N *t = x->a[0], *p = x->a[1], *l = x->a[2], *n = x->a[3];
+    a = whnf(k,x->a[4]);
+    if (a->tag == LEAF) return app_typed(k,l,a->a[1],t->a[2]);
+    if (a->tag == FORK) {
+      N *c = a->a[1], *f = a->a[2];
+      N *pos = app_typed(k,t->a[1],c,t->a[0]);
+      N *b = node(k,VAR,0), *child = app_typed(k,f,b,pos);
+      N *ih = bind(k,LAM,pos,b,node(k,FREE_IND,5,t,p,l,n,child));
+      N *ih_type = bind(k,PI,pos,b,app_typed(k,p,child,t));
+      N *step = app_typed(k,app_typed(k,n,c,t->a[0]),f,arrow(k,pos,t));
+      return app_typed(k,step,ih,ih_type);
+    }
+    break;
+  }
   case LIST_IND:
     a = whnf(k,x->a[4]);
     if (a->tag == NIL) return x->a[2];
@@ -322,8 +338,68 @@ static int same_line(Kernel *k, N *a, N *b) {
   return same_motive(k,node(k,INTERVAL,0),a,b);
 }
 
+/* Stay within one beta batch and require every domain annotation. */
+static N *named_head(N *x) {
+  for (int n = 0; n < MAX_ARGS && x->tag == APP && x->count == 3; n++)
+    x = x->a[0];
+  return x->tag == REF ? x : NULL;
+}
+
+static N *alias_step(Kernel *k, N *x) {
+  N *r = beta(k,x);
+  record(k,EV_STEP,NULL,x,r,0);
+  return r;
+}
+
+static int names_term(Kernel *k, N *x, N *term) {
+  if (x->tag != REF) return 0;
+  Judgement def = k->defs[x->val].value;
+  if (!same_structure(k,def.x,term)) return 0;
+  record(k,EV_STEP,def.ty,x,def.x,0);
+  return 1;
+}
+
+static void mark_speculative(Kernel *k, Event *saved) {
+  for (Event *e = k->trace; e != saved; e = e->prev) e->speculative = 1;
+}
+
+/* A shared family can duplicate an argument at every use. Try typed
+   congruence on names, exact definitions and a few named beta steps.
+   General reduction here would force even discarded arithmetic. */
+static int same_alias(Kernel *k, N *a, N *b, int *left) {
+  if (same_structure(k,a,b)) return 1;
+  if (!*left || a->external != b->external) return 0;
+  --*left;
+  if (names_term(k,a,b) || names_term(k,b,a)) return 1;
+  N *x = named_head(a), *y = named_head(b);
+  if (x && y && x->val == y->val && a->tag == APP && b->tag == APP)
+    return same_alias(k,a->a[0],b->a[0],left) &&
+           same_alias(k,a->a[2],b->a[2],left) &&
+           same_alias(k,a->a[1],b->a[1],left);
+  if (x && a->tag == APP && k->defs[x->val].value.x->tag == LAM) {
+    Event *saved = k->trace;
+    if (same_alias(k,alias_step(k,a),b,left)) return 1;
+    mark_speculative(k,saved);
+  }
+  if (y && b->tag == APP && k->defs[y->val].value.x->tag == LAM) {
+    Event *saved = k->trace;
+    if (same_alias(k,a,alias_step(k,b),left)) return 1;
+    mark_speculative(k,saved);
+  }
+  return 0;
+}
+
 static int compare(Kernel *k, N *ty, N *a, N *b) {
   if (a == b || same_structure(k,a,b)) return 1;
+  if (a->tag == APP && b->tag == APP) {
+    N *x = named_head(a), *y = named_head(b);
+    int left = 2 * MAX_ARGS;
+    if (x && y && x->val == y->val) {
+      Event *saved = k->trace;
+      if (same_alias(k,a,b,&left)) return 1;
+      mark_speculative(k,saved);
+    }
+  }
   N *a0 = a, *b0 = b;
   a = whnf(k,a);
   b = whnf(k,b);
@@ -422,11 +498,24 @@ static int compare(Kernel *k, N *ty, N *a, N *b) {
     return same(k,t,a->a[1],b->a[1]) && same(k,t,a->a[2],b->a[2]) &&
            same(k,edge,a->a[3],b->a[3]) && same(k,edge,a->a[4],b->a[4]);
   }
-  if (a->tag == CASE_IND) {
+  if (a->tag == FREE_TREE)
+    return same(k,NULL,a->a[0],b->a[0]) &&
+           same_motive(k,a->a[0],a->a[1],b->a[1]) &&
+           same(k,NULL,a->a[2],b->a[2]);
+  if (a->tag == LEAF || a->tag == FORK) {
+    N *t = a->a[0];
+    if (!same(k,NULL,t,b->a[0])) return 0;
+    if (a->tag == LEAF) return same(k,t->a[2],a->a[1],b->a[1]);
+    if (!same(k,t->a[0],a->a[1],b->a[1])) return 0;
+    N *pos = app_typed(k,t->a[1],a->a[1],t->a[0]);
+    return same(k,arrow(k,pos,t),a->a[2],b->a[2]);
+  }
+  if (a->tag == CASE_IND || a->tag == FREE_IND) {
+    N *(*branch)(Kernel *, N *, N *, int) = a->tag == FREE_IND ? free_branch : case_branch;
     N *t = a->a[0], *p = a->a[1];
     return same(k,NULL,t,b->a[0]) && same_motive(k,t,p,b->a[1]) &&
-           same(k,case_branch(k,t,p,0),a->a[2],b->a[2]) &&
-           same(k,case_branch(k,t,p,1),a->a[3],b->a[3]) &&
+           same(k,branch(k,t,p,0),a->a[2],b->a[2]) &&
+           same(k,branch(k,t,p,1),a->a[3],b->a[3]) &&
            same(k,t,a->a[4],b->a[4]);
   }
   if (a->tag == LIST_IND) {

@@ -1,0 +1,7 @@
+def price := 19
+def Prices : Type 0 := Free Flag (fun c => Flag) Nat
+def branch : Prices := fork Prices flagNo (fun b => leaf Prices (flagIf b 23 price))
+def selectCost : Prices -> Nat := fun t => freeInd Prices (fun x => Nat)
+  (fun n => n) (fun c children costs => costs c) t
+def priceCheck : Path (Prod Nat Nat)
+  (pair (selectCost branch) (selectCost (leaf Prices price))) (pair 19 19) := refl

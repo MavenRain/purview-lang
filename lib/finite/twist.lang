@@ -1,0 +1,49 @@
+-- Multiplication reads from earlier to later. The two unit laws travel
+-- together, with the left unit in the first component.
+def Monoid : Type 0 -> Type 0 :=
+  fun M => Sigma (e : M) (Sigma (op : M -> M -> M)
+    (Prod ((x : M) -> Path (Prod M M) (pair (op e x) (op x e)) (pair x x))
+      ((x y z : M) -> Path M (op (op x y) z) (op x (op y z)))))
+def idM : (M : Type 0) -> Monoid M -> M := fun M d => witness d
+def times : (M : Type 0) -> Monoid M -> M -> M -> M :=
+  fun M d => witness (payload d)
+def mUnits : (M : Type 0) -> (d : Monoid M) -> (x : M) ->
+  Path (Prod M M)
+    (pair (times M d (idM M d) x) (times M d x (idM M d))) (pair x x) :=
+  fun M d => first (payload (payload d))
+def mAssoc : (M : Type 0) -> (d : Monoid M) -> (x y z : M) ->
+  Path M (times M d (times M d x y) z) (times M d x (times M d y z)) :=
+  fun M d => second (payload (payload d))
+def mBack : (M : Type 0) -> (d : Monoid M) -> (x y z : M) ->
+  Path M (times M d x (times M d y z)) (times M d (times M d x y) z) :=
+  fun M d x y z => backwards M (times M d (times M d x y) z)
+    (times M d x (times M d y z)) (mAssoc M d x y z)
+
+-- Earlier contexts compose in order. Later contexts compose oppositely.
+def Tw : Type 0 -> Type 0 := fun M => Prod M M
+def twiceM : (M : Type 0) -> Monoid M -> Tw M -> Tw M -> Tw M :=
+  fun M d p q => pair (times M d (first p) (first q)) (times M d (second q) (second p))
+def turn : (M : Type 0) -> Tw M -> Tw M := fun M p => pair (second p) (first p)
+def twist : (M : Type 0) -> Monoid M -> Monoid (Tw M) :=
+  fun M d => pack (pair (idM M d) (idM M d)) (pack (twiceM M d)
+    (pair (fun x i => pair
+      (pair (first (mUnits M d (first x) @ i)) (second (mUnits M d (second x) @ i)))
+      (pair (second (mUnits M d (first x) @ i)) (first (mUnits M d (second x) @ i))))
+      (fun p q r i => pair (mAssoc M d (first p) (first q) (first r) @ i)
+        (mBack M d (second r) (second q) (second p) @ i))))
+def reverseTw : (M : Type 0) -> (d : Monoid M) -> (p q : Tw M) ->
+  Path (Tw M) (turn M (twiceM M d p q)) (twiceM M d (turn M q) (turn M p)) :=
+  fun M d p q => refl
+def context : (M : Type 0) -> Monoid M -> Tw M -> M -> M :=
+  fun M d p x => times M d (times M d (first p) x) (second p)
+def contextUnit : (M : Type 0) -> (d : Monoid M) -> (x : M) ->
+  Path M (context M d (idM (Tw M) (twist M d)) x) x :=
+  fun M d x i => second (mUnits M d (first (mUnits M d x @ i)) @ i)
+def nested : (M : Type 0) -> (d : Monoid M) -> (p q : Tw M) -> (x : M) ->
+  Path M (context M d (twiceM M d p q) x) (context M d p (context M d q x)) :=
+  fun M d p q x (i : I) => hcomp M
+    (on (at0 i) (fun j => times M d (mBack M d (first p) (first q) x @ j)
+      (times M d (second q) (second p)))
+    (on (at1 i) (fun j => times M d
+      (mAssoc M d (first p) (times M d (first q) x) (second q) @ j) (second p)) emptySys))
+    (mBack M d (times M d (first p) (times M d (first q) x)) (second q) (second p) @ i)

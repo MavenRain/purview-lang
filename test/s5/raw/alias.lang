@@ -1,0 +1,12 @@
+-- Comparing two instances does not require visiting every leaf.
+def alias : Type 0 -> Type 0 := fun A => A
+def twice : Type 0 -> Type 0 := fun A => Prod A A
+def rows8 : Type 0 -> Type 0 := fun A => twice (twice (twice A))
+def rowBlock : Type 0 -> Type 0 := fun A => rows8 (rows8 (rows8 A))
+def grid : Type 0 -> Type 0 := fun A => rowBlock (rowBlock A)
+def shared : (A : Type 0) -> Path (Type 0) (grid A) (grid (alias A)) :=
+  fun A => refl
+def closed : Type 0 := alias Flag
+def closedFamily : Path (Prod (Type 0) (Type 0))
+  (pair (grid closed) (grid (alias Flag)))
+  (pair (grid (alias Flag)) (grid closed)) := refl

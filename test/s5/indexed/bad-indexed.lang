@@ -1,0 +1,3 @@
+def absent : (h : Mode) -> (p q : Patch_h h) ->
+  ((m : State_h h) -> Path (State_h h) (apply_h h p m) (apply_h h q m)) ->
+  Path (Patch_h h) p q := fun h => reflect_h h (fun k => nil)

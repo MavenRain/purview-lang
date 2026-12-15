@@ -1,0 +1,2 @@
+def stream : CellSig := pack Flag (fun c => Flag)
+def tooLong : Demand stream (cons unit nil) := pack (cons flagYes (cons flagNo nil)) refl

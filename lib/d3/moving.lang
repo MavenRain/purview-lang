@@ -1,0 +1,34 @@
+-- The finite list covers keys. Values can still be infinite.
+def Cover : Type 0 := Sigma (ks : List K) (KeyCover ks)
+def Model : Type 0 -> Type 0 :=
+  fun V => Prod V (Prod (IsSet V) (Prod ByteReflect Cover))
+def equiv : (V : Type 0) -> Model V -> Equiv (Hist V) (Patch V) :=
+  fun V d => change (Hist V) (Patch V) (patchSet V (first d) (first (second d)))
+    (normal V (first d) (first (second d))) (realize V (witness (second (second (second d)))))
+    (section V (first d) (first (second d)) (first (second (second d)))
+      (witness (second (second (second d)))) (payload (second (second (second d)))))
+    (roundtrip V (first d) (first (second d)) (first (second (second d)))
+      (witness (second (second (second d)))) (payload (second (second (second d)))))
+def u : (V : Type 0) -> Model V -> Path (Type 0) (Hist V) (Patch V) :=
+  fun V d => ua (Hist V) (Patch V) (equiv V d)
+def moveHist : (V : Type 0) -> (d : Model V) -> (z : Hist V) ->
+  Path (Patch V) (transp (fun i => u V d @ i) bot z) (normal V (first d) (first (second d)) z) :=
+  fun V d => uaBeta (Hist V) (Patch V) (equiv V d)
+def alongHist : (V : Type 0) -> (d : Model V) -> (z : Hist V) ->
+  PathP (fun i => u V d @ i) z (normal V (first d) (first (second d)) z) :=
+  fun V d => along (Hist V) (Patch V) (equiv V d)
+def runHist : (V : Type 0) -> Model V -> Hist V -> State V -> State V :=
+  fun V d z => apply V (normal V (first d) (first (second d)) z)
+def actionPath : (V : Type 0) -> (d : Model V) ->
+  PathP (fun i => (u V d @ i) -> State V -> State V) (runHist V d) (apply V) :=
+  fun V d (i : I) z => apply V (uaOut (Hist V) (Patch V) (equiv V d) i z)
+def actionComputes : (V : Type 0) -> (d : Model V) -> (z : Hist V) -> (i : I) ->
+  Path (State V -> State V) ((actionPath V d @ i) (alongHist V d z @ i)) (runHist V d z) :=
+  fun V d z i => refl
+def actionFaces : (V : Type 0) -> (d : Model V) -> (z : Hist V) ->
+  Path (Prod (Prod (Hist V) (Patch V)) (Prod (Hist V -> State V -> State V)
+    (Patch V -> State V -> State V)))
+    (pair (pair (alongHist V d z @ i0) (alongHist V d z @ i1))
+      (pair (actionPath V d @ i0) (actionPath V d @ i1)))
+    (pair (pair z (normal V (first d) (first (second d)) z)) (pair (runHist V d) (apply V))) :=
+  fun V d z => refl

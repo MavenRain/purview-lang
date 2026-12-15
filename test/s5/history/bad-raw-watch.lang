@@ -1,0 +1,4 @@
+def tooLarge : (V W J : Type 0) -> (key : J -> K) -> (f : V -> W) ->
+  (s : IsSet (Cell W)) -> Finite (Watched J W) ->
+  Certified (Patch V) (patchObserver V W J key f (Watched J W) s) :=
+  fun V W J key f s d => patchCertificate V W J key f (Watched J W) s d

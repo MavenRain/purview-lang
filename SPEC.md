@@ -28,8 +28,10 @@ remains isolated under `make kit` (`build/kit/build/langc`), where
 unchecked addition still traps. The S3 program database (`src/db/`)
 stores checked definitions and replays obligations. S4 adds dependent
 case analysis and [a checked guest library](docs/VIEWS.md) for D1, D2
-and the two mode families. Purview target executables, execution proofs
-and authenticated stores remain open.
+and the two mode families. [S5](docs/CELLS.md) adds free trees and
+checks the dual, finite observational quotients and D3 histories.
+Purview target executables, execution proofs and authenticated
+stores remain open.
 
 ## 2. Programs
 
@@ -115,8 +117,15 @@ and any equations. Check positivity, universe levels, boundary
 coherence and the induction principle before admitting it. Use a free
 cell monad with unit and substitution, and a productive dual with
 counit and coextension. Require the unit and associative laws and the
-dual laws. This is a kernel design for S5. Proving the rules for each
-admitted signature is still required.
+dual laws. S5 admits the [strictly positive tree scheme](docs/INTERVALS.md#free-trees)
+`Free C B X` with constructors `leaf` and `fork` and dependent
+elimination by `freeInd`. The levels of the shape type, arity family
+fibers and leaf type are at most 1. Their maximum is the level of
+the tree. A small `CellSig` can present equations by shape paths
+with coherent arity transport. Free substitution and dual coextension
+are checked for every such signature. The dual answers finite words
+of requests. Its depth bound covers advances. R1 also requires bounds
+on the actual execution of the entry.
 
 Make the observer, signature and evidence parameters of a first-class
 type constructor. An observer may take `key : J -> K` and
@@ -147,8 +156,9 @@ type constructor. An observer may take `key : J -> K` and
 
 For D3, lift classification over both options, preserving absence,
 deletion and keep. With `n = |J|` and `d = |W|` the upper bounds are
-`(1+d)^n` states and `(2+d)^n` edits across the watches. Duplicate
-watches share a value. Unused classes add no inhabitants. Two watches
+`(1+d)^n` states and `(2+d)^n` edits across the watches. The checked
+[injections](lib/d3/bounds.lang) use one coordinate per watch index.
+Duplicate watches share a value. Unused classes add no inhabitants. Two watches
 of the same key and two classes with only one reachable give 2 states
 and 3 patches, below 9 and 16. A preceding put separates keep from
 deletion. Never infer a new watched value, full root, rebase outcome
@@ -156,10 +166,24 @@ or commit right from this summary.
 
 Full `Hist` (D3) is a separate set quotient. Finite keys allow
 enumeration for its inverse. One key with arbitrary byte strings
-already allows infinitely many patches. Keep the general proofs
+already allows infinitely many patches. The checked [escape from a
+finite table](lib/d3/infinite.lang) proves this for patches and,
+given byte-list setness, for histories and lossless observers.
+Keep the general proofs
 over an inhabited set `V` and add mode-indexed families alongside
 them from S4. A family of values depending on a key needs the
 corresponding witnesses per key when using reflection.
+
+The [S5 library](docs/CELLS.md#the-finite-former) takes the projection
+route. `Observed A o d` is the local set quotient by the projection
+kernel with `d : Certified A o`. It needs an exact finite image even
+when a finite monoid is available. `FiniteFree S a` also checks
+requests and substitution. `FiniteDual S a` uses a carrier closed
+under every advance. It requires agreement on replies and successors
+and relates equal behaviors. A coextension must be realized in the
+target carrier. A `Monitor` pairs exact images for a patch and a
+state with proofs for both binary operations. No global truncation,
+implicit representative elimination or extra conversion rule follows.
 
 ## 5. Core types
 
@@ -219,6 +243,15 @@ The finite alphabet check and the hand argument from word semantics
 are separate from these quantified paths. The patch proofs quantify
 over arbitrary small value types. They need no chosen value or setness
 witness. Reflection of action in D3 uses the inhabited-set model.
+
+[Indexed D3](docs/CELLS.md#histories-for-each-mode) takes successful
+logical batches of type `List (Op_h h)`. The probes supply one
+logical value per key. Concrete covers and setness follow from
+`ByteRefl`, `ByteReflect` and `AlphabetCovers alphabet`. Point
+operations compare full keys. Prefixes can be shorter than those
+keys. The classifier at a watch can depend on its key. In both
+presentations the observed moving action agrees with the projected
+patch throughout the interval.
 
 | Source | Operation and type | Rule and required check |
 |---|---|---|
@@ -551,10 +584,12 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   reduction, strong normalization, confluence and formal presheaf
   soundness for mixed Kan faces remain unmechanized.
 - **O2, S4 and S5.** S4 checks mode-indexed keys, key round trips,
-  logical and payload observations and patch laws. S5 still owes
-  positivity, induction, productivity, duality, quotient elimination,
-  observer laws and finite image certificates. A finite signature alone
-  is insufficient.
+  logical and payload observations and patch laws. S5 checks
+  [positive containers and their laws](docs/CELLS.md), productive
+  observations, quotient elimination and finite image certificates.
+  An instance needs the specified evidence for its actual observer.
+  A finite signature alone is insufficient. General recursive
+  equations and arbitrary inductive declarations are outside the scheme.
 - **O3, S2, S6, S9 and S10. Probe-forced.** Overflow traps only in the
   isolated S1 comparison kit (`make kit`). S2 `build/langc` enforces
   bounded scalar R1 refusals (`REFUSE_TRAP`, checked arithmetic and
@@ -565,7 +600,12 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   open.
 - **O4, S4 to S8.** [Views and patches](docs/VIEWS.md) records the
   checked D1 and D2 laws, byte premises and finite observations.
-  Complete D3 to D8 as applicable, including canonical
+  [D3](docs/CELLS.md#full-histories) now checks both directions of
+  history equality, realization for a covering enumeration, the
+  moving action and finite observers. Both value presentations
+  have a checked history quotient and inverse. The full
+  quotient uses inhabited set values and explicit byte premises.
+  Complete D4 to D8 as applicable, including canonical
   encodings, exact coverage, logical rebase and command transitions.
   Justify binding and reconstruction separately. A concrete wire
   implementation, durable storage and Rust correspondence remain
@@ -575,7 +615,7 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   closure. [Tests](docs/VALIDATION.md) cover reader isolation,
   interruption, mixed file modes and portable export. The induction
   assumes faithful recording and sound kernel rules, including S4
-  dependent elimination. Mechanizing this
+  dependent elimination and S5 free induction and conversion. Mechanizing this
   correspondence and testing additional hosts remain open.
 - **O6, S11.** Supply parameters, constraints, target correspondence,
   quantum soundness and a quantum privacy simulator. Check actual
@@ -592,7 +632,8 @@ time ported the mixed cubical kernel, fixed HITs, S3 evidence hooks
 and bounded scalar R1 refusals (see [docs/VALIDATION.md](docs/VALIDATION.md)
 and [docs/INTERVALS.md](docs/INTERVALS.md)). S3 implemented the portable
 program database, checked transactions and snapshot queries. S4 adds
-view and patch laws and mode-indexed Ethereum types. See
+view and patch laws and mode-indexed Ethereum types. S5 adds
+cell signatures, productive duals, finite quotients and D3. See
 [the slice order](docs/PLAN.md#11-slices) for dependencies.
 
 | Requirement | Basis | Check before claiming support | Slice |

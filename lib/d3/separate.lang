@@ -1,0 +1,10 @@
+-- Testing only the empty map makes a real deletion invisible.
+def eraseEmpty : (V : Type 0) -> (b : Flag) -> Path (Cell V) none (flagIf b none none) :=
+  fun V b => caseInd Flag (fun a => Path (Cell V) none (flagIf a none none)) refl refl b
+def emptyAgrees : (V : Type 0) ->
+  Path (State V) (run V nil (empty V)) (run V (cons (Delete V emptyKey) nil) (empty V)) :=
+  fun V (i : I) k => eraseEmpty V (keyEq emptyKey k) @ i
+def filledSeparates : (V : Type 0) -> V ->
+  SameAction V nil (cons (Delete V emptyKey) nil) -> Yes flagNo :=
+  fun V v h => transp (fun i =>
+    Yes (option flagNo (fun x => flagYes) ((h (fun k => some v) @ i) emptyKey))) bot refl

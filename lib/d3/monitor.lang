@@ -1,0 +1,34 @@
+-- Two finite presentations and simultaneous congruence for their
+-- multiplication and action. Either input may change representatives.
+def Acts : (V : Type 0) -> Observer (Patch V) -> Observer (State V) -> Type 0 :=
+  fun V a b => Prod
+    ((p q x y : Patch V) -> Related (Patch V) a p q -> Related (Patch V) a x y ->
+      Related (Patch V) a (then V p x) (then V q y))
+    ((p q : Patch V) -> (m n : State V) -> Related (Patch V) a p q -> Related (State V) b m n ->
+      Related (State V) b (apply V p m) (apply V q n))
+def Monitor : Type 0 -> Type 1 :=
+  fun V => Sigma (a : Observer (Patch V)) (Sigma (b : Observer (State V))
+    (Prod (Certified (Patch V) a) (Prod (Certified (State V) b) (Acts V a b))))
+def editsOf : (V : Type 0) -> Monitor V -> Observer (Patch V) := fun V a => witness a
+def statesOf : (V : Type 0) -> Monitor V -> Observer (State V) := fun V a => witness (payload a)
+def editsOK : (V : Type 0) -> (a : Monitor V) -> Certified (Patch V) (editsOf V a) :=
+  fun V a => first (payload (payload a))
+def statesOK : (V : Type 0) -> (a : Monitor V) -> Certified (State V) (statesOf V a) :=
+  fun V a => first (second (payload (payload a)))
+def actsOK : (V : Type 0) -> (a : Monitor V) -> Acts V (editsOf V a) (statesOf V a) :=
+  fun V a => second (second (payload (payload a)))
+def PatchClass : (V : Type 0) -> Monitor V -> Type 0 :=
+  fun V a => Observed (Patch V) (editsOf V a) (editsOK V a)
+def StateClass : (V : Type 0) -> Monitor V -> Type 0 :=
+  fun V a => Observed (State V) (statesOf V a) (statesOK V a)
+def seePatch : (V : Type 0) -> (a : Monitor V) -> Patch V -> PatchClass V a :=
+  fun V a => record (Patch V) (editsOf V a) (editsOK V a)
+def seeState : (V : Type 0) -> (a : Monitor V) -> State V -> StateClass V a :=
+  fun V a => record (State V) (statesOf V a) (statesOK V a)
+def pickPatch : (V : Type 0) -> (a : Monitor V) -> PatchClass V a -> Patch V :=
+  fun V a => choose (Patch V) (editsOf V a) (editsOK V a)
+def pickState : (V : Type 0) -> (a : Monitor V) -> StateClass V a -> State V :=
+  fun V a => choose (State V) (statesOf V a) (statesOK V a)
+def readWatch : (V : Type 0) -> (a : Monitor V) -> (t : Query (State V) (tests (State V) (statesOf V a))) ->
+  StateClass V a -> Answer (State V) (tests (State V) (statesOf V a)) t :=
+  fun V a => readAt (State V) (statesOf V a) (statesOK V a)

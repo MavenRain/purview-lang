@@ -1,0 +1,36 @@
+-- A watch need not be injective. The classifier need not be onto.
+def Seen : Type 0 -> Type 0 -> Type 0 := fun J W => J -> Cell W
+def Watched : Type 0 -> Type 0 -> Type 0 := fun J W => J -> Edit W
+def liftCell : (V W : Type 0) -> (V -> W) -> Cell V -> Cell W :=
+  fun V W f x => option none (fun v => some (f v)) x
+def liftEdit : (V W : Type 0) -> (V -> W) -> Edit V -> Edit W :=
+  fun V W f e => option (keep W) (fun c => set W (liftCell V W f c)) e
+def view : (V W J : Type 0) -> (J -> K) -> (V -> W) -> State V -> Seen J W :=
+  fun V W J key f m j => liftCell V W f (m (key j))
+def project : (V W J : Type 0) -> (J -> K) -> (V -> W) -> Patch V -> Watched J W :=
+  fun V W J key f p j => liftEdit V W f (p (key j))
+def observedThen : (J W : Type 0) -> Watched J W -> Watched J W -> Watched J W :=
+  fun J W p q j => later W (p j) (q j)
+def observedApply : (J W : Type 0) -> Watched J W -> Seen J W -> Seen J W :=
+  fun J W p m j => act W (p j) (m j)
+def liftStep : (V W : Type 0) -> (f : V -> W) -> (p q : Edit V) -> (c : Cell V) ->
+  Path (Prod (Edit W) (Cell W))
+    (pair (liftEdit V W f (later V p q)) (liftCell V W f (act V q c)))
+    (pair (later W (liftEdit V W f p) (liftEdit V W f q))
+      (act W (liftEdit V W f q) (liftCell V W f c))) :=
+  fun V W f p q c => caseInd (Edit V) (fun e =>
+    Path (Prod (Edit W) (Cell W))
+      (pair (liftEdit V W f (later V p e)) (liftCell V W f (act V e c)))
+      (pair (later W (liftEdit V W f p) (liftEdit V W f e))
+        (act W (liftEdit V W f e) (liftCell V W f c))))
+    refl (fun x => refl) q
+def projection : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  (p q : Patch V) -> (m : State V) ->
+  Path (Prod (Watched J W) (Seen J W))
+    (pair (project V W J key classify (then V p q))
+      (view V W J key classify (apply V p m)))
+    (pair (observedThen J W (project V W J key classify p) (project V W J key classify q))
+      (observedApply J W (project V W J key classify p) (view V W J key classify m))) :=
+  fun V W J key f p q m i => pair
+    (fun j => first (liftStep V W f (p (key j)) (q (key j)) none @ i))
+    (fun j => second (liftStep V W f (keep V) (p (key j)) (m (key j)) @ i))

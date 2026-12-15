@@ -1,0 +1,2 @@
+def incoherent : (A : Type 0) -> (R : A -> A -> Type 0) -> IsSet A -> Quot A R -> A :=
+  fun A R s => descend A R A s (fun x => x) (fun x y a => refl)

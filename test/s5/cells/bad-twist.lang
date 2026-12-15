@@ -1,0 +1,3 @@
+def reversed : (M : Type 0) -> (d : Monoid M) -> (a b c e : M) ->
+  Path (Tw M) (times (Tw M) (twist M d) (pair a b) (pair c e))
+    (pair (times M d a c) (times M d b e)) := fun M d a b c e => refl

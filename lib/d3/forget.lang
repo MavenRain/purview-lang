@@ -1,0 +1,11 @@
+-- Both watches name the empty key. The classifier never uses flagNo.
+def twiceKey : Flag -> K := fun j => emptyKey
+def onlyClass : Flag -> Flag := fun b => flagYes
+def anotherKey : K := pack (cons 1 nil) refl
+def another : State Flag :=
+  apply Flag (atom Flag (Put Flag anotherKey flagYes)) (empty Flag)
+def separatesKey : Path (State Flag) (empty Flag) another -> Yes flagNo :=
+  fun h i => presence Flag ((h @ i) anotherKey)
+def forgotten : Path (Prod (Seen Flag Flag) (Cell Flag))
+  (pair (view Flag Flag Flag twiceKey onlyClass another) (another anotherKey))
+  (pair (view Flag Flag Flag twiceKey onlyClass (empty Flag)) (some flagYes)) := refl

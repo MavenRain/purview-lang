@@ -6,16 +6,6 @@ def mapList : (A B : Type 0) -> (A -> B) -> List A -> List B :=
   fun A B f => bindList A B (fun x => cons (f x) nil)
 def asList : (A : Type 0) -> Option A -> List A :=
   fun A o => option nil (fun x => cons x nil) o
-def orElse : Flag -> Flag -> Flag := fun a b => flagIf a flagYes b
-def any : (A : Type 0) -> (A -> Flag) -> List A -> Flag :=
-  fun A test xs => listInd A (fun ys => Flag) flagNo
-    (fun x tail ih => orElse (test x) ih) xs
-
-def orAssoc : (a b c : Flag) ->
-  Path Flag (orElse a (orElse b c)) (orElse (orElse a b) c) :=
-  fun a b c => caseInd Flag
-    (fun f => Path Flag (orElse f (orElse b c)) (orElse (orElse f b) c))
-    refl refl a
 def anyCat : (A : Type 0) -> (f : A -> Flag) -> (xs ys : List A) ->
   Path Flag (any A f (catList A xs ys)) (orElse (any A f xs) (any A f ys)) :=
   fun A f xs ys => listInd A

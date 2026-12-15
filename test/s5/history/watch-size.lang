@@ -1,0 +1,22 @@
+-- A cover suffices even when rows repeat.
+def tupleCover : (J X : Type 0) -> (eq : J -> J -> Flag) -> Decides J eq ->
+  (xs : List J) -> ((j : J) -> Yes (any J (eq j) xs)) -> (f g : J -> X) ->
+  Path (Power J X xs) (sampleRows J X xs f) (sampleRows J X xs g) ->
+  Path (J -> X) f g := samplesReflect
+def classUpperBounds : (V W J : Type 0) -> (d : Finite J) ->
+  (key : J -> K) -> (f : V -> W) -> (N M : Type 0) ->
+  Image (State V) (Seen J W) (view V W J key f) N ->
+  Image (Patch V) (Watched J W) (project V W J key f) M ->
+  Prod (Into N (Power J (Cell W) (rows J d)))
+    (Into M (Power J (Edit W) (rows J d))) := watchBounds
+def twoRows : Prod
+  (Into Flag (Prod (Cell Flag) (Prod (Cell Flag) Unit)))
+  (Into (Option Flag) (Prod (Edit Flag) (Prod (Edit Flag) Unit))) :=
+  watchBounds Flag Flag Flag twoFlags (fun j => emptyKey) (fun v => flagYes)
+    Flag (Option Flag) (presenceStates Flag flagYes Flag flagNo emptyKey)
+    (presencePatches Flag flagYes Flag flagNo emptyKey)
+def coordinates : Path
+  (Prod (Prod (Cell Flag) (Prod (Cell Flag) Unit)) (Prod (Edit Flag) (Prod (Edit Flag) Unit)))
+  (pair (witness (first twoRows) flagYes) (witness (second twoRows) (some flagNo)))
+  (pair (pair (some flagYes) (pair (some flagYes) unit))
+        (pair (some none) (pair (some none) unit))) := refl

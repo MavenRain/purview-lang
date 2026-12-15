@@ -1,0 +1,3 @@
+def bytesSet : ByteRefl -> ByteReflect -> IsSet Bytes :=
+  fun ref sound => decisionSet Bytes bytesEq
+    (pair (fun xs i => first (equalPrefix ref xs @ i)) (bytesReflect sound))

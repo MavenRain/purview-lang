@@ -1,0 +1,22 @@
+def suffix : (S : CellSig) -> (X : Type 0) -> Dual S X -> List (Shape S) -> Dual S X :=
+  fun S X d w v => d (catList (Shape S) w v)
+def coextend : (S : CellSig) -> (X Y : Type 0) -> (Dual S X -> Y) -> Dual S X -> Dual S Y :=
+  fun S X Y f d w => pair (f (suffix S X d w)) (second (d w))
+def coCounit : (S : CellSig) -> (X Y : Type 0) -> (f : Dual S X -> Y) -> (d : Dual S X) ->
+  Path Y (counit S Y (coextend S X Y f d)) (f d) :=
+  fun S X Y f d => refl
+def coUnit : (S : CellSig) -> (X : Type 0) -> (d : Dual S X) ->
+  Path (Dual S X) (coextend S X X (counit S X) d) d :=
+  fun S X d (i : I) w => pair (first (d (catRight (Shape S) w @ i))) (second (d w))
+def coAssoc : (S : CellSig) -> (X Y Z : Type 0) ->
+  (f : Dual S X -> Y) -> (g : Dual S Y -> Z) -> (d : Dual S X) ->
+  Path (Dual S Z) (coextend S Y Z g (coextend S X Y f d))
+    (coextend S X Z (fun w => g (coextend S X Y f w)) d) :=
+  fun S X Y Z f g d (i : I) w => pair
+    (g (fun v => pair (f (fun u => d (catAssoc (Shape S) w v u @ i)))
+      (second (d (catList (Shape S) w v))))) (second (d w))
+def coStep : (S : CellSig) -> (X Y : Type 0) -> (f : Dual S X -> Y) -> (d : Dual S X) ->
+  (c : Shape S) -> Path (Prod (Pos S c) (Dual S Y))
+    (pair (respond S Y (coextend S X Y f d) c) (advance S Y (coextend S X Y f d) c))
+    (pair (respond S X d c) (coextend S X Y f (advance S X d c))) :=
+  fun S X Y f d c => refl

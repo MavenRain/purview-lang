@@ -1,0 +1,3 @@
+def noChange : Path Flag
+  (qCounit buttons toggleData (qMapDual buttons toggleData toggleData invert flipMap startNode))
+  (qCounit buttons toggleData startNode) := refl

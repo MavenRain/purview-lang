@@ -1,0 +1,52 @@
+-- A complete list without duplicate rows, checked with its own equality.
+def Distinct : (J : Type 0) -> (J -> J -> Flag) -> List J -> Type 0 :=
+  fun J eq xs => listInd J (fun l => Type 0) Unit
+    (fun x tail ih => Prod (Path Flag (any J (eq x) tail) flagNo) ih) xs
+def Table : (J : Type 0) -> (J -> J -> Flag) -> List J -> Type 0 :=
+  fun J eq xs => Prod ((j : J) -> Yes (any J (eq j) xs)) (Distinct J eq xs)
+def Finite : Type 0 -> Type 0 :=
+  fun J => Sigma (eq : J -> J -> Flag)
+    (Prod (Decides J eq) (Sigma (xs : List J) (Table J eq xs)))
+def decide : (J : Type 0) -> Finite J -> J -> J -> Flag := fun J d => witness d
+def decision : (J : Type 0) -> (d : Finite J) -> Decides J (decide J d) :=
+  fun J d => first (payload d)
+def rows : (J : Type 0) -> Finite J -> List J :=
+  fun J d => witness (second (payload d))
+def listed : (J : Type 0) -> (d : Finite J) -> Table J (decide J d) (rows J d) :=
+  fun J d => payload (second (payload d))
+def finiteSet : (J : Type 0) -> Finite J -> IsSet J :=
+  fun J d => decisionSet J (decide J d) (decision J d)
+
+def twoFlags : Finite Flag :=
+  pack flagEq (pair flagDecision (pack (cons flagYes (cons flagNo nil))
+    (pair (fun b => caseInd Flag
+      (fun x => Yes (any Flag (flagEq x) (cons flagYes (cons flagNo nil)))) refl refl b)
+      (pair refl (pair refl unit)))))
+
+def optionEq : (J : Type 0) -> (J -> J -> Flag) -> Option J -> Option J -> Flag :=
+  fun J eq x y => option (option flagYes (fun b => flagNo) y)
+    (fun a => option flagNo (eq a) y) x
+def optionDecision : (J : Type 0) -> (eq : J -> J -> Flag) -> Decides J eq ->
+  Decides (Option J) (optionEq J eq) :=
+  fun J eq d => pair
+    (fun x => caseInd (Option J) (fun a => Yes (optionEq J eq a a)) refl (first d) x)
+    (fun x => caseInd (Option J)
+      (fun a => (y : Option J) -> Yes (optionEq J eq a y) -> Path (Option J) a y)
+      (fun y => caseInd (Option J)
+        (fun b => Yes (optionEq J eq none b) -> Path (Option J) none b)
+        (fun p => refl) (fun b => impossible (Path (Option J) none (some b))) y)
+      (fun a y => caseInd (Option J)
+        (fun b => Yes (optionEq J eq (some a) b) -> Path (Option J) (some a) b)
+        (impossible (Path (Option J) (some a) none))
+        (fun b p i => some (second d a b p @ i)) y) x)
+
+-- An edit of presence is either keep, delete or put.
+def editRows : List (Option Flag) := cons none (cons (some flagNo) (cons (some flagYes) nil))
+def threeEdits : Finite (Option Flag) :=
+  pack (optionEq Flag flagEq) (pair (optionDecision Flag flagEq flagDecision)
+    (pack editRows (pair
+      (fun x => caseInd (Option Flag)
+        (fun a => Yes (any (Option Flag) (optionEq Flag flagEq a) editRows))
+        refl (fun b => caseInd Flag
+          (fun a => Yes (any (Option Flag) (optionEq Flag flagEq (some a)) editRows))
+          refl refl b) x) (pair refl (pair refl (pair refl unit))))))

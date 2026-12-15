@@ -1,0 +1,3 @@
+def T := Free Flag (fun b => Unit) Nat
+def intact : (t : T) -> Path T t (leaf T 0) :=
+  fun t => freeInd T (fun z => Path T z (leaf T 0)) (fun n => refl) (fun c f ih => refl) t

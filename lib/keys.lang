@@ -3,27 +3,6 @@ def ByteRefl : Type 0 := (b : Byte) -> Path Flag (byteEq b b) flagYes
 def ByteReflect : Type 0 := (b c : Byte) ->
   Path Flag (byteEq b c) flagYes -> Path Byte b c
 
-def Yes : Flag -> Type 0 := fun b => Path Flag b flagYes
-def impossible : (A : Type 0) -> Yes flagNo -> A :=
-  fun A p => transp (fun i => flagIf (p @ i) A Unit) bot unit
-
--- Only the evidence for a successful flag test needs to be a proposition.
-def canonicalYes : (b : Flag) -> Yes b -> Yes b :=
-  fun b => caseInd Flag (fun f => Yes f -> Yes f) (fun p => refl) (fun p => p) b
-def contractYes : (p : Yes flagYes) -> Path (Yes flagYes) refl p :=
-  fun p (i : I) j =>
-    hcomp Flag
-      (on (at0 i) (fun r => flagYes)
-      (on (at1 i) (fun r => p @ j)
-      (on (at0 j) (fun r => flagYes)
-      (on (at1 j) (fun r => canonicalYes (p @ i) (fun u => p @ (i \/ u)) @ r)
-        emptySys)))) (p @ (i /\ j))
-def sameYes : (b : Flag) -> (p q : Yes b) -> Path (Yes b) p q :=
-  fun b => caseInd Flag (fun f => (p q : Yes f) -> Path (Yes f) p q)
-    (fun p q => chain (Yes flagYes) p refl q
-      (backwards (Yes flagYes) refl p (contractYes p)) (contractYes q))
-    (fun p q => impossible (Path (Yes flagNo) p q) p) b
-
 -- Lift equality of bytes to the bounded pair. First slide the lower
 -- endpoint along the byte path. Then fix the evidence on both faces.
 def boundLine : (x y : K) -> (p : Path Bytes (witness x) (witness y)) ->

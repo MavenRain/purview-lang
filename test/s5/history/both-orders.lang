@@ -1,0 +1,12 @@
+-- The S4 key order and S5 time order can be used together.
+def keyOrder : (k x : K) ->
+  Path Flag (earlier k x) (before (witness k) (witness x)) := fun k x => refl
+def twoSides : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y z : M) ->
+  Together M d t x y -> (p : Tw M) -> (q : Query M t) ->
+  Path (Prod (Answer M t q) (Answer M t q))
+    (pair (ask M t q (context M d p (times M d z x)))
+      (ask M t q (context M d p (times M d x z))))
+    (pair (ask M t q (context M d p (times M d z y)))
+      (ask M t q (context M d p (times M d y z)))) :=
+  fun M d t x y z h p q i =>
+    pair (prependContext M d t x y z h p q @ i) (appendContext M d t x y z h p q @ i)

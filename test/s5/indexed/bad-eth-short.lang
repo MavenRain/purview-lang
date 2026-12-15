@@ -1,0 +1,4 @@
+def shortPrefixMisses : (s : Slot) ->
+  Path (Cell Slot)
+    (run_h Ethereum (cons (inr (inr (pack (cons 0 nil) refl))) nil)
+      (atShape Ethereum storage s) storage) (some s) := fun s => refl

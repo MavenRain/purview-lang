@@ -1,0 +1,13 @@
+def finiteMachine : DualData buttons := toggleData
+def relatedNodes : (S : CellSig) -> (a : DualData S) -> (x y : NodeD S a) ->
+  dRel S a x y -> Path (FiniteDual S a) (dClass S a x) (dClass S a y) := dualGlue
+def oneTick : Demand buttons (cons unit nil) := pack (cons flagNo nil) refl
+def ticked : Path (Prod Flag (Prod Flag (Prod Flag Flag)))
+  (pair (qCounit buttons toggleData startNode)
+    (pair (first (qBounded buttons toggleData (cons unit nil) startNode oneTick))
+      (pair (qRespond buttons toggleData startNode flagNo)
+        (qCounit buttons toggleData (qCoextend buttons toggleData toggleData readFlip flipMap startNode)))))
+  (pair flagNo (pair flagYes (pair flagNo flagYes))) := refl
+def hidden : Path (FiniteDual buttons toggleData)
+  (dClass buttons toggleData (pair flagNo flagYes)) (dClass buttons toggleData (pair flagNo flagNo)) :=
+  sameBit flagNo

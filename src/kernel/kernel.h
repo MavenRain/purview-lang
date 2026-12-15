@@ -1,7 +1,7 @@
 #ifndef PURVIEW_KERNEL_H
 #define PURVIEW_KERNEL_H
 
-#define PURVIEW_KERNEL_VERSION "s4-v2"
+#define PURVIEW_KERNEL_VERSION "s5-v4"
 
 #include <setjmp.h>
 #include "front/parser.h"
@@ -20,6 +20,7 @@ enum {
   SET_TRUNC, SET_INC, SQUASH2, SET_IND,
   LIST, NIL, CONS, LIST_IND,
   CASE_IND,
+  FREE_TREE, LEAF, FORK, FREE_IND,
   TAG_COUNT
 };
 
@@ -140,6 +141,7 @@ int hit_equal(Kernel *k, N *a, N *b);
 Judgement hit(Kernel *k, int op, const Term **a);
 N *motive(Kernel *k, const Term *t, N *dom);
 N *case_branch(Kernel *k, N *type, N *family, int right);
+N *free_branch(Kernel *k, N *tree, N *family, int fork);
 N *check(Kernel *k, const Term *t, N *ty);
 Judgement infer(Kernel *k, const Term *t);
 N *type_term(Kernel *k, const Term *t, int *level);

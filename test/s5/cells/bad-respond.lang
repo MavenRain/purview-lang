@@ -1,0 +1,3 @@
+def S : CellSig := pack Flag (fun c => Flag)
+def always : Dual S Flag := fun w => pair flagNo (fun c => c)
+def nope : Path Flag (respond S Flag always flagYes) flagNo := refl

@@ -1,0 +1,2 @@
+def useTag : Option Flag -> Flag -> Flag :=
+  fun p b => option b (fun x => flagIf flagYes x flagNo) p

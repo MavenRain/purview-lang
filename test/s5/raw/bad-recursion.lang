@@ -1,0 +1,2 @@
+def T := Free Nat (fun n => Nat) Nat
+def cycle : T := fork T 0 (fun n => cycle)

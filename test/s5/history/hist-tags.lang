@@ -1,0 +1,10 @@
+def chosenIndex : (V : Type 0) -> (e : Edit V) ->
+  Path (Option Flag) (editTag Flag (seenTag V e)) (editTag V e) := classifyTag
+def classMorphism : (V : Type 0) -> (d : Model V) -> (k : K) ->
+  Certified (Hist V) (finiteHistory V d k) := historyCertificate
+def onPacks : (V : Type 0) -> (d : Model V) -> (k : K) -> (xs : Batch V) ->
+  Path (Option Flag) (summary (Hist V) (finiteHistory V d k) (histPack V xs)) (historyTag V k xs) :=
+  fun V d k xs => refl
+def fullIncludes : (s : IsSet Bytes) -> (xs : Bytes) ->
+  Path Bytes (payloadAt (normal Bytes nil s (histPack Bytes (cons (Put Bytes emptyKey xs) nil)))) xs :=
+  fun s xs => refl

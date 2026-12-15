@@ -8,7 +8,182 @@ All guarded runs use `probe/guard.py` and verify guard verdict `exit`
 separately from the child exit status. A caught trap, timeout, memory
 kill or finite sample never counts as a proof.
 
+## S5 cells, histories and finite observations
+
+The S5 runs on 2026-12-14 Pacific used macOS 26.4 on the host
+above, GNU Make 3.81, Git 2.50.1 and SQLite 3.54.1. Use a new
+absolute directory `$D` outside the checkout, with a fresh directory
+`$SAN_DIR` inside it. For each row substitute the two limits in
+the guard invocation. The peaks are the child's high water mark
+and a polled process group sample. A short run can escape sampling.
+The times include contention.
+
+```text
+env TMPDIR=$D python3 probe/guard.py --rss-mb MB --timeout SECONDS -- COMMAND
+```
+
+| Command | MiB / s limit | Wall s | Child / polled MiB | Exit / verdict |
+|---|---|---|---|---|
+| Before edits, `make check` at `da4521d` | 4096 / 5400 | 1691.202 | 232.2 / 235.2 | 0 / exit |
+| Fresh archive of S4 tree `40a955d`, `make check` | 4096 / 5400 | 1564.168 | 237.8 / 239.8 | 0 / exit |
+| S5 `make check` | 4096 / 14400 | 5329.032 | 230.7 / 233.9 | 0 / exit |
+| `make check-cells` | 4096 / 1200 | 15.243 | 178.2 / 180.0 | 0 / exit |
+| `make check-sanitize SAN_DIR=$SAN_DIR` | 4096 / 10800 | 1579.947 | 802.8 / 816.5 | 0 / exit |
+| `tcc -std=c99 -Wall -Werror -o $D/final-models probe/models.c probe/directed.c probe/lattice.c probe/histories.c probe/updates.c` | 1024 / 30 | 0.078 | 6.7 / 8.1 | 0 / exit |
+| `$D/final-models` | 1024 / 30 | 4.461 | 1.4 / 1.4 | 0 / exit |
+| Pinned normal visibility build and run | 1024 / 30 each | 0.089 and 0.288 | 8.3 / 13.5 and 4.0 / 4.1 | Both 0 / exit |
+| Pinned mixed visibility build and run | 1024 / 30 each | 0.104 and 0.261 | 8.2 / 14.9 and 4.3 / 0.0 | Both 0 / exit |
+
+For the visibility commands see [publication and rename](#publication-and-rename).
+Use separate binaries and database paths for each run. The three S5
+make measurements above use a separate checkout of the staged sources.
+Only this guide changed after that checkout, to record the results.
+Run the full gate again from an empty directory populated by
+`git checkout-index`. The private handoff records the final export's
+measurements and index hashes.
+
+### Proofs and their premises
+
+The [guide](CELLS.md) links to the definitions and their proofs.
+The following are checked in Purview.
+
+- For a checked dependent container, the free constructor, induction,
+  substitution and monad laws. Shape equations in `present` require
+  paths of arities. The moving request, response and induction laws
+  include an example with a nonidentity change of replies.
+- For the productive dual, observation, unique unfolding, coextension,
+  comonad laws and interaction with free programs. Any finite word
+  admits a budget. Composed readers look only as far as their combined
+  budgets. This bounds observation depth. Execution needs a separate
+  resource certificate.
+- For a projection, a local set quotient and equivalence to its exact
+  finite image given checked equality, coverage, representatives,
+  inverses, setness and respect. The free and dual specializations
+  check the corresponding operation laws. For monoid summaries the
+  right factor of the context product multiplies in reverse order.
+  Sufficiency assumes every allowed test factors through the summary.
+  This includes a family of full dual replies at fitting words.
+- For D3, fusion gives preservation on every starting map. Testing
+  absence and presence with a chosen value proves reflection.
+  The proof includes putting that very value. Value setness gives
+  patch setness for descent through pack, glue and truncation.
+  Realization needs key equality and a cover, which may repeat keys.
+  Both inverse laws precede univalence. The moving argument and
+  action compute at a free equality coordinate and on both faces.
+- The indexed version supplies a value for each key in both modes.
+  The byte assumptions and the premise for the concrete enumerations
+  are [explicit](VIEWS.md#proof-boundary). Neither proof materializes
+  the full key space. Projection preserves both options, composition,
+  action and stability under subsequent successful edits. One-key
+  presence has two state and three edit classes. Full byte patches
+  and histories escape every finite table, using byte-list setness
+  for the history read.
+
+### Bounded checks and refusals
+
+The [S5 CLI matrix](../test/s5/) checks 51 accepts and 133 exact
+refusals. It covers arity, level, constructor and induction errors,
+wrong paths and equations, spurious and missing classes, unsupported
+elimination, failure to respect substitution or a dual reply, reversed
+time order, lost writes and a larger context that sees a hidden key.
+`invert` runs on both inputs and `presenceEntry` on all eight input
+triples. Each scalar plan has four instructions. The general
+`oneAdvance` fails certification with `REFUSE_DEMAND`. All five
+unenabled target commands give `REFUSE_TARGET`.
+
+The independent C models enumerate 16847478 candidate functions, 126
+arrows, 4822 composites, 185635 triples and 61582 face pairs. They check
+20 path forms, 160000 simultaneous substitutions and 9720 mixed cases.
+The separate comparison has 168 forms and 28224 ordered pairs.
+For histories they check 2380 batches, 27 maps, 64 full classes,
+4096 pairs and 243 twisted actions. Repeated watches and unused classes
+give 2 of 9 state vectors and 3 of 16 edit vectors. Page stability has
+157464 cases with 46872 losses. The [product bounds](CELLS.md#bounds-and-exact-sizes)
+use checked injections from the two class tables into tuples and a
+hand count of tuple sizes. The enumeration checks one instance.
+An exact reachable image needs its own inverse laws.
+
+### Kernel and storage
+
+The S5 [wire profile](TRANSACTIONS.md#record-identity) is `s5-v4`.
+The test retains all three S3 vectors and all three S4 vectors.
+It checks three more for S5, the four new term tags and malformed
+records. In separate trials on real stores, verification, query and
+update each refused one S3, one S4 and two provisional S5 databases
+with `DB_VERSION`. The four file hashes were unchanged.
+
+The [replay test](../test/db/replay.c) retains 34 comparisons with
+fresh checks and the 32 trace saves after 16384 unrelated nodes
+within 1 MiB. It adds ten pairs of changes covering typed conversion,
+cell rules, a neutral eliminator, arithmetic in a discarded method
+and a mixed face. Each pair tries an equivalent edit and a broken
+edit. The [database CLI](../test/db/s5/cli.cases) has 10 accepts
+and two refusals. A failed proof leaves no receipt. The sound edit
+rebinds two definitions and replays 29 comparisons. Verification
+replays 45, and the exported database reopens at generation two.
+
+For the [library checks](../test/db/views.c), each row uses a
+separate database. Slots include 11 prelude definitions out of a
+maximum of 512. Proof results include helpers with path conclusions.
+The middle three columns count work on the equivalent edit.
+Verification runs after release and reopen.
+
+| Program | Definitions | Slots | Proofs on add | Rebound | Comparisons | Proofs on edit | Verify comparisons |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Archived S4 | 352 | 363 | 127 | 31 | 1811 | 23 | 11739 |
+| Reviewed S4, also `build/views.lang` at S5 | 358 | 369 | 129 | 31 | 1811 | 23 | 11914 |
+| `build/cells.lang` | 314 | 325 | 126 | 11 | 386 | 3 | 12421 |
+| `build/history.lang` | 438 | 449 | 177 | 8 | 240 | 5 | 16771 |
+| `build/indexed.lang` | 480 | 491 | 191 | 21 | 1031 | 17 | 17143 |
+
+Each run checks two bad edits. The first S5 pair breaks substitution
+and reveals the hidden bit. The second makes normalization constant
+and ignores an edit tag. The third ignores the present probe and
+loses a put. Each refusal preserves the generation and root, and its
+receipt query returns `DB_UNKNOWN`. The sound edit checks one changed
+definition with zero ordinary dependent rechecks. A separate store
+checks the entire edited source. Comparison covers every active name,
+definition hash, type hash, flag and origin. Reordering the 11 shared
+S4 definitions into [base.lang](../lib/base.lang) also passed an
+independent comparison with the original reviewed source under S5.
+
+An additional client exported the updated indexed program to a
+new database, then submitted files directly from
+[test/s5/indexed](../test/s5/indexed/). The empty slot claim failed.
+The [account and slot example](../test/s5/indexed/eth-updates.lang)
+added eight definitions including one proof. Equating point and
+prefix deletion failed, as did claiming that a matching one-byte
+prefix misses the slot. Each failure returned `TYPE_REFL`, left the
+root and generation unchanged and had no receipt. Both TinyCC and
+Clang with ASan and UBSan reopened the same third generation with
+488 user definitions, 192 proof results, 17310 replayed comparisons
+and zero ordinary checks. With the prelude this uses 499 of 512
+slots. The separate client ran each command under 4096 MiB and
+1800 seconds. Verification took 171.069 s and 45.862 s respectively.
+
+### Regression gates
+
+Clang checks C99 with `-Wall -Wextra -Wswitch-enum -Werror`.
+The ASan and UBSan run reported no diagnostics. The full gate
+includes maps, 26 machine cases, evidence for 16 definitions and
+69 kernel CLI accepts with 141 refusals. Database CLI counts remain
+13 and 5. The S2 corpus checks 31 files, 248 definitions and 3699
+replayed comparisons. Transactions run 159 commands (15 incomplete
+diamonds refused) and integrity refuses 17 damaged snapshots (including
+a tampered `LEAF` child tag) and rolls back count and byte crossings;
+the [S4 counts](#kernel-and-database-checks) for isolation, rename and
+store still apply.
+The S4 library CLI checks 23 accepts and 35 refusals.
+
+The isolated [S1 kit](#isolated-s1-kit) runs its own 813 differential
+cases and the review and domain regressions. Its backend does not
+implement any S5 target. General normalization, kernel soundness and
+end-to-end machine correspondence remain open.
+
 ## S4 views and patches
+
+The following S4 figures describe that earlier checkout and profile (`s4-v2`).
+Use the [S5 section](#s5-cells-histories-and-finite-observations) for the current gates.
 
 The 2026-12-14 Pacific run used macOS 26.4 ARM64 with the versions
 above, GNU Make 3.81, Git 2.50.1 and pinned SQLite 3.54.1. Use a fresh
@@ -118,7 +293,7 @@ domain regressions passed. These results describe the kit only.
 ## S3 program database
 
 The following S3 figures describe that earlier checkout and profile.
-Use the S4 section for the current gates.
+Use the [S5 section](#s5-cells-histories-and-finite-observations) for the current gates.
 
 S3 ran on macOS 26.4, Darwin 25.4.0 ARM64, with the tools above,
 GNU Make 3.81 and [pinned SQLite 3.54.1](../vendor/sqlite/README.md).
@@ -337,6 +512,9 @@ or proof of execution. D1 to D8 and target work retain their own gates.
 
 ## S2 Purview kernel (`build/langc`)
 
+The following S2 figures describe that earlier checkout and profile (`s2-v1`).
+Use the [S5 section](#s5-cells-histories-and-finite-observations) for the current gates.
+
 TinyCC builds `build/langc` with `-std=c99 -Wall -Werror -DPURVIEW_KERNEL`
 and embeds `kernel/prelude.lang` via `gen/embed.c`. Clang checks the
 same kernel sources and `test/kernel/*.c` with
@@ -414,9 +592,10 @@ Matching traps check the kit baseline only; they do not satisfy R1.
   commutation. Global subject reduction, strong normalization, confluence
   of the mixed cubical kernel and a presheaf soundness proof remain
   informal/unmechanized obligations. S3 adds the [program database](#s3-program-database).
-  S4 checks [views, patches and mode families](VIEWS.md). Publication,
-  roots and authenticated transitions (S7 and S8), general cell monads,
-  duals and finite quotients (S5), Wasm/JS/EVM targets (S6, S9, S10) and
+  S4 checks [views, patches and mode families](VIEWS.md). S5 checks
+  [cell monads, duals, finite quotients and histories](CELLS.md).
+  Publication, roots and authenticated transitions (S7 and S8),
+  Wasm/JS/EVM targets (S6, S9, S10) and
   post-quantum execution proofs (S11) remain open for their slices.
 
 ## Design and request integrity

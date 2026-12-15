@@ -1,0 +1,61 @@
+-- Concrete representation of the three edits of presence.
+def thenTag : Option Flag -> Option Flag -> Option Flag :=
+  fun p q => option p (fun b => some b) q
+def useTag : Option Flag -> Flag -> Flag := fun p b => option b (fun x => x) p
+def tagMonoid : Monoid (Option Flag) :=
+  pack none (pack thenTag (pair
+    (fun x => caseInd (Option Flag) (fun p => Path (Prod (Option Flag) (Option Flag))
+      (pair (thenTag none p) (thenTag p none)) (pair p p)) refl (fun b => refl) x)
+    (fun x y z => caseInd (Option Flag)
+      (fun p => Path (Option Flag) (thenTag (thenTag x y) p) (thenTag x (thenTag y p)))
+      refl (fun b => refl) z)))
+def patchTag : (V : Type 0) -> K -> Patch V -> Option Flag := fun V k p => editTag V (p k)
+def historyTag : (V : Type 0) -> K -> Batch V -> Option Flag :=
+  fun V k xs => patchTag V k (norm V xs)
+def classifyTag : (V : Type 0) -> (e : Edit V) ->
+  Path (Option Flag) (editTag Flag (seenTag V e)) (editTag V e) :=
+  fun V e => caseInd (Edit V)
+    (fun x => Path (Option Flag) (editTag Flag (seenTag V x)) (editTag V x))
+    refl (fun c => caseInd (Cell V)
+      (fun x => Path (Option Flag) (editTag Flag (seenTag V (set V x))) (editTag V (set V x)))
+      refl (fun v => refl) c) e
+def tagHom : (V : Type 0) -> (k : K) ->
+  FiniteHom (Patch V) (Option Flag) (patchMonoid V) tagMonoid (patchTag V k) :=
+  fun V k => pair threeEdits (pair refl (fun p q => caseInd (Edit V)
+    (fun x => Path (Option Flag) (editTag V (later V (p k) x))
+      (thenTag (patchTag V k p) (editTag V x))) refl (fun c => refl) (q k)))
+def historyHom : (V : Type 0) -> (k : K) ->
+  FiniteHom (Batch V) (Option Flag) (batchMonoid V) tagMonoid (historyTag V k) :=
+  fun V k => pair threeEdits (pair refl (fun xs ys => chain (Option Flag)
+    (historyTag V k (catList (Op V) xs ys))
+    (patchTag V k (then V (norm V xs) (norm V ys)))
+    (thenTag (historyTag V k xs) (historyTag V k ys))
+    (fun i => patchTag V k (append V xs ys @ i))
+    (second (second (tagHom V k)) (norm V xs) (norm V ys))))
+def presenceAction : (V : Type 0) -> (k : K) -> (p : Patch V) -> (m : State V) ->
+  Path Flag (presence V (apply V p m k)) (useTag (patchTag V k p) (presence V (m k))) :=
+  fun V k p m => caseInd (Edit V) (fun x => Path Flag
+    (presence V (act V x (m k))) (useTag (editTag V x) (presence V (m k))))
+    refl (fun c => refl) (p k)
+
+-- The only observation starts from absence. The preceding put lets
+-- this test distinguish all three classes in two-sided contexts.
+def blank : Option Flag -> Flag := fun e => useTag e flagNo
+def blankTests : Tests (Option Flag) :=
+  pack Unit (pack (fun u => Flag) (pair (fun u => flagSet) (fun u => blank)))
+def putBefore : Tw (Option Flag) := pair (some flagYes) none
+def probeTag : Option Flag -> Option Flag :=
+  fun x => flagIf (blank x) (some flagYes)
+    (flagIf (blank (context (Option Flag) tagMonoid putBefore x)) none (some flagNo))
+def probeId : (x : Option Flag) -> Path (Option Flag) (probeTag x) x :=
+  fun x => caseInd (Option Flag) (fun z => Path (Option Flag) (probeTag z) z)
+    refl (fun b => caseInd Flag
+      (fun a => Path (Option Flag) (probeTag (some a)) (some a)) refl refl b) x
+def recoverContext : (x y : Option Flag) -> Together (Option Flag) tagMonoid blankTests x y ->
+  Path (Option Flag) x y :=
+  fun x y h (i : I) => hcomp (Option Flag)
+    (on (at0 i) (fun r => probeId x @ r) (on (at1 i) (fun r => probeId y @ r) emptySys))
+    (flagIf (atIdentity (Option Flag) tagMonoid blankTests unit x y h @ i) (some flagYes)
+      (flagIf (h putBefore unit @ i) none (some flagNo)))
+def putSeparates : Together (Option Flag) tagMonoid blankTests none (some flagNo) -> Yes flagNo :=
+  fun h => backwards Flag flagYes flagNo (h putBefore unit)

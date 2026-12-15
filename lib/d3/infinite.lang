@@ -1,0 +1,80 @@
+-- The total of a table's payloads bounds every row. Use the words
+-- themselves as fuel so that no machine integer must hold a length.
+def tooLong : Bytes -> Bytes := fun xs => catList Byte xs (cons 0 nil)
+def beyond : (xs : Bytes) -> Path Flag (within (tooLong xs) xs) flagNo :=
+  fun xs => listInd Byte (fun ys => Path Flag (within (tooLong ys) ys) flagNo)
+    refl (fun b ys ih => ih) xs
+def fitHead : (xs ys : Bytes) -> Yes (within xs (catList Byte xs ys)) :=
+  fun xs ys => listInd Byte (fun zs => Yes (within zs (catList Byte zs ys)))
+    refl (fun b zs ih => ih) xs
+def growFuel : (xs ys : Bytes) -> (b : Byte) -> Yes (within xs ys) ->
+  Yes (within xs (cons b ys)) :=
+  fun xs => listInd Byte (fun zs => (ys : Bytes) -> (b : Byte) ->
+    Yes (within zs ys) -> Yes (within zs (cons b ys)))
+    (fun ys b h => refl)
+    (fun x tail ih ys => listInd Byte (fun zs => (b : Byte) ->
+       Yes (within (cons x tail) zs) -> Yes (within tail zs))
+      (fun b => impossible (Yes (within tail nil)))
+      (fun y rest old b h => ih rest y h) ys) xs
+def fitTail : (zs xs ys : Bytes) -> Yes (within xs ys) ->
+  Yes (within xs (catList Byte zs ys)) :=
+  fun zs xs ys h => listInd Byte (fun as => Yes (within xs (catList Byte as ys))) h
+    (fun b tail ih => growFuel xs (catList Byte tail ys) b ih) zs
+
+def totalBytes : (A : Type 0) -> (A -> Bytes) -> List A -> Bytes :=
+  fun A f xs => listInd A (fun l => Bytes) nil (fun x tail ih => catList Byte (f x) ih) xs
+def useOr : (A : Type 0) -> (p q : Flag) -> (Yes p -> A) -> (Yes q -> A) ->
+  Yes (orElse p q) -> A :=
+  fun A p q => caseInd Flag (fun b => (Yes b -> A) -> (Yes q -> A) -> Yes (orElse b q) -> A)
+    (fun l r h => l refl) (fun l r h => r h) p
+def fitsRows : (A : Type 0) -> (f : A -> Bytes) -> (e : A -> A -> Flag) ->
+  Decides A e -> (xs : List A) -> (x : A) -> Yes (any A (e x) xs) ->
+  Yes (within (f x) (totalBytes A f xs)) :=
+  fun A f e d xs => listInd A (fun l => (x : A) ->
+    Yes (any A (e x) l) -> Yes (within (f x) (totalBytes A f l)))
+    (fun x => impossible (Yes (within (f x) nil)))
+    (fun y tail ih x => useOr (Yes (within (f x) (totalBytes A f (cons y tail))))
+      (e x y) (any A (e x) tail)
+      (fun h => chain Flag (within (f x) (totalBytes A f (cons y tail)))
+        (within (f y) (totalBytes A f (cons y tail))) flagYes
+        (fun i => within (f (second d x y h @ i)) (totalBytes A f (cons y tail)))
+        (fitHead (f y) (totalBytes A f tail)))
+      (fun h => fitTail (f y) (f x) (totalBytes A f tail) (ih x h))) xs
+
+-- The extra byte gives a concrete witness outside every proposed table.
+def outsideTable : (A : Type 0) -> Finite A -> (f : A -> Bytes) ->
+  Sigma (xs : Bytes) ((x : A) -> Path Bytes (f x) xs -> Yes flagNo) :=
+  fun A d f => pack (tooLong (totalBytes A f (rows A d)))
+    (fun x p => chain Flag flagNo (within (f x) (totalBytes A f (rows A d))) flagYes
+      (backwards Flag (within (f x) (totalBytes A f (rows A d))) flagNo
+        (chain Flag (within (f x) (totalBytes A f (rows A d)))
+          (within (tooLong (totalBytes A f (rows A d))) (totalBytes A f (rows A d))) flagNo
+          (fun i => within (p @ i) (totalBytes A f (rows A d)))
+          (beyond (totalBytes A f (rows A d)))))
+      (fitsRows A f (decide A d) (decision A d) (rows A d) x (first (listed A d) x)))
+def noEncoding : (A : Type 0) -> Finite A -> (f : A -> Bytes) -> (put : Bytes -> A) ->
+  ((xs : Bytes) -> Path Bytes (f (put xs)) xs) -> Yes flagNo :=
+  fun A d f put section => payload (outsideTable A d f) (put (witness (outsideTable A d f)))
+    (section (witness (outsideTable A d f)))
+
+def noFullImage : (A B J : Type 0) -> (o : A -> B) -> Image A B o J ->
+  (get : A -> Bytes) -> (put : Bytes -> A) -> ((xs : Bytes) -> Path Bytes (get (put xs)) xs) ->
+  Respects A Bytes (Kernel A B o) get -> Yes flagNo :=
+  fun A B J o d get put s h => noEncoding J (first d)
+    (fun j => get (repr A B o J d j)) (fun xs => indexOf A B o J d (put xs))
+    (fun xs => chain Bytes (get (repr A B o J d (indexOf A B o J d (put xs)))) (get (put xs)) xs
+      (h (repr A B o J d (indexOf A B o J d (put xs))) (put xs) (repIx A B o J d (put xs)))
+      (s xs))
+def noFinitePatches : Finite (Patch Bytes) -> Yes flagNo :=
+  fun d => noEncoding (Patch Bytes) d payloadAt singleWrite (fun xs => refl)
+def byteBatch : Bytes -> Hist Bytes :=
+  fun xs => histPack Bytes (cons (Put Bytes emptyKey xs) nil)
+def byteRead : IsSet Bytes -> Hist Bytes -> Bytes :=
+  fun s z => payloadAt (normal Bytes nil s z)
+def noFiniteHist : IsSet Bytes -> Finite (Hist Bytes) -> Yes flagNo :=
+  fun s d => noEncoding (Hist Bytes) d (byteRead s) byteBatch (readFull s)
+def noFullObserver : (s : IsSet Bytes) -> (o : Observer (Hist Bytes)) -> Certified (Hist Bytes) o ->
+  ((p q : Hist Bytes) -> Related (Hist Bytes) o p q -> Path (Hist Bytes) p q) -> Yes flagNo :=
+  fun s o d h => noFullImage (Hist Bytes) (Summary (Hist Bytes) o) (Indices (Hist Bytes) o)
+    (summary (Hist Bytes) o) (first (second d)) (byteRead s) byteBatch (readFull s)
+    (fun p q e i => byteRead s (h p q e @ i))

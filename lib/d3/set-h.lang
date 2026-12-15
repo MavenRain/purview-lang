@@ -1,0 +1,22 @@
+-- Refine a set by a successful flag test. Retain a default only to
+-- make the retraction total on inputs that fail the test.
+def Refined : (A : Type 0) -> (A -> Flag) -> Type 0 :=
+  fun A p => Sigma (x : A) (Yes (p x))
+def refineSet : (A : Type 0) -> (p : A -> Flag) -> Refined A p ->
+  IsSet A -> IsSet (Refined A p) :=
+  fun A p d => retractSet (Refined A p) A (fun z => witness z)
+    (fun x => option d (fun z => z) (refine A p x))
+    (fun z i => option d (fun t => t)
+      (chosen (Refined A p) (p (witness z)) (fun e => pack (witness z) e) (payload z) @ i))
+def ethSet : IsSet Bytes -> (x : EthKey) -> IsSet (EthValue x) :=
+  fun s x => caseInd EthKey (fun k => IsSet (EthValue k))
+    (fun a => prodSet Bytes (Prod Bytes Digest) s
+      (prodSet Bytes Digest s (refineSet Bytes is32 a s)))
+    (fun w => refineSet Bytes nonempty (probe_h Ethereum (inr w)) s) x
+def valueSet_h : IsSet Bytes -> (h : Mode) -> (x : K_h h) -> IsSet (V_h h x) :=
+  fun s h => caseInd Mode (fun t => (x : K_h t) -> IsSet (V_h t x))
+    (fun k => s) (ethSet s) h
+def patchSet_h : (h : Mode) -> ((x : K_h h) -> IsSet (V_h h x)) -> IsSet (Patch_h h) :=
+  fun h s p q u v (i j : I) x =>
+    optionSet (Cell (V_h h x)) none (optionSet (V_h h x) (probe_h h x) (s x))
+      (p x) (q x) (fun r => (u @ r) x) (fun r => (v @ r) x) @ i @ j

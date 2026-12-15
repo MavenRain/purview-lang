@@ -5,6 +5,8 @@ answers change from **any** starting view. For instance, deleting
 `a` and doing nothing both leave the empty view empty. They disagree
 on a view containing `a`. S4 checks the lookup and action laws of
 [design sections 1 and 2](../design/DESIGN.md) in Purview.
+[Histories and finite observations](CELLS.md#full-histories) use these
+laws to compare whole batches in S5.
 
 ## Try the library
 
@@ -21,7 +23,7 @@ build/langc check build/s4/bad-fusion.lang
 ```
 
 The two checks before evaluation print `ok`. The evidence summary
-starts with `kernel=s4-v2 transparent=all name=fusion`. The scalar results are
+starts with `kernel=s5-v4 transparent=all name=fusion`. The scalar results are
 `ok 0` and `ok 1`. The last check must fail with `TYPE_REFL`.
 The [Makefile](../Makefile) joins the files in `VIEWS` in dependency
 order. The combined file is an ordinary submission. Append definitions
@@ -65,7 +67,7 @@ and `cellsAt`. The variable has type `I`. Directed coordinates are a
 
 | Checked source | What it establishes |
 |---|---|
-| [keys](../lib/keys.lang) | Successful flag witnesses agree. Reflecting byte equality gives a path of bounded keys, including the length evidence. Equal strings are prefixes and a proper prefix precedes its extension. |
+| [base](../lib/base.lang) and [keys](../lib/keys.lang) | Successful flag witnesses agree. Reflecting byte equality gives a path of bounded keys, including the length evidence. Equal strings are prefixes and a proper prefix precedes its extension. |
 | [coverage](../lib/coverage.lang) | `strings` visits the empty word first, then every one-byte extension of the smaller words in blocks by initial byte. `coversWords` works for any fuel and covering alphabet. `coversKeys` includes every bounded key after refinement. |
 | [increasing](../lib/increasing.lang) and [lex](../lib/lex.lang) | Each block preserves tail order. Distinct ordered heads separate whole blocks. Putting the empty word first and refining the words to keys yields `keyOrder` and then `entriesOrder`. |
 | [entries](../lib/entries.lang) | `gather` emits only present values. For any traversal, `lookupGather` returns the original cell gated by key membership. `sparseLookup` recovers the state when every present key is covered. `lookupEntries` applies this to the mathematical traversal. |
@@ -229,6 +231,16 @@ each value family. `entries_h` keeps the logical key and value paired.
 Connecting a logical map to published account bytes requires the
 canonical publication law in S7. The S3 program database models
 R7 and R8 only. S4 introduces no authenticated world transitions.
+
+S5 shares eleven definitions through [base.lang](../lib/base.lang).
+Use the Makefile order, which loads that file between `view.lang`
+and `keys.lang`. The [indexed reflection proof](../lib/d3/reflection-h.lang)
+extends `build/views.lang` in `build/indexed.lang`. It requires a
+logical value for every key of the chosen mode. An arbitrary byte
+string cannot serve as a witness in every indexed family.
+See [the mode-specific D3 proofs](CELLS.md#histories-for-each-mode)
+for the checked choice at each key, batch equality, enumeration,
+realization and the action on history classes.
 
 ## Further checks
 

@@ -1,0 +1,5 @@
+def duplicateStates : Machine buttons Flag := generate buttons Flag Flag
+  (fun x => flagYes) (fun x c => pair x c)
+def spurious : DualOK buttons Flag duplicateStates (watches Flag Flag (fun x => x)) :=
+  pair (covered Flag Flag (fun x => x) (fun x => x) (fun x => refl) twoFlags)
+    (pair (fun x y h => refl) (pair (fun x y h => refl) (fun x y h c => h)))

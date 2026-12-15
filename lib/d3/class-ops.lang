@@ -1,0 +1,62 @@
+-- Compute directly at point constructors, without normalizing a table.
+def actThen : (V : Type 0) -> (a : Monitor V) -> PatchClass V a -> PatchClass V a -> PatchClass V a :=
+  fun V a => descendPair (Patch V) (Patch V) (Patch V) (Related (Patch V) (editsOf V a))
+    (Related (Patch V) (editsOf V a)) (Related (Patch V) (editsOf V a)) (then V)
+    (pair (fun p q x e => first (actsOK V a) p q x x e refl)
+      (fun p x y e => first (actsOK V a) p p x y refl e))
+def actOn : (V : Type 0) -> (a : Monitor V) -> PatchClass V a -> StateClass V a -> StateClass V a :=
+  fun V a => descendPair (Patch V) (State V) (State V) (Related (Patch V) (editsOf V a))
+    (Related (State V) (statesOf V a)) (Related (State V) (statesOf V a)) (apply V)
+    (pair (fun p q m e => second (actsOK V a) p q m m e refl)
+      (fun p m n e => second (actsOK V a) p p m n refl e))
+def seeAction : (V : Type 0) -> (a : Monitor V) -> (p q : Patch V) -> (m : State V) ->
+  Path (Prod (PatchClass V a) (StateClass V a))
+    (pair (actThen V a (seePatch V a p) (seePatch V a q)) (actOn V a (seePatch V a p) (seeState V a m)))
+    (pair (seePatch V a (then V p q)) (seeState V a (apply V p m))) :=
+  fun V a p q m => refl
+
+-- Pull each law from representatives along their checked round trips.
+def backPatch : (V : Type 0) -> (a : Monitor V) -> (z : PatchClass V a) ->
+  Path (PatchClass V a) (seePatch V a (pickPatch V a z)) z :=
+  fun V a => recordChoose (Patch V) (editsOf V a) (editsOK V a)
+def backState : (V : Type 0) -> (a : Monitor V) -> (z : StateClass V a) ->
+  Path (StateClass V a) (seeState V a (pickState V a z)) z :=
+  fun V a => recordChoose (State V) (statesOf V a) (statesOK V a)
+def ActionAt : (V : Type 0) -> (a : Monitor V) ->
+  PatchClass V a -> PatchClass V a -> StateClass V a -> Type 0 :=
+  fun V a p q m => Path (StateClass V a)
+    (actOn V a (actThen V a p q) m) (actOn V a q (actOn V a p m))
+def classAction : (V : Type 0) -> (a : Monitor V) ->
+  (p q : PatchClass V a) -> (m : StateClass V a) -> ActionAt V a p q m :=
+  fun V a => viaTriple (Patch V) (State V) (PatchClass V a) (StateClass V a)
+    (seePatch V a) (pickPatch V a) (backPatch V a)
+    (seeState V a) (pickState V a) (backState V a)
+    (ActionAt V a) (fun p q m i => seeState V a (action V p q m @ i))
+def classIdentity : (V : Type 0) -> (a : Monitor V) -> (m : StateClass V a) ->
+  Path (StateClass V a) (actOn V a (seePatch V a (epsilon V)) m) m :=
+  fun V a => viaPoints (State V) (StateClass V a)
+    (seeState V a) (pickState V a) (backState V a)
+    (fun m => Path (StateClass V a) (actOn V a (seePatch V a (epsilon V)) m) m)
+    (fun m => refl)
+def AssocAt : (V : Type 0) -> (a : Monitor V) ->
+  PatchClass V a -> PatchClass V a -> PatchClass V a -> Type 0 :=
+  fun V a p q r => Path (PatchClass V a)
+    (actThen V a (actThen V a p q) r) (actThen V a p (actThen V a q r))
+def classAssoc : (V : Type 0) -> (a : Monitor V) -> (p q r : PatchClass V a) -> AssocAt V a p q r :=
+  fun V a => viaTriple (Patch V) (Patch V) (PatchClass V a) (PatchClass V a)
+    (seePatch V a) (pickPatch V a) (backPatch V a)
+    (seePatch V a) (pickPatch V a) (backPatch V a)
+    (AssocAt V a) (fun p q r i => seePatch V a (assoc V p q r @ i))
+def UnitsAt : (V : Type 0) -> (a : Monitor V) -> PatchClass V a -> Type 0 :=
+  fun V a z => Path (Prod (PatchClass V a) (PatchClass V a))
+    (pair (actThen V a (seePatch V a (epsilon V)) z) (actThen V a z (seePatch V a (epsilon V))))
+    (pair z z)
+def classUnits : (V : Type 0) -> (a : Monitor V) -> (z : PatchClass V a) -> UnitsAt V a z :=
+  fun V a => viaPoints (Patch V) (PatchClass V a)
+    (seePatch V a) (pickPatch V a) (backPatch V a) (UnitsAt V a)
+    (fun p i => pair (seePatch V a (first (first (units V p @ i)))) (seePatch V a p))
+def classMonoid : (V : Type 0) -> (a : Monitor V) -> Monoid (PatchClass V a) :=
+  fun V a => pack (seePatch V a (epsilon V)) (pack (actThen V a) (pair (classUnits V a) (classAssoc V a)))
+def classHom : (V : Type 0) -> (a : Monitor V) ->
+  Hom (Patch V) (PatchClass V a) (patchMonoid V) (classMonoid V a) (seePatch V a) :=
+  fun V a => pair refl (fun p q => refl)

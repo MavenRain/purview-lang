@@ -1,0 +1,3 @@
+def ordered : Path (Option Bits)
+  (drive buttons Bits tick (cons unit (cons unit nil)) (cons flagYes (cons flagNo nil)) (pair flagNo flagYes))
+  (some (pair flagNo flagYes)) := refl

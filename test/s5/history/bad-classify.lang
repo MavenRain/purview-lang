@@ -1,0 +1,8 @@
+-- onlyClass maps both flags to flagYes, losing the original value at emptyKey.
+def stateNo : State Flag := fun k => some flagNo
+def stateYes : State Flag := fun k => some flagYes
+def sameSeen : Path (Seen Flag Flag)
+  (view Flag Flag Flag twiceKey onlyClass stateNo)
+  (view Flag Flag Flag twiceKey onlyClass stateYes) := refl
+def lost : Path (Cell Flag) (stateNo emptyKey) (stateYes emptyKey) :=
+  fun i => (sameSeen @ i) flagNo

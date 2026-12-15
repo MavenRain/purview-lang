@@ -1,0 +1,35 @@
+-- Retain the premises of the equivalence as values. In particular
+-- the caller can replace the concrete enumeration with any cover.
+def Model_h : Mode -> Type 0 :=
+  fun h => Prod (IsSet Bytes) (Prod ByteReflect (Sigma (ks : List (K_h h)) (Cover_h h ks)))
+def model_h : ByteRefl -> ByteReflect -> AlphabetCovers alphabet -> (h : Mode) -> Model_h h :=
+  fun ref d c h => pair (bytesSet ref d) (pair d (pack (allKeys_h h) (enumeration_h ref c h)))
+def equiv_h : (h : Mode) -> Model_h h -> Equiv (Hist_h h) (Patch_h h) :=
+  fun h d => change (Hist_h h) (Patch_h h) (patchSet_h h (valueSet_h (first d) h))
+    (normal_h h (first d)) (realize_h h (witness (second (second d))))
+    (section_h h (first d) (first (second d)) (witness (second (second d))) (payload (second (second d))))
+    (roundtrip_h h (first d) (first (second d)) (witness (second (second d))) (payload (second (second d))))
+def u_h : (h : Mode) -> Model_h h -> Path (Type 0) (Hist_h h) (Patch_h h) :=
+  fun h d => ua (Hist_h h) (Patch_h h) (equiv_h h d)
+def move_h : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) ->
+  Path (Patch_h h) (transp (fun i => u_h h d @ i) bot z) (normal_h h (first d) z) :=
+  fun h d => uaBeta (Hist_h h) (Patch_h h) (equiv_h h d)
+def along_h : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) ->
+  PathP (fun i => u_h h d @ i) z (normal_h h (first d) z) :=
+  fun h d => along (Hist_h h) (Patch_h h) (equiv_h h d)
+def runHist_h : (h : Mode) -> Model_h h -> Hist_h h -> State_h h -> State_h h :=
+  fun h d z => apply_h h (normal_h h (first d) z)
+def actionPath_h : (h : Mode) -> (d : Model_h h) ->
+  PathP (fun i => (u_h h d @ i) -> State_h h -> State_h h) (runHist_h h d) (apply_h h) :=
+  fun h d (i : I) z => apply_h h (uaOut (Hist_h h) (Patch_h h) (equiv_h h d) i z)
+def actionComputes_h : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) -> (i : I) ->
+  Path (State_h h -> State_h h)
+    ((actionPath_h h d @ i) (along_h h d z @ i)) (runHist_h h d z) :=
+  fun h d z i => refl
+def actionFaces_h : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) ->
+  Path (Prod (Prod (Hist_h h) (Patch_h h)) (Prod (Hist_h h -> State_h h -> State_h h)
+    (Patch_h h -> State_h h -> State_h h)))
+    (pair (pair (along_h h d z @ i0) (along_h h d z @ i1))
+      (pair (actionPath_h h d @ i0) (actionPath_h h d @ i1)))
+    (pair (pair z (normal_h h (first d) z)) (pair (runHist_h h d) (apply_h h))) :=
+  fun h d z => refl

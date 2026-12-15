@@ -1,0 +1,56 @@
+-- The cover can visit a key more than once. Each visit uses the
+-- very same edit. This version emits the head before the tail.
+def writeFirst_h : (h : Mode) -> (x : K_h h) -> Edit (V_h h x) -> Batch_h h -> Batch_h h :=
+  fun h x e xs => option xs
+    (fun c => cons (option (inr (inl x)) (fun v => inl (pack x v)) c) xs) e
+def emit_h : (h : Mode) -> List (K_h h) -> Patch_h h -> Batch_h h :=
+  fun h ks p => listInd (K_h h) (fun l => Batch_h h) nil
+    (fun x tail ih => writeFirst_h h x (p x) ih) ks
+def visited_h : (h : Mode) -> List (K_h h) -> K_h h -> Flag :=
+  fun h ks y => any (K_h h) (fun x => eq_h h x y) ks
+def firstEdit_h : (h : Mode) -> (x : K_h h) -> (e : Edit (V_h h x)) -> (tail : Batch_h h) ->
+  Path (Patch_h h) (norm_h h (writeFirst_h h x e tail))
+    (then_h h (place_h h x e) (norm_h h tail)) :=
+  fun h x e tail => caseInd (Edit (V_h h x))
+    (fun a => Path (Patch_h h) (norm_h h (writeFirst_h h x a tail))
+      (then_h h (place_h h x a) (norm_h h tail)))
+    (backwards (Patch_h h) (then_h h (place_h h x none) (norm_h h tail)) (norm_h h tail)
+      (chain (Patch_h h) (then_h h (place_h h x none) (norm_h h tail))
+        (then_h h (epsilon_h h) (norm_h h tail)) (norm_h h tail)
+        (fun (i : I) y => later (V_h h y) (gatedNone (Cell (V_h h y)) (eq_h h x y) @ i)
+          (norm_h h tail y))
+        (fun (i : I) y => first (editUnits (V_h h y) (norm_h h tail y) @ i))))
+    (fun c => caseInd (Cell (V_h h x))
+      (fun d => Path (Patch_h h) (norm_h h (writeFirst_h h x (some d) tail))
+        (then_h h (place_h h x (some d)) (norm_h h tail)))
+      refl (fun v => refl) c) e
+def gateTwice : (V : Type 0) -> (e : Edit V) -> (a b : Flag) ->
+  Path (Edit V) (later V (gate (Cell V) a e) (gate (Cell V) b e))
+    (gate (Cell V) (orElse a b) e) :=
+  fun V e a b => caseInd Flag (fun x =>
+    Path (Edit V) (later V (gate (Cell V) x e) (gate (Cell V) b e))
+      (gate (Cell V) (orElse x b) e))
+    (caseInd Flag (fun y => Path (Edit V) (later V e (gate (Cell V) y e)) e)
+      (fun i => second (editUnits V e @ i)) refl b)
+    (fun i => first (editUnits V (gate (Cell V) b e) @ i)) a
+
+def normAt_h : ByteReflect -> (h : Mode) -> (ks : List (K_h h)) -> (p : Patch_h h) ->
+  (k : K_h h) -> Path (Edit (V_h h k)) (norm_h h (emit_h h ks p) k)
+    (gate (Cell (V_h h k)) (visited_h h ks k) (p k)) :=
+  fun sound h ks p k => listInd (K_h h) (fun l =>
+    Path (Edit (V_h h k)) (norm_h h (emit_h h l p) k)
+      (gate (Cell (V_h h k)) (visited_h h l k) (p k)))
+    refl (fun x tail ih (i : I) => hcomp (Edit (V_h h k))
+      (on (at0 i) (fun r => (backwards (Patch_h h)
+        (norm_h h (emit_h h (cons x tail) p)) (then_h h (place_h h x (p x)) (norm_h h (emit_h h tail p)))
+        (firstEdit_h h x (p x) (emit_h h tail p)) @ r) k)
+      (on (at1 i) (fun r => gateTwice (V_h h k) (p k) (eq_h h x k) (visited_h h tail k) @ r)
+        emptySys))
+      (later (V_h h k) (placed_h sound h p x k @ i) (ih @ i))) ks
+def Cover_h : (h : Mode) -> List (K_h h) -> Type 0 :=
+  fun h ks => (k : K_h h) -> Yes (visited_h h ks k)
+def normEmit_h : ByteReflect -> (h : Mode) -> (ks : List (K_h h)) ->
+  Cover_h h ks -> (p : Patch_h h) -> Path (Patch_h h) (norm_h h (emit_h h ks p)) p :=
+  fun sound h ks cover p (i : I) k => chain (Edit (V_h h k))
+    (norm_h h (emit_h h ks p) k) (gate (Cell (V_h h k)) (visited_h h ks k) (p k)) (p k)
+    (normAt_h sound h ks p k) (fun r => gate (Cell (V_h h k)) (cover k @ r) (p k)) @ i

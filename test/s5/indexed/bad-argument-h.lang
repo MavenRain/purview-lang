@@ -1,0 +1,3 @@
+def wrongArgument : (h : Mode) -> (d : Model_h h) -> (z : Hist_h h) -> (p : Patch_h h) ->
+  Path (State_h h -> State_h h) ((actionPath_h h d @ i1) p) (runHist_h h d z) :=
+  fun h d z p => refl

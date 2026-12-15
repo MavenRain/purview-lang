@@ -1,0 +1,5 @@
+def fakeWatch : Monitor Flag :=
+  monitor Flag Flag Flag (fun j => emptyKey) (fun x => x) (Option Flag) Flag
+    (optionSet Flag flagYes flagSet)
+    (presencePatches Flag flagYes Flag flagNo emptyKey)
+    (presenceStates Flag flagYes Flag flagNo emptyKey)

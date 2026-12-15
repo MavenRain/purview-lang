@@ -1,0 +1,5 @@
+def differentFuture : (J : Type 0) -> (key : J -> K) ->
+  Path (Seen J Flag)
+    (view Flag Flag J key (fun x => x) (apply Flag (fun k => set Flag (some flagYes)) (empty Flag)))
+    (view Flag Flag J key (fun x => x) (apply Flag (epsilon Flag) (empty Flag))) :=
+  fun J key => refl

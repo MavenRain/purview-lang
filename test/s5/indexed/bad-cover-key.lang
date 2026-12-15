@@ -1,0 +1,2 @@
+def noKeys : (p : Patch_h MerkleDB) ->
+  Path (Patch_h MerkleDB) (norm_h MerkleDB (emit_h MerkleDB nil p)) p := fun p => refl

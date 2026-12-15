@@ -1,0 +1,55 @@
+-- One coordinate per listed watch. The empty product is Unit.
+def Power : (J X : Type 0) -> List J -> Type 0 :=
+  fun J X xs => listInd J (fun ys => Type 0) Unit (fun j tail ih => Prod X ih) xs
+def sampleRows : (J X : Type 0) -> (xs : List J) -> (J -> X) -> Power J X xs :=
+  fun J X xs f => listInd J (Power J X) unit (fun j tail ih => pair (f j) ih) xs
+
+def rowChoice : (A : Type 0) -> (b c : Flag) ->
+  (Yes b -> A) -> (Yes c -> A) -> Yes (orElse b c) -> A :=
+  fun A b c => caseInd Flag
+    (fun a => (Yes a -> A) -> (Yes c -> A) -> Yes (orElse a c) -> A)
+    (fun l r h => l refl) (fun l r h => r h) b
+
+-- Equality at a covered index follows by projecting the head or tail.
+def atRow : (J X : Type 0) -> (eq : J -> J -> Flag) -> Decides J eq ->
+  (f g : J -> X) -> (j : J) -> (xs : List J) -> Yes (any J (eq j) xs) ->
+  Path (Power J X xs) (sampleRows J X xs f) (sampleRows J X xs g) ->
+  Path X (f j) (g j) :=
+  fun J X eq d f g j xs => listInd J
+    (fun ys => Yes (any J (eq j) ys) ->
+      Path (Power J X ys) (sampleRows J X ys f) (sampleRows J X ys g) ->
+      Path X (f j) (g j))
+    (fun h p => impossible (Path X (f j) (g j)) h)
+    (fun x tail ih h p => rowChoice (Path X (f j) (g j)) (eq j x) (any J (eq j) tail)
+      (fun e (i : I) => hcompBack X
+        (on (at0 i) (fun r => f (second d j x e @ r))
+        (on (at1 i) (fun r => g (second d j x e @ r)) emptySys)) (first (p @ i)))
+      (fun visit => ih visit (fun i => second (p @ i))) h) xs
+def samplesReflect : (J X : Type 0) -> (eq : J -> J -> Flag) -> Decides J eq ->
+  (xs : List J) -> ((j : J) -> Yes (any J (eq j) xs)) -> (f g : J -> X) ->
+  Path (Power J X xs) (sampleRows J X xs f) (sampleRows J X xs g) ->
+  Path (J -> X) f g :=
+  fun J X eq d xs cover f g p (i : I) j => atRow J X eq d f g j xs (cover j) p @ i
+
+-- A bound gives an injection. A tuple need not have a representative.
+def Into : Type 0 -> Type 0 -> Type 0 :=
+  fun A B => Sigma (f : A -> B) ((x y : A) -> Path B (f x) (f y) -> Path A x y)
+def imageBound : (A J X : Type 0) -> (d : Finite J) -> (o : A -> J -> X) ->
+  (N : Type 0) -> Image A (J -> X) o N -> Into N (Power J X (rows J d)) :=
+  fun A J X d o N t => pack
+    (fun n => sampleRows J X (rows J d) (o (repr A (J -> X) o N t n)))
+    (fun n m p (i : I) => hcomp N
+      (on (at0 i) (fun r => ixRep A (J -> X) o N t n @ r)
+      (on (at1 i) (fun r => ixRep A (J -> X) o N t m @ r) emptySys))
+      (classSound A (J -> X) o N t (repr A (J -> X) o N t n) (repr A (J -> X) o N t m)
+        (samplesReflect J X (decide J d) (decision J d) (rows J d) (first (listed J d))
+          (o (repr A (J -> X) o N t n)) (o (repr A (J -> X) o N t m)) p) @ i))
+def watchBounds : (V W J : Type 0) -> (d : Finite J) ->
+  (key : J -> K) -> (f : V -> W) -> (N M : Type 0) ->
+  Image (State V) (Seen J W) (view V W J key f) N ->
+  Image (Patch V) (Watched J W) (project V W J key f) M ->
+  Prod (Into N (Power J (Cell W) (rows J d)))
+    (Into M (Power J (Edit W) (rows J d))) :=
+  fun V W J d key f N M states edits => pair
+    (imageBound (State V) J (Cell W) d (view V W J key f) N states)
+    (imageBound (Patch V) J (Edit W) d (project V W J key f) M edits)

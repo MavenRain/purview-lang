@@ -1,0 +1,25 @@
+aliases|0|=ok|build/langc check test/s5/raw/alias.lang
+conversion|0|=ok|build/langc check test/s5/raw/conversion.lang
+unequal-arguments|1|TYPE_REFL|build/langc check test/s5/raw/bad-delta.lang
+unequal-names|1|TYPE_REFL|build/langc check test/s5/raw/bad-closed.lang
+action|0|kernel=s5-v4 transparent=all name=actionComputes|build/langc evidence build/history.lang actionComputes
+indexed-action|0|kernel=s5-v4 transparent=all name=actionComputes_h|build/langc evidence build/indexed.lang actionComputes_h
+tick|0|kernel=s5-v4 transparent=all name=tickEntry|build/langc evidence build/cells.lang tickEntry
+invert|0|inputs=1 instructions=4|build/langc certify build/cells.lang invert
+invert-false|0|=ok 1|build/langc eval build/cells.lang invert 0
+invert-true|0|=ok 0|build/langc eval build/cells.lang invert 1
+uncompiled|1|REFUSE_DEMAND|build/langc certify build/cells.lang oneAdvance
+presence|0|inputs=3 instructions=4|build/langc certify build/history.lang presenceEntry
+keep-empty|0|=ok 0|build/langc eval build/history.lang presenceEntry 0 0 0
+keep-present|0|=ok 1|build/langc eval build/history.lang presenceEntry 0 0 1
+keep-empty-unused|0|=ok 0|build/langc eval build/history.lang presenceEntry 0 1 0
+keep-present-unused|0|=ok 1|build/langc eval build/history.lang presenceEntry 0 1 1
+delete-empty|0|=ok 0|build/langc eval build/history.lang presenceEntry 1 0 0
+delete-present|0|=ok 0|build/langc eval build/history.lang presenceEntry 1 0 1
+put-empty|0|=ok 1|build/langc eval build/history.lang presenceEntry 1 1 0
+put-present|0|=ok 1|build/langc eval build/history.lang presenceEntry 1 1 1
+no-wasm|1|REFUSE_TARGET|build/langc build build/cells.lang invert
+no-js|1|REFUSE_TARGET|build/langc js build/cells.lang invert
+no-evm|1|REFUSE_TARGET|build/langc evm build/history.lang presenceEntry
+no-ir|1|REFUSE_TARGET|build/langc ir build/history.lang presenceEntry
+no-abi|1|REFUSE_TARGET|build/langc abi build/history.lang presenceEntry

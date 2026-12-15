@@ -1,0 +1,38 @@
+-- Coextension with a bounded functional can read the current node
+-- and any suffix permitted by its second budget. The depth adds.
+def Extra : (S : CellSig) -> List Unit -> List (Shape S) -> Type 0 :=
+  fun S u w => (t : Unit) -> Yes (fitsWord S u w) -> Yes (fitsWord S (cons t u) w)
+def extra : (S : CellSig) -> (u : List Unit) -> (w : List (Shape S)) -> Extra S u w :=
+  fun S u => listInd Unit (fun fs => (w : List (Shape S)) -> Extra S fs w)
+    (fun w => listInd (Shape S) (Extra S nil)
+      (fun t h => refl) (fun c v ih t h => impossible (Yes (fitsWord S nil v)) h) w)
+    (fun s fs prev w => listInd (Shape S) (Extra S (cons s fs))
+      (fun t h => refl) (fun c v ih t h => prev v s h) w) u
+def extraTokens : (S : CellSig) -> (u v : List Unit) -> (w : List (Shape S)) ->
+  Yes (fitsWord S v w) -> Yes (fitsWord S (catList Unit u v) w) :=
+  fun S u v w h => listInd Unit (fun fs => Yes (fitsWord S (catList Unit fs v) w))
+    h (fun t fs ih => extra S (catList Unit fs v) w t ih) u
+def AddDemand : (S : CellSig) -> List Unit -> List Unit ->
+  List (Shape S) -> List (Shape S) -> Type 0 :=
+  fun S u v w z => Yes (fitsWord S u w) -> Yes (fitsWord S v z) ->
+    Yes (fitsWord S (catList Unit u v) (catList (Shape S) w z))
+def addDemand : (S : CellSig) -> (u v : List Unit) -> (w z : List (Shape S)) ->
+  AddDemand S u v w z :=
+  fun S u v w z => listInd Unit (fun fs => (l : List (Shape S)) -> AddDemand S fs v l z)
+    (fun l => listInd (Shape S) (fun r => AddDemand S nil v r z)
+      (fun a b => b) (fun c r ih a b => impossible
+        (Yes (fitsWord S v (cons c (catList (Shape S) r z)))) a) l)
+    (fun t fs prev l => listInd (Shape S) (fun r => AddDemand S (cons t fs) v r z)
+      (fun a b => extraTokens S (cons t fs) v z b) (fun c r ih => prev r) l) u w
+def joinDemand : (S : CellSig) -> (u v : List Unit) ->
+  Demand S u -> Demand S v -> Demand S (catList Unit u v) :=
+  fun S u v q p => pack (catList (Shape S) (witness q) (witness p))
+    (addDemand S u v (witness q) (witness p) (payload q) (payload p))
+def withinBudget : (S : CellSig) -> (X Y : Type 0) -> (v : List Unit) ->
+  ((Demand S v -> Reply S X) -> Y) -> Dual S X -> Y :=
+  fun S X Y v f d => f (bounded S X v d)
+def coBounded : (S : CellSig) -> (X Y : Type 0) -> (u v : List Unit) ->
+  (q : Demand S u) -> (f : (Demand S v -> Reply S X) -> Y) -> (d : Dual S X) ->
+  Path (Reply S Y) (bounded S Y u (coextend S X Y (withinBudget S X Y v f) d) q)
+    (pair (f (fun p => bounded S X (catList Unit u v) d (joinDemand S u v q p)))
+      (second (bounded S X u d q))) := fun S X Y u v q f d => refl

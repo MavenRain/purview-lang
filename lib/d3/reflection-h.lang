@@ -1,0 +1,5 @@
+-- Q-S1-11. Pick a logical value of the required type for each key.
+def reflect_h : (h : Mode) -> ((k : K_h h) -> V_h h k) -> (p q : Patch_h h) ->
+  ((m : State_h h) -> Path (State_h h) (apply_h h p m) (apply_h h q m)) ->
+  Path (Patch_h h) p q :=
+  fun h => reflectAt (K_h h) (V_h h)

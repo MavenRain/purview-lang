@@ -1,0 +1,2 @@
+def binding : (A : Type 0) -> A -> Type 0 := fun A x => Path A x x
+def bogus : Path (Type 0) (binding Flag flagNo) (binding Flag flagYes) := refl

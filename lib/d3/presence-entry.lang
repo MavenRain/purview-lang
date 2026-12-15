@@ -1,0 +1,10 @@
+-- Boolean inputs say whether the edit sets a cell, what presence it
+-- writes and whether the old cell was present.
+def presenceEntry : Flag -> Flag -> Flag -> Flag :=
+  fun written value old => flagIf written value old
+def presenceEntryLaw : (written value old : Flag) ->
+  Path Flag (presenceEntry written value old)
+    (useTag (flagIf written (some value) none) old) :=
+  fun written value old => caseInd Flag
+    (fun b => Path Flag (presenceEntry b value old) (useTag (flagIf b (some value) none) old))
+    refl refl written

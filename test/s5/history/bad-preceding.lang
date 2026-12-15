@@ -1,0 +1,2 @@
+def switched : Path Flag
+  (blank (context (Option Flag) tagMonoid (pair (some flagYes) none) (some flagNo))) flagYes := refl

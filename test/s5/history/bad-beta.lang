@@ -1,0 +1,3 @@
+def wrongBeta : (V : Type 0) -> (d : Model V) -> (z : Hist V) ->
+  Path (Patch V) (transp (fun i => u V d @ i) bot z) (normal V (first d) (first (second d)) z) :=
+  fun V d z => refl

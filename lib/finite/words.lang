@@ -1,0 +1,7 @@
+def catRight : (A : Type 0) -> (xs : List A) -> Path (List A) (catList A xs nil) xs :=
+  fun A xs => listInd A (fun l => Path (List A) (catList A l nil) l)
+    refl (fun x l ih (i : I) => cons x (ih @ i)) xs
+def catAssoc : (A : Type 0) -> (xs ys zs : List A) ->
+  Path (List A) (catList A (catList A xs ys) zs) (catList A xs (catList A ys zs)) :=
+  fun A xs ys zs => listInd A (fun l => Path (List A) (catList A (catList A l ys) zs)
+    (catList A l (catList A ys zs))) refl (fun x l ih (i : I) => cons x (ih @ i)) xs

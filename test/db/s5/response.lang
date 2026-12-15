@@ -1,0 +1,3 @@
+-- Equal labels permit different hidden bits. Exposing one breaks stability.
+def tick : Bits -> Flag -> Prod Bits Flag :=
+  fun x c => pair (pair (invert (first x)) c) (second x)

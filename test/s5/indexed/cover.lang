@@ -1,0 +1,18 @@
+def knownLength : (fuel xs : Bytes) -> Yes (lengthIs fuel xs) -> Yes (within xs fuel) :=
+  exactFits
+def seesDigest : AlphabetCovers alphabet -> (a : Digest) -> Visits Digest a allDigests :=
+  coversDigest
+def seesEth : AlphabetCovers alphabet -> (x : EthKey) -> Visits EthKey x allEthKeys :=
+  coversEth
+def seesMode : AlphabetCovers alphabet -> (h : Mode) -> (x : K_h h) ->
+  Visits (K_h h) x (allKeys_h h) := coversMode
+def seesAll : ByteRefl -> AlphabetCovers alphabet -> (h : Mode) -> Cover_h h (allKeys_h h) :=
+  enumeration_h
+def smallRefinement : (A : Type 0) -> (p : A -> Flag) -> (Sigma (x : A) (Yes (p x))) ->
+  IsSet A -> IsSet (Sigma (x : A) (Yes (p x))) := refineSet
+def modesAreSets : IsSet Bytes -> (h : Mode) -> (x : K_h h) -> IsSet (V_h h x) := valueSet_h
+def patchesAreSets : (h : Mode) -> ((x : K_h h) -> IsSet (V_h h x)) -> IsSet (Patch_h h) :=
+  patchSet_h
+def everyKey : (ks : List K) -> (es : List EthKey) ->
+  ((x : K) -> Visits K x ks) -> ((x : EthKey) -> Visits EthKey x es) ->
+  (h : Mode) -> (x : K_h h) -> Visits (K_h h) x (keysByMode ks es h) := visitsByMode

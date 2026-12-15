@@ -1,0 +1,3 @@
+def unexpected : Path (Option (Reply buttons Flag))
+  (receive buttons Bits Flag bitLabel tick (cons unit nil) (cons flagNo nil) (pair flagNo flagNo))
+  none := refl

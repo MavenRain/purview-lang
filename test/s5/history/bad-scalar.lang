@@ -1,0 +1,1 @@
+def keepDeletes : Path Flag (presenceEntry flagNo flagNo flagYes) flagNo := refl

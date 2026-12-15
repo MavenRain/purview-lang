@@ -1,0 +1,3 @@
+def rawLists : IsSet (Batch Flag) -> Hist Flag -> Batch Flag :=
+  fun s => descend (Batch Flag) (SameAction Flag) (Batch Flag) s
+    (fun xs => xs) (fun xs ys e => e)

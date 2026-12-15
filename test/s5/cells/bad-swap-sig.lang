@@ -1,0 +1,2 @@
+def fixed : PathP (fun i => Pos turnSig (turnEdge @ i)) flagYes flagYes :=
+  fun i => turnAnswer flagYes @ i

@@ -1,0 +1,58 @@
+-- A witness for each logical value family. The digest is already in
+-- an account key. No decoder or storage root is needed.
+def probe_h : (h : Mode) -> (x : K_h h) -> V_h h x :=
+  fun h => caseInd Mode (fun t => (x : K_h t) -> V_h t x) (fun k => nil)
+    (fun k => caseInd EthKey EthValue (fun a => account nil nil a) (fun w => pack (cons 0 nil) refl) k) h
+
+-- Extend a value over keys of the same shape. The byte comparison
+-- in place_h below restricts its use to the actual source key.
+def atEth : (x : EthKey) -> EthValue x -> State_h Ethereum :=
+  fun x => caseInd EthKey (fun k => EthValue k -> State_h Ethereum)
+    (fun a v t => caseInd EthKey (fun y => Cell (EthValue y)) (fun b => some v) (fun w => none) t)
+    (fun w v t => caseInd EthKey (fun y => Cell (EthValue y)) (fun b => none) (fun z => some v) t) x
+def atShape : (h : Mode) -> (x : K_h h) -> V_h h x -> State_h h :=
+  fun h => caseInd Mode (fun t => (x : K_h t) -> V_h t x -> State_h t)
+    (fun x v y => some v) atEth h
+def shapeSelf : (h : Mode) -> (x : K_h h) -> (v : V_h h x) ->
+  Path (Cell (V_h h x)) (atShape h x v x) (some v) :=
+  fun h => caseInd Mode (fun t => (x : K_h t) -> (v : V_h t x) ->
+    Path (Cell (V_h t x)) (atShape t x v x) (some v))
+    (fun k v => refl)
+    (fun k => caseInd EthKey (fun x => (v : EthValue x) -> Path (Cell (EthValue x)) (atEth x v x) (some v))
+      (fun a v => refl) (fun w v => refl) k) h
+def copy_h : (h : Mode) -> (x : K_h h) -> Edit (V_h h x) -> Patch_h h :=
+  fun h x e y => option none
+    (fun c => some (option none (fun v => atShape h x v y) c)) e
+def copySelf : (h : Mode) -> (x : K_h h) -> (e : Edit (V_h h x)) ->
+  Path (Edit (V_h h x)) (copy_h h x e x) e :=
+  fun h x a => caseInd (Edit (V_h h x)) (fun e => Path (Edit (V_h h x)) (copy_h h x e x) e)
+    refl (fun u => caseInd (Cell (V_h h x)) (fun c =>
+      Path (Edit (V_h h x)) (copy_h h x (some c) x) (some c))
+      refl (fun v i => some (shapeSelf h x v @ i)) u) a
+def eq_h : (h : Mode) -> K_h h -> K_h h -> Flag :=
+  fun h x y => bytesEq (keyBytes h x) (keyBytes h y)
+def place_h : (h : Mode) -> (x : K_h h) -> Edit (V_h h x) -> Patch_h h :=
+  fun h x e y => gate (Cell (V_h h y)) (eq_h h x y) (copy_h h x e y)
+def placeSelf : ByteRefl -> (h : Mode) -> (x : K_h h) -> (e : Edit (V_h h x)) ->
+  Path (Edit (V_h h x)) (place_h h x e x) e :=
+  fun ref h x e i => gate (Cell (V_h h x)) (first (equalPrefix ref (keyBytes h x) @ i))
+    (copySelf h x e @ i)
+
+-- Parse the endpoints of the equality of encodings and cancel some.
+def reflectKey_h : ByteReflect -> (h : Mode) -> (x y : K_h h) ->
+  Yes (eq_h h x y) -> Path (K_h h) x y :=
+  fun d h x y e (i : I) => option x (fun k => k)
+    (hcomp (Option (K_h h))
+      (on (at0 i) (fun r => parseBytes h x @ r)
+      (on (at1 i) (fun r => parseBytes h y @ r) emptySys))
+      (parseKey h (bytesReflect d (keyBytes h x) (keyBytes h y) e @ i)))
+def gatePath : (V : Type 0) -> (f : Flag) -> (c d : Cell V) ->
+  (Yes f -> Path (Cell V) c d) -> Path (Cell V) (gate V f c) (gate V f d) :=
+  fun V f c d => caseInd Flag (fun b => (Yes b -> Path (Cell V) c d) ->
+    Path (Cell V) (gate V b c) (gate V b d)) (fun a => a refl) (fun a => refl) f
+def placed_h : ByteReflect -> (h : Mode) -> (p : Patch_h h) -> (x y : K_h h) ->
+  Path (Edit (V_h h y)) (place_h h x (p x) y) (gate (Cell (V_h h y)) (eq_h h x y) (p y)) :=
+  fun d h p x y => gatePath (Cell (V_h h y)) (eq_h h x y) (copy_h h x (p x) y) (p y)
+    (fun e => chain (Edit (V_h h y)) (copy_h h x (p x) y) (copy_h h y (p y) y) (p y)
+      (fun i => copy_h h (reflectKey_h d h x y e @ i) (p (reflectKey_h d h x y e @ i)) y)
+      (copySelf h y (p y)))

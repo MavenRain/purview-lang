@@ -1,0 +1,37 @@
+def fuelLaw : (S : CellSig) -> (A : Type 0) ->
+  (next : A -> (c : Shape S) -> Prod A (Pos S c)) ->
+  (u : List Unit) -> (w : List (Shape S)) -> (x : A) ->
+  Path (Option A) (drive S A next u w x)
+    (flagIf (fitsWord S u w) (some (walk S A next w x)) none) := driveLaw
+def receiveLaw : (S : CellSig) -> (A X : Type 0) -> (get : A -> X) ->
+  (next : A -> (c : Shape S) -> Prod A (Pos S c)) ->
+  (u : List Unit) -> (q : Demand S u) -> (x : A) ->
+  Path (Option (Reply S X)) (receive S A X get next u (witness q) x)
+    (some (bounded S X u (unfoldDual S A X get next x) q)) := receiveBounded
+def wordsLaw : (S : CellSig) -> (X : Type 0) -> (x y : Dual S X) ->
+  ((u : List Unit) -> (q : Demand S u) ->
+    Path (Reply S X) (bounded S X u x q) (bounded S X u y q)) -> Path (Dual S X) x y :=
+  allWords
+def oneStepWord : List Flag := cons flagNo nil
+def oneStepBudget : List Unit := cons unit nil
+def readExample : Path (Prod (Option Bits) (Prod (Option Bits) (Option Bits)))
+  (pair (drive buttons Bits tick nil nil (pair flagNo flagYes))
+    (pair (drive buttons Bits tick nil oneStepWord (pair flagNo flagYes))
+      (drive buttons Bits tick oneStepBudget oneStepWord (pair flagNo flagYes))))
+  (pair (some (pair flagNo flagYes)) (pair none (some (pair flagYes flagNo)))) := refl
+def wordSum : (S : CellSig) -> (u v : List Unit) -> (q : Demand S u) -> (p : Demand S v) ->
+  Path (List (Shape S)) (witness (joinDemand S u v q p))
+    (catList (Shape S) (witness q) (witness p)) := fun S u v q p => refl
+def twoBudgets : (S : CellSig) -> (X Y : Type 0) -> (u v : List Unit) ->
+  (q : Demand S u) -> (f : (Demand S v -> Reply S X) -> Y) -> (d : Dual S X) ->
+  Path (Reply S Y) (bounded S Y u (coextend S X Y (withinBudget S X Y v f) d) q)
+    (pair (f (fun p => bounded S X (catList Unit u v) d (joinDemand S u v q p)))
+      (second (bounded S X u d q))) := coBounded
+def stepCost : List Unit := cons unit nil
+def yesQuery : Demand buttons stepCost := pack (cons flagYes nil) refl
+def noQuery : Demand buttons stepCost := pack (cons flagNo nil) refl
+def budgetSpare : Demand buttons stepCost := pack nil refl
+def queries : Path (Prod (List Flag) (List Flag))
+  (pair (witness (joinDemand buttons stepCost stepCost yesQuery noQuery))
+    (witness (joinDemand buttons stepCost stepCost budgetSpare noQuery)))
+  (pair (cons flagYes (cons flagNo nil)) (cons flagNo nil)) := refl

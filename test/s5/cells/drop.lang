@@ -1,0 +1,11 @@
+def watchFirst : Observer (Prod Flag Flag) :=
+  pack Flag (pack (fun p => first p) (pack Flag (pack Unit
+    (pack (fun t => Flag) (pair (fun t => flagSet) (fun t p => first p))))))
+def firstImage : Image (Prod Flag Flag) Flag (fun p => first p) Flag :=
+  pair twoFlags (pack (fun p => first p) (pack (fun x => pair x flagNo)
+    (pair (fun x y h => h) (pair (fun b => refl) (fun x => refl)))))
+def firstProof : Certified (Prod Flag Flag) watchFirst :=
+  pair flagSet (pair firstImage (fun t x y h => h))
+def example : Path Flag
+  (readAt (Prod Flag Flag) watchFirst firstProof unit
+    (record (Prod Flag Flag) watchFirst firstProof (pair flagYes flagNo))) flagYes := refl

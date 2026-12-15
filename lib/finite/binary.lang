@@ -1,0 +1,35 @@
+-- Descend a binary operation by checking both arguments separately.
+-- Neither relation needs to be reflexive. Once one argument is hidden
+-- the proof for the other extends by elimination into propositions.
+def Binary : (A B C : Type 0) -> Rel A -> Rel B -> Rel C -> (A -> B -> C) -> Type 0 :=
+  fun A B C R S T f => Prod
+    ((x y : A) -> (z : B) -> R x y -> T (f x z) (f y z))
+    ((x : A) -> (y z : B) -> S y z -> T (f x y) (f x z))
+def rowOf : (A B C : Type 0) -> (R : Rel A) -> (S : Rel B) -> (T : Rel C) ->
+  (f : A -> B -> C) -> Binary A B C R S T f -> A -> Quot B S -> Quot C T :=
+  fun A B C R S T f h x => descend B S (Quot C T) (quotSet C T)
+    (fun y => inject C T (f x y))
+    (fun y z e => identify C T (f x y) (f x z) (second h x y z e))
+def descendPair : (A B C : Type 0) -> (R : Rel A) -> (S : Rel B) -> (T : Rel C) ->
+  (f : A -> B -> C) -> Binary A B C R S T f -> Quot A R -> Quot B S -> Quot C T :=
+  fun A B C R S T f h => descend A R (Quot B S -> Quot C T)
+    (functionSet (Quot B S) (Quot C T) (quotSet C T))
+    (rowOf A B C R S T f h)
+    (fun x y e (i : I) z => quotInd B S
+      (fun w => Path (Quot C T) (rowOf A B C R S T f h x w) (rowOf A B C R S T f h y w))
+      (fun w => quotSet C T (rowOf A B C R S T f h x w) (rowOf A B C R S T f h y w))
+      (fun b => identify C T (f x b) (f y b) (first h x y b e)) z @ i)
+
+-- Carry predicates from points using right inverses. The last argument
+-- of an action can have a different carrier from the first two.
+def viaPoints : (A Q : Type 0) -> (f : A -> Q) -> (r : Q -> A) ->
+  ((z : Q) -> Path Q (f (r z)) z) -> (P : Q -> Type 0) ->
+  ((x : A) -> P (f x)) -> (z : Q) -> P z :=
+  fun A Q f r h P step z => transp (fun i => P (h z @ i)) bot (step (r z))
+def viaTriple : (A B Q T : Type 0) ->
+  (f : A -> Q) -> (r : Q -> A) -> ((z : Q) -> Path Q (f (r z)) z) ->
+  (g : B -> T) -> (s : T -> B) -> ((z : T) -> Path T (g (s z)) z) ->
+  (P : Q -> Q -> T -> Type 0) -> ((x y : A) -> (z : B) -> P (f x) (f y) (g z)) ->
+  (x y : Q) -> (z : T) -> P x y z :=
+  fun A B Q T f r h g s k P step x y z =>
+    transp (fun i => P (h x @ i) (h y @ i) (k z @ i)) bot (step (r x) (r y) (s z))

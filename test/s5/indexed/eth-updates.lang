@@ -1,0 +1,21 @@
+-- Address and slot have the same first digest. A point delete of
+-- the account leaves the slot alone. A prefix delete removes both.
+def zeroDigest : Digest := pack bound32 refl
+def address : EthKey := accountKey zeroDigest
+def storage : EthKey := slotKey zeroDigest zeroDigest
+def pointDelete : Op_h Ethereum := inr (inl address)
+def prefixDelete : Op_h Ethereum := inr (inr (pack bound32 refl))
+def bothWrites : Account -> Slot -> Batch_h Ethereum :=
+  fun a s => cons (inl (pack address a)) (cons (inl (pack storage s)) nil)
+def readTwo : State_h Ethereum -> Prod (Cell Account) (Cell Slot) :=
+  fun m => pair (m address) (m storage)
+def compareRemovals : (a : Account) -> (s : Slot) ->
+  Path (Prod (Prod (Cell Account) (Cell Slot))
+    (Prod (Prod (Cell Account) (Cell Slot)) (Prod (Cell Account) (Cell Slot))))
+    (pair (readTwo (run_h Ethereum (bothWrites a s) (fun k => none)))
+      (pair (readTwo (run_h Ethereum (cons pointDelete nil)
+        (run_h Ethereum (bothWrites a s) (fun k => none))))
+        (readTwo (run_h Ethereum (cons prefixDelete nil)
+          (run_h Ethereum (bothWrites a s) (fun k => none))))))
+    (pair (pair (some a) (some s)) (pair (pair none (some s)) (pair none none))) :=
+  fun a s => refl

@@ -1,0 +1,4 @@
+def stuck : Path (FreeCells turnSig Flag)
+  (request turnSig Flag front (pureCell turnSig Flag))
+  (request turnSig Flag rear (pureCell turnSig Flag)) :=
+  turnRequest Flag (pureCell turnSig Flag)

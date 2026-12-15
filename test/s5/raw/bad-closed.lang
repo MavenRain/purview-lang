@@ -1,0 +1,4 @@
+def alias : Type 0 -> Type 0 := fun A => A
+def twice : Type 0 -> Type 0 := fun A => Prod A A
+def closed : Type 0 := alias Flag
+def wrong : Path (Type 0) (twice closed) (twice (alias Nat)) := refl

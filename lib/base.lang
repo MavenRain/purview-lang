@@ -1,0 +1,42 @@
+def catList : (A : Type 0) -> List A -> List A -> List A :=
+  fun A xs ys => listInd A (fun zs => List A) ys (fun x tail ih => cons x ih) xs
+
+-- Equality paths only. Fill a square with the two specified sides.
+def backwards : (A : Type 0) -> (x y : A) -> Path A x y -> Path A y x :=
+  fun A x y p (i : I) =>
+    hcomp A (on (at0 i) (fun r => p @ r) (on (at1 i) (fun r => x) emptySys)) x
+def chain : (A : Type 0) -> (x y z : A) -> Path A x y -> Path A y z -> Path A x z :=
+  fun A x y z p q (i : I) =>
+    hcomp A (on (at0 i) (fun r => x) (on (at1 i) (fun r => q @ r) emptySys)) (p @ i)
+
+def Yes : Flag -> Type 0 := fun b => Path Flag b flagYes
+def impossible : (A : Type 0) -> Yes flagNo -> A :=
+  fun A p => transp (fun i => flagIf (p @ i) A Unit) bot unit
+
+-- Only the evidence for a successful flag test needs to be a proposition.
+def canonicalYes : (b : Flag) -> Yes b -> Yes b :=
+  fun b => caseInd Flag (fun f => Yes f -> Yes f) (fun p => refl) (fun p => p) b
+def contractYes : (p : Yes flagYes) -> Path (Yes flagYes) refl p :=
+  fun p (i : I) j =>
+    hcomp Flag
+      (on (at0 i) (fun r => flagYes)
+      (on (at1 i) (fun r => p @ j)
+      (on (at0 j) (fun r => flagYes)
+      (on (at1 j) (fun r => canonicalYes (p @ i) (fun u => p @ (i \/ u)) @ r)
+        emptySys)))) (p @ (i /\ j))
+def sameYes : (b : Flag) -> (p q : Yes b) -> Path (Yes b) p q :=
+  fun b => caseInd Flag (fun f => (p q : Yes f) -> Path (Yes f) p q)
+    (fun p q => chain (Yes flagYes) p refl q
+      (backwards (Yes flagYes) refl p (contractYes p)) (contractYes q))
+    (fun p q => impossible (Path (Yes flagNo) p q) p) b
+
+def orElse : Flag -> Flag -> Flag := fun a b => flagIf a flagYes b
+def any : (A : Type 0) -> (A -> Flag) -> List A -> Flag :=
+  fun A test xs => listInd A (fun ys => Flag) flagNo
+    (fun x tail ih => orElse (test x) ih) xs
+
+def orAssoc : (a b c : Flag) ->
+  Path Flag (orElse a (orElse b c)) (orElse (orElse a b) c) :=
+  fun a b c => caseInd Flag
+    (fun f => Path Flag (orElse f (orElse b c)) (orElse (orElse f b) c))
+    refl refl a

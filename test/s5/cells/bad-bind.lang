@@ -1,0 +1,3 @@
+def noLink : (S : CellSig) -> (a b : FreeData S) ->
+  (VarCell S a -> FiniteFree S b) -> FiniteFree S a -> FiniteFree S b :=
+  fun S a b f => qBind S a b (selfSub S b) f

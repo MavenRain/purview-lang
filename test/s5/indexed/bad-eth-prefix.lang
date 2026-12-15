@@ -1,0 +1,3 @@
+def pointIsRange : (m : State_h Ethereum) ->
+  Path (Cell Slot) (run_h Ethereum (cons pointDelete nil) m storage)
+    (run_h Ethereum (cons prefixDelete nil) m storage) := fun m => refl

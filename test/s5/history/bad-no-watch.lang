@@ -1,0 +1,3 @@
+def noWatch : (J : Type 0) -> Image (State Flag) (Seen J Flag)
+  (view Flag Flag J (fun j => emptyKey) (fun v => flagYes)) Flag :=
+  fun J => presenceStates Flag flagYes J unit emptyKey

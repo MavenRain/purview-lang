@@ -211,10 +211,10 @@ a checked guest definition in `kernel/prelude.lang`:
 
 | Behavior | Computes by `refl` or needs proof | Governing rule and S2 fixture |
 |---|---|---|
-| Lambda, pair, Sigma, `flagIf`, `either`, `option`, `listInd`, `finValue`, literal arithmetic | Computes by `refl` | `src/kernel/eval.c:129-255`, `test/kernel/{foundations,words,view}.lang` |
-| Eta for Pi, Sigma, Prod, Path, Glue, plus typed congruence through constructors, eliminators and reductions | Computes by `refl` | `src/kernel/eval.c:280-464`, `src/kernel/kan.c:147-163`, `src/kernel/hit.c:158-183`, `test/kernel/{eta-type,eta-cong,eta-neutral,congruence.cases}` |
-| Dedekind antichains, path application beta and endpoint/face evaluation (`p @ i0`, `p @ i1`) | Computes by `refl` | `src/kernel/dim.c:92-171`, `src/kernel/eval.c:27-58,220-226`, `test/kernel/paths.lang` |
-| Directed graph composition, oriented face pullback and mixed reindexing | Computes by `refl` | `src/kernel/dim.c:15-90,176-216`, `src/kernel/eval.c:66-127`, `src/kernel/kan.c:9-44`; `test/kernel/{mixed,twisted,substitute,directed-schema}.lang` |
+| Lambda, pair, Sigma, `flagIf`, `either`, `option`, `listInd`, `finValue`, literal arithmetic | Computes by `refl` | `arithmetic`, `beta` and `step` in [eval.c](../src/kernel/eval.c), `test/kernel/{foundations,words,view}.lang` |
+| Eta for Pi, Sigma, Prod, Path, Glue, plus typed congruence through constructors, eliminators and reductions | Computes by `refl` | `under` and `compare` in [eval.c](../src/kernel/eval.c), `src/kernel/kan.c:147-163`, `src/kernel/hit.c:158-183`, `test/kernel/{eta-type,eta-cong,eta-neutral}.lang`, `test/kernel/congruence.cases` |
+| Dedekind antichains, path application beta and endpoint/face evaluation (`p @ i0`, `p @ i1`) | Computes by `refl` | `src/kernel/dim.c:92-171`, `path_nf`, `path_end` and `step` in [eval.c](../src/kernel/eval.c), `test/kernel/paths.lang` |
+| Directed graph composition, oriented face pullback and mixed reindexing | Computes by `refl` | `src/kernel/dim.c:15-90,176-216`, `dir_nf_in` and `same_map` in [eval.c](../src/kernel/eval.c), `src/kernel/kan.c:9-44`, `test/kernel/{mixed,twisted,substitute,directed-schema}.lang` |
 | `hcomp` / `hcompBack` on a forced face | Computes by `refl` | `src/kernel/kan.c:181-184` (CHM homogeneous boundary); `test/kernel/{kan,twisted}.lang` |
 | `hcomp` off-face (no regularity shortcut) | Opaque (stays neutral) | No regularity rule; `test/kernel/action.lang:42-51` (`adjust`) |
 | `transp` / `transpBack` on forced constancy face or constant discrete family (`Nat`, `Unit`, `Flag`, `Fin`, `NonZero`, `AddFits`, `MulFits`) | Computes by `refl` | `src/kernel/kan.c:185-197`; `test/kernel/kan.lang:29-33`, `test/kernel/schema-transp.lang` |
@@ -225,7 +225,7 @@ a checked guest definition in `kernel/prelude.lang`:
 | `coeqInd`, `truncInd`, `setInd` on point, path and square constructors | Computes by `refl` | `src/kernel/hit.c:119-156`; `test/kernel/{coeq,prop,set}.lang` |
 | `coeqInd`, `truncInd`, `setInd` on neutral or unforced Kan terms | Opaque (stays neutral) | `src/kernel/hit.c:126,138,140`; negative controls `bad-{coeq-distinct,prop,set-local}.lang` |
 | D1 `ext`, `at`, `atExt`, `extAt` on `Map Key Bytes` | Computes by `refl` | Path beta/eta and function beta/eta; `test/kernel/view.lang:2-13,32-37` |
-| D3 `ends`, `actionComputes` and `d3Computes` at generic `i : I` | Computes by `refl` | Matches `Firewood.agda:357-358`: lambda/path beta (`eval.c:219,224`), `unglue (glue ...) --> b` (`kan.c:179`) and `witness (pack f _) --> f` (`eval.c:229`); `test/kernel/action.lang:10-21,67-78`; negative control `bad-action.lang` |
+| D3 `ends`, `actionComputes` and `d3Computes` at generic `i : I` | Computes by `refl` | Matches `Firewood.agda:357-358` via lambda/path beta and `witness (pack f _) --> f` in [eval.c](../src/kernel/eval.c) (`step`), and `unglue (glue ...) --> b` (`kan.c:179`). See `test/kernel/action.lang:10-21,67-78` and negative control `bad-action.lang` |
 
 ## S4 dependent case analysis
 
@@ -253,6 +253,79 @@ scalar machine refuses a demanded `caseInd` with `REFUSE_DEMAND`.
 See [induction cases](../test/s4/induction.cases) and the
 [record and replay account](TRANSACTIONS.md#record-identity).
 
+## Free trees
+
+S5 adds one strictly positive inductive scheme. The
+[library](CELLS.md) builds signatures, the dual and both finite
+constructions from ordinary terms. No new judgment for paths or
+directed maps is involved.
+
+Let `C : Type c`, `B : C -> Type b` and `X : Type x`, with all
+three levels 0 or 1. Form `T = Free C B X` in the maximum level.
+All parameters must already be formed. In particular `T` cannot
+occur in its own arity. The only recursive field has fixed form
+`B a -> T`, strictly positive in `T`. There is no unchecked
+constructor syntax, recursion annotation or forward reference.
+
+| Term | Checked premises in addition to T | Result |
+|---|---|---|
+| `leaf T y` | `y : X` | `T` |
+| `fork T a f` | `a : C`, `f : B a -> T` | `T` |
+| `freeInd T P l n t` | Fibrant family `P` on `T`, both methods below, `t : T` | `P t` |
+
+The types of the methods use the actual constructor arguments.
+
+```text
+l : (y : X) -> P (leaf T y)
+n : (a : C) -> (f : B a -> T) -> ((v : B a) -> P (f v)) -> P (fork T a f)
+```
+
+The eliminator sends a leaf to `l y` and a fork to
+`n a f (fun v => freeInd T P l n (f v))`. The latter call is on
+the immediate subtree selected by a fresh `v`. Substituting the
+constructor into the motive gives exactly the respective method
+result. These are structural computation rules. A neutral tree
+leaves a neutral eliminator.
+
+The explicit tree parameter is checked as a type and stored at
+its `Free` head in the constructor and eliminator. None of the four
+nodes binds a variable. Ordinary simultaneous substitution and face
+restriction traverse the children, including the typed applications.
+The fresh lambda and its Pi type use the usual binder machinery.
+Consequently restricting a redex first restricts its parameters and
+the methods, and the two displayed reductions still use those
+restricted arguments. A restriction can also expose a constructor.
+There is no new transport through a neutral Kan term.
+
+Conversion compares the shape type, arity family under a fresh shape,
+and variable type. It compares the leaf value at `X`, the fork shape
+at `C` and its children at the instantiated function type. For a
+neutral eliminator, compare tree types, motives, both methods at
+the types above, and scrutinees. The checker and conversion share
+`free_branch`. [Raw tests](../test/s5/raw/tree.lang) include higher
+levels, dependent arities, eta, neutral methods and a mixed face.
+The [controls](../test/s5/trees.cases) include recursion, negative
+positions, wrong levels, wrong children and incompatible caps.
+
+### Comparing named applications
+
+Unfolding a shared family on both sides can duplicate a large
+argument. [Conversion](../src/kernel/eval.c) first tries congruence
+on two typed application spines with the same global head. The
+shortcut uses structural equality, a name against its exact body
+and bounded beta steps headed by named lambdas. Comparing applications
+requires agreement of the functions, their argument domains and
+the arguments. A definition step uses transparency. A beta step
+uses simultaneous substitution as in ordinary head reduction.
+Both record their reductions for replay.
+
+Each spine inspection stops at `MAX_ARGS`, and the attempt has
+`2 * MAX_ARGS` nontrivial comparisons. On a miss, use the ordinary
+comparison of the original terms. The attempt never evaluates a
+discarded arithmetic primitive just to compare the arguments of
+a constant family. See [conversion cases](../test/s5/raw/conversion.lang)
+and [replay](TRANSACTIONS.md#derivation-reuse-argument).
+
 ## S2 acceptance conditions and remaining proof gaps
 
 1. **Context, substitution, faces and conversion.** Satisfied for the
@@ -269,7 +342,8 @@ See [induction cases](../test/s4/induction.cases) and the
    confluence of the full mixed cubical core are argued informally and
    tested on bounded suites, not yet mechanized in an external proof
    assistant.
-2. **`hcomp` and `transp`.** Checked in `src/kernel/check.c:467-590`
+2. **`hcomp` and `transp`.** Checked by `face_term`, `check_arm`,
+   `system_term` and `kan` in [check.c](../src/kernel/check.c)
    and `src/kernel/kan.c:168-197`. Verified by `test/kernel/kan.cases`
    (13 cases including `bad-cap`, `bad-overlap`, `bad-mixed-overlap`,
    `bad-transport`, `bad-transp-face`, `bad-discrete` and all five
@@ -278,7 +352,8 @@ See [induction cases](../test/s4/induction.cases) and the
    faces in Kan operations remains a metatheoretic obligation.
 3. **Universes, `Glue`, `ua`, univalence and D1.** Noncumulative
    `Type 0`, `Type 1` plus internal top/external classifiers checked in
-   `src/kernel/check.c:53-84,639-667,803-844`. Verified by
+   [check.c](../src/kernel/check.c) by `fibrant`, `domain`, `operation`,
+   `elaborate` and `typed_mode`. Verified by
    `glue.cases` (12 cases), `univalence.cases` (3 cases, including full
    CCHM Corollary 10 contractions at `Type 0` and `Type 1`),
    `inference.cases` (13 cases) and `view.cases` (6 cases for D1 `ext`,
@@ -287,15 +362,18 @@ See [induction cases](../test/s4/induction.cases) and the
    `Trunc` and `SetTrunc` in `src/kernel/hit.c` and verified by
    `coeq.cases` (6 cases), `prop.cases` (4 cases) and `set.cases`
    (6 cases), including missing coherence, boundary mismatches and
-   non-global UIP controls. General cell signatures, productive duals
-   and the finite observational quotient former belong to S5.
+   non-global UIP controls. [S5](CELLS.md) adds dependent containers,
+   shape equations, productive duals and finite observed quotients.
+   Arbitrary new higher inductive declarations remain outside this scheme.
 5. **D3 equivalence and `action-computes`.** `test/kernel/action.lang`
    constructs `change` from `section`, `roundtrip` and `patchSet`
    without interval reversal or `hcomp` regularity, checks both
    endpoints (`ends`), and proves both `actionComputes` and
    `d3Computes` at generic `i : I` by `refl` (matching
    `Firewood.agda:357-358`). `bad-action.lang` confirms a mismatched
-   argument fails with `TYPE_REFL`.
+   argument fails with `TYPE_REFL`. [Full histories](CELLS.md#full-histories)
+   now construct the inverse laws for D3 and specialize the moving
+   action to the actual batch quotient.
 
 See the [finite checks](../probe/CAPABILITY.md#independent-models),
 [validation](VALIDATION.md) and [S3 reuse argument](TRANSACTIONS.md#derivation-reuse-argument).

@@ -1,0 +1,19 @@
+-- An equation with nonconstant arity transport. The positions swap.
+def invertTwice : (b : Flag) -> Path Flag (invert (invert b)) b :=
+  fun b => caseInd Flag (fun x => Path Flag (invert (invert x)) x) refl refl b
+def swapped : Equiv Flag Flag := change Flag Flag flagSet invert invert invertTwice invertTwice
+def turnSig : CellSig := present Flag Unit (fun x => flagYes) (fun x => flagNo)
+  (fun b => Flag) (fun x => ua Flag Flag swapped)
+def front : Shape turnSig := classOf (Shape turnSig) flagYes
+def rear : Shape turnSig := classOf (Shape turnSig) flagNo
+def turnEdge : Path (Shape turnSig) front rear := link (Shape turnSig) unit
+def turnAnswer : (x : Flag) -> PathP (fun i => Pos turnSig (turnEdge @ i)) x (invert x) :=
+  along Flag Flag swapped
+def turnRequest : (X : Type 0) -> (k : Flag -> FreeCells turnSig X) ->
+  Path (FreeCells turnSig X)
+    (request turnSig X front (fun b => k (invert b))) (request turnSig X rear k) :=
+  fun X k => requestPath turnSig X front rear turnEdge (fun b => k (invert b)) k
+    (fun i b => k (uaOut Flag Flag swapped i b))
+def turnReply : (X : Type 0) -> (z : Dual turnSig X) ->
+  Path Flag (invert (respond turnSig X z front)) (respond turnSig X z rear) :=
+  fun X z i => uaOut Flag Flag swapped i (respond turnSig X z (turnEdge @ i))

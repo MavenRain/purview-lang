@@ -143,6 +143,77 @@ static void tampered_unfolds(void) {
   refused++;
 }
 
+static void tampered_child_tag(void) {
+  static const char *src=
+    "def T := Free Flag (fun b => Unit) Nat\n"
+    "def l := leaf T 19\n"
+    "def law : Path T l (leaf T 19) := refl\n";
+  const char *dir=getenv("TMPDIR");
+  MUST(snprintf(path,sizeof path,"%s/childtag.XXXXXXXX",dir ? dir : "/tmp")<(int)sizeof path);
+  int fd=mkstemp(path);
+  MUST(fd>=0 && !close(fd));
+  Report r;
+  MUST(db_execute(&lib,&(Request){.path=path,.verb="add",.a="before",.text=src},&r,stdout));
+  sqlite3 *d=NULL;
+  sqlite3_stmt *st=NULL;
+  MUST(!sqlite3_open_v2(path,&d,SQLITE_OPEN_READWRITE,NULL));
+  MUST(!sqlite3_prepare_v2(d,"SELECT b.slot,b.hash,b.flags,e.file,e.trace,"
+                             "(SELECT root FROM meta WHERE singleton=1) "
+                             "FROM bindings b JOIN evidence e ON e.slot=b.slot WHERE b.name='law'",
+                           -1,&st,NULL));
+  MUST(sqlite3_step(st)==SQLITE_ROW);
+  int slot=sqlite3_column_int(st,0);
+  unsigned flags=(unsigned)sqlite3_column_int(st,2);
+  unsigned char def[32], root[32];
+  memcpy(def,sqlite3_column_blob(st,1),32);
+  memcpy(root,sqlite3_column_blob(st,5),32);
+  char file[64];
+  snprintf(file,sizeof file,"%s",(const char *)sqlite3_column_text(st,3));
+  size_t len=(size_t)sqlite3_column_bytes(st,4);
+  unsigned char *blob=malloc(len);
+  MUST(blob && len>120);
+  memcpy(blob,sqlite3_column_blob(st,4),len);
+  MUST(!sqlite3_finalize(st));
+  /* Walk the pvtrace1 node table and point LEAF's child 0 at NAT. */
+  unsigned nodes=(unsigned)get_word(blob+80,4);
+  size_t off=88, leaf_child0=0;
+  unsigned nat_id=0;
+  for (unsigned i=1; i<=nodes; i++) {
+    int tag=(int)get_word(blob+off,2)-1;
+    int count=(int)blob[off+2];
+    off+=12;
+    if (tag==GRAPH) {
+      int m=(int)blob[off];
+      off+=2+(1u<<m);
+    }
+    if (tag==NAT && !nat_id) nat_id=i;
+    if (tag==LEAF && !leaf_child0) leaf_child0=off;
+    off+=(size_t)count*4;
+  }
+  MUST(nat_id && leaf_child0 && off<len-32);
+  unsigned char old_state[32], new_state[32];
+  hash_binding(old_state,slot,"law",def,flags,file,blob+len-32);
+  set_word(blob+leaf_child0,nat_id,4);
+  p2_hash(blob+len-32,&lib.profile.params,blob,len-32);
+  hash_binding(new_state,slot,"law",def,flags,file,blob+len-32);
+  for (int i=0; i<32; i++) root[i]^=old_state[i]^new_state[i];
+  MUST(!sqlite3_prepare_v2(d,"UPDATE evidence SET trace=?1 WHERE slot=?2",-1,&st,NULL));
+  MUST(!sqlite3_bind_blob(st,1,blob,(int)len,SQLITE_TRANSIENT) && !sqlite3_bind_int(st,2,slot));
+  MUST(sqlite3_step(st)==SQLITE_DONE && !sqlite3_finalize(st));
+  MUST(!sqlite3_prepare_v2(d,"UPDATE meta SET root=?1 WHERE singleton=1",-1,&st,NULL));
+  MUST(!sqlite3_bind_blob(st,1,root,32,SQLITE_TRANSIENT));
+  MUST(sqlite3_step(st)==SQLITE_DONE && !sqlite3_finalize(st));
+  MUST(!sqlite3_prepare_v2(d,"UPDATE history SET root=?1 WHERE generation=1",-1,&st,NULL));
+  MUST(!sqlite3_bind_blob(st,1,root,32,SQLITE_TRANSIENT));
+  MUST(sqlite3_step(st)==SQLITE_DONE && !sqlite3_finalize(st));
+  MUST(!sqlite3_close(d));
+  free(blob);
+  int ok=db_execute(&lib,&(Request){.path=path,.verb="verify"},&r,stdout);
+  MUST(!ok && !strcmp(r.code,"DB_EVIDENCE"));
+  MUST(!discard_fixture(path));
+  refused++;
+}
+
 static void schema_constraint(void) {
   const char *dir=getenv("TMPDIR");
   MUST(snprintf(path,sizeof path,"%s/schema.XXXXXXXX",dir ? dir : "/tmp")<(int)sizeof path);
@@ -177,6 +248,7 @@ int main(void) {
   no_change("UPDATE history SET root=zeroblob(32)","DB_INTEGRITY");
   schema_constraint();
   tampered_unfolds();
+  tampered_child_tag();
   printf("integrity: %u damaged snapshots refused with no checks or publication\n",refused);
   /* Artificial history takes the store just to each verification
      limit. A new record must fail even when the new proof checks. */

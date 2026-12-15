@@ -1,0 +1,32 @@
+-- Pair the two structures. A request takes the current answer and
+-- continues at that child with the advanced dual.
+def play : (S : CellSig) -> (X Y : Type 0) -> FreeCells S X -> Dual S Y -> Prod X (Dual S Y) :=
+  fun S X Y => cellInd S X (fun t => Dual S Y -> Prod X (Dual S Y))
+    (fun x d => pair x d)
+    (fun c k ih d => ih (respond S Y d c) (advance S Y d c))
+def route : (S : CellSig) -> (X Y : Type 0) -> FreeCells S X -> Dual S Y -> List (Shape S) :=
+  fun S X Y => cellInd S X (fun t => Dual S Y -> List (Shape S))
+    (fun x d => nil)
+    (fun c k ih d => cons c (ih (respond S Y d c) (advance S Y d c)))
+def playRoute : (S : CellSig) -> (X Y : Type 0) -> (t : FreeCells S X) -> (d : Dual S Y) ->
+  Path (Dual S Y) (second (play S X Y t d)) (suffix S Y d (route S X Y t d)) :=
+  fun S X Y => cellInd S X
+    (fun t => (d : Dual S Y) -> Path (Dual S Y)
+      (second (play S X Y t d)) (suffix S Y d (route S X Y t d)))
+    (fun x d => refl) (fun c k ih d => ih (respond S Y d c) (advance S Y d c))
+def playSub : (S : CellSig) -> (X Y Z : Type 0) -> (f : X -> FreeCells S Y) ->
+  (t : FreeCells S X) -> (d : Dual S Z) ->
+  Path (Prod Y (Dual S Z)) (play S Y Z (substitute S X Y f t) d)
+    (play S Y Z (f (first (play S X Z t d))) (second (play S X Z t d))) :=
+  fun S X Y Z f => cellInd S X
+    (fun t => (d : Dual S Z) -> Path (Prod Y (Dual S Z)) (play S Y Z (substitute S X Y f t) d)
+      (play S Y Z (f (first (play S X Z t d))) (second (play S X Z t d))))
+    (fun x d => refl) (fun c k ih d => ih (respond S Z d c) (advance S Z d c))
+def playCo : (S : CellSig) -> (X Y Z : Type 0) -> (f : Dual S Y -> Z) ->
+  (t : FreeCells S X) -> (d : Dual S Y) ->
+  Path (Prod X (Dual S Z)) (play S X Z t (coextend S Y Z f d))
+    (pair (first (play S X Y t d)) (coextend S Y Z f (second (play S X Y t d)))) :=
+  fun S X Y Z f => cellInd S X
+    (fun t => (d : Dual S Y) -> Path (Prod X (Dual S Z)) (play S X Z t (coextend S Y Z f d))
+      (pair (first (play S X Y t d)) (coextend S Y Z f (second (play S X Y t d)))))
+    (fun x d => refl) (fun c k ih d => ih (respond S Y d c) (advance S Y d c))

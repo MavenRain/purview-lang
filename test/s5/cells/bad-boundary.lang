@@ -1,0 +1,6 @@
+def S : CellSig := pack Unit (fun u => Flag)
+def miss : Path (FreeCells S Flag)
+  (request S Flag unit (fun b => pureCell S Flag b))
+  (request S Flag unit (fun b => pureCell S Flag flagNo)) :=
+  requestPath S Flag unit unit refl (fun b => pureCell S Flag b)
+    (fun b => pureCell S Flag flagNo) refl

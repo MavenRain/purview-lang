@@ -1,0 +1,3 @@
+def noResponses : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) ->
+  (o : Observer (Nodes S X m)) -> Certified (Nodes S X m) o -> DualData S :=
+  fun S X m o d => pack X (pack m (pack o d))

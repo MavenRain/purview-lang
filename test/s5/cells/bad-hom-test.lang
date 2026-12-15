@@ -1,0 +1,4 @@
+def unsupported : (A M : Type 0) -> (a : Monoid A) -> (m : Monoid M) ->
+  (f : A -> M) -> FiniteHom A M a m f -> (t : Tests A) ->
+  (x y : A) -> Path M (f x) (f y) -> Together A a t x y :=
+  fun A M a m f h t x y p => sufficient A M a m f h t (fun q u v e => refl) x y p

@@ -1,0 +1,39 @@
+-- Functor actions derived from the two triples. Neither side assumes
+-- that the other side of the signature has an inhabitant.
+def mapCell : (S : CellSig) -> (X Y : Type 0) -> (X -> Y) -> FreeCells S X -> FreeCells S Y :=
+  fun S X Y f => substitute S X Y (fun x => pureCell S Y (f x))
+def mapCellId : (S : CellSig) -> (X : Type 0) -> (t : FreeCells S X) ->
+  Path (FreeCells S X) (mapCell S X X (fun x => x) t) t := rightUnit
+def mapCellComp : (S : CellSig) -> (X Y Z : Type 0) -> (f : X -> Y) -> (g : Y -> Z) ->
+  (t : FreeCells S X) -> Path (FreeCells S Z)
+    (mapCell S Y Z g (mapCell S X Y f t)) (mapCell S X Z (fun x => g (f x)) t) :=
+  fun S X Y Z f g => subAssoc S X Y Z (fun x => pureCell S Y (f x)) (fun y => pureCell S Z (g y))
+def qMap : (S : CellSig) -> (a b : FreeData S) -> LinkSub S a b ->
+  (VarCell S a -> VarCell S b) -> FiniteFree S a -> FiniteFree S b :=
+  fun S a b h f => qBind S a b h (fun x => qPure S b (f x))
+def qMapPoint : (S : CellSig) -> (a b : FreeData S) -> (h : LinkSub S a b) ->
+  (f : VarCell S a -> VarCell S b) -> (t : Tree S a) ->
+  Path (FiniteFree S b) (qMap S a b h f (treeClass S a t))
+    (treeClass S b (mapCell S (VarCell S a) (VarCell S b) f t)) :=
+  fun S a b h f => qSubstitute S a b h (fun x => pureCell S (VarCell S b) (f x))
+
+def mapDual : (S : CellSig) -> (X Y : Type 0) -> (X -> Y) -> Dual S X -> Dual S Y :=
+  fun S X Y f => coextend S X Y (fun d => f (counit S X d))
+def mapReply : (S : CellSig) -> (X Y : Type 0) -> (f : X -> Y) ->
+  (d : Dual S X) -> (w : List (Shape S)) ->
+  Path (Reply S Y) (mapDual S X Y f d w) (pair (f (first (d w))) (second (d w))) :=
+  fun S X Y f d w i => pair (f (first (d (catRight (Shape S) w @ i)))) (second (d w))
+def mapDualId : (S : CellSig) -> (X : Type 0) -> (d : Dual S X) ->
+  Path (Dual S X) (mapDual S X X (fun x => x) d) d := coUnit
+def mapDualComp : (S : CellSig) -> (X Y Z : Type 0) -> (f : X -> Y) -> (g : Y -> Z) ->
+  (d : Dual S X) -> Path (Dual S Z)
+    (mapDual S Y Z g (mapDual S X Y f d)) (mapDual S X Z (fun x => g (f x)) d) :=
+  fun S X Y Z f g => coAssoc S X Y Z (fun d => f (counit S X d)) (fun d => g (counit S Y d))
+def qMapDual : (S : CellSig) -> (a b : DualData S) -> (f : Label S a -> Label S b) ->
+  CoMap S a b (fun d => f (counit S (Label S a) d)) -> FiniteDual S a -> FiniteDual S b :=
+  fun S a b f => qCoextend S a b (fun d => f (counit S (Label S a) d))
+def qMapBehavior : (S : CellSig) -> (a b : DualData S) -> (f : Label S a -> Label S b) ->
+  (h : CoMap S a b (fun d => f (counit S (Label S a) d))) -> (z : FiniteDual S a) ->
+  Path (Dual S (Label S b)) (qBehavior S b (qMapDual S a b f h z))
+    (mapDual S (Label S a) (Label S b) f (qBehavior S a z)) :=
+  fun S a b f => qCoLaw S a b (fun d => f (counit S (Label S a) d))

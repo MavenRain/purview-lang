@@ -1,0 +1,2 @@
+def impossibleVector : Path (Prod (Cell Flag) (Prod (Cell Flag) Unit))
+  (witness (first twoRows) flagYes) (pair (some flagYes) (pair none unit)) := refl

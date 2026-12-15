@@ -1,0 +1,6 @@
+def peek : Observer (Prod Flag Flag) :=
+  pack Flag (pack (fun p => first p) (pack Flag (pack Flag
+    (pack (fun t => Flag) (pair (fun t => flagSet)
+      (fun t p => flagIf t (first p) (second p)))))))
+def illegal : Certified (Prod Flag Flag) peek :=
+  pair flagSet (pair firstImage (fun t x y h => refl))

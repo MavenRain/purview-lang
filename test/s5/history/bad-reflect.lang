@@ -1,0 +1,2 @@
+def unconditional : (V : Type 0) -> (xs ys : Batch V) -> SameAction V xs ys ->
+  Path (Patch V) (norm V xs) (norm V ys) := fun V => reflect V

@@ -1,0 +1,3 @@
+def merged : Image (Prod Flag Flag) (Prod Flag Flag) (fun x => x) Flag :=
+  pair twoFlags (pack (fun x => first x) (pack (fun x => pair x flagYes)
+    (pair (fun x y h i => first (h @ i)) (pair (fun b => refl) (fun x => refl)))))

@@ -1,0 +1,3 @@
+def recoverEdit : (V : Type 0) -> Cell V -> Cell V -> Edit V :=
+  fun V a b => option (option (set V none) (fun x => keep V) b)
+    (fun x => set V (some (flagIf flagYes x x))) a

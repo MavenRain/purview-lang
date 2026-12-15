@@ -1,0 +1,3 @@
+def unbounded : (S : CellSig) -> (a : DualData S) -> FiniteDual S a ->
+  List (Shape S) -> Reply S (Label S a) :=
+  fun S a z w => qBounded S a nil z (pack w refl)

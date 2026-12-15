@@ -1,0 +1,39 @@
+-- Use S4's successful logical operations. Prefixes are ordinary keys,
+-- including prefixes that are shorter than a complete Ethereum key.
+def Batch_h : Mode -> Type 0 := fun h => List (Op_h h)
+def atom_h : (h : Mode) -> Op_h h -> Patch_h h :=
+  fun h o => either
+    (fun e => place_h h (witness e) (some (some (payload e))))
+    (fun d => either (fun k => place_h h k (some none))
+      (fun s k => mark (V_h h k) (prefix (witness s) (keyBytes h k)) none) d) o
+def norm_h : (h : Mode) -> Batch_h h -> Patch_h h :=
+  fun h xs => listInd (Op_h h) (fun ys => Patch_h h) (epsilon_h h)
+    (fun o tail ih => then_h h (atom_h h o) ih) xs
+def run_h : (h : Mode) -> Batch_h h -> State_h h -> State_h h :=
+  fun h xs => listInd (Op_h h) (fun ys => State_h h -> State_h h) (fun m => m)
+    (fun o tail ih m => ih (apply_h h (atom_h h o) m)) xs
+def fusion_h : (h : Mode) -> (xs : Batch_h h) -> (m : State_h h) ->
+  Path (State_h h) (apply_h h (norm_h h xs) m) (run_h h xs m) :=
+  fun h xs => listInd (Op_h h) (fun ys => (m : State_h h) ->
+    Path (State_h h) (apply_h h (norm_h h ys) m) (run_h h ys m))
+    (fun m => refl)
+    (fun o tail ih m => chain (State_h h)
+      (apply_h h (norm_h h (cons o tail)) m)
+      (apply_h h (norm_h h tail) (apply_h h (atom_h h o) m))
+      (run_h h (cons o tail) m)
+      (action_h h (atom_h h o) (norm_h h tail) m)
+      (ih (apply_h h (atom_h h o) m))) xs
+
+def SameAction_h : (h : Mode) -> Batch_h h -> Batch_h h -> Type 0 :=
+  fun h xs ys => (m : State_h h) -> Path (State_h h) (run_h h xs m) (run_h h ys m)
+def preserve_h : (h : Mode) -> (xs ys : Batch_h h) ->
+  Path (Patch_h h) (norm_h h xs) (norm_h h ys) -> SameAction_h h xs ys :=
+  fun h xs ys p m (i : I) => hcomp (State_h h)
+    (on (at0 i) (fun j => fusion_h h xs m @ j)
+    (on (at1 i) (fun j => fusion_h h ys m @ j) emptySys)) (apply_h h (p @ i) m)
+def reflectBatch_h : (h : Mode) -> ((k : K_h h) -> V_h h k) -> (xs ys : Batch_h h) ->
+  SameAction_h h xs ys -> Path (Patch_h h) (norm_h h xs) (norm_h h ys) :=
+  fun h v xs ys e => reflect_h h v (norm_h h xs) (norm_h h ys)
+    (fun m (i : I) => hcompBack (State_h h)
+      (on (at0 i) (fun j => fusion_h h xs m @ j)
+      (on (at1 i) (fun j => fusion_h h ys m @ j) emptySys)) (e m @ i))

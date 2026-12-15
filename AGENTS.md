@@ -1,7 +1,8 @@
-# Working on purview-lang at S4
+# Working on purview-lang at S5
 
 `build/langc` combines the S2 kernel and scalar evaluator with the
 S3 checked program database. [S4](docs/VIEWS.md) lives in `lib/*.lang`.
+[S5](docs/CELLS.md) adds `lib/cells`, `lib/finite` and `lib/d3`.
 TinyCC builds the compiler from `src/kernel/`,
 `src/db/` and `kernel/prelude.lang`. The S1 sample kit
 remains isolated under `build/kit/build/langc` (`make kit`). Use the
@@ -28,9 +29,15 @@ compiler on your search path may belong to a different language. See
 | `make build/views.lang` | Joins the library in dependency order. Check it with `build/langc check build/views.lang`. |
 | `make check-views` | Checks the S4 laws and examples, including 23 accepted cases and 35 exact refusals. |
 | `make check-views-db` | Compares proof reuse with an independent submission after two refused edits. |
+| `make build/cells.lang build/history.lang build/indexed.lang` | Joins the three S5 bundles in dependency order. Check each file separately. |
+| `build/langc evidence build/history.lang actionComputes` | Shows conversion evidence for the moving action on the full history quotient. |
+| `build/langc evidence build/indexed.lang actionComputes_h` | Checks the mode-indexed moving action and shows its evidence. |
+| `build/langc eval build/history.lang presenceEntry 1 0 1` | Applies a deletion to a present cell and prints `ok 0`. |
+| `make check-cells` | Checks signatures, free trees, productive duals, finite observations and D3 (51 accepts, 133 exact refusals). |
+| `make check-cells-db` | Checks the S5 database CLI (10 accepts, 2 exact refusals) and compares replay with fresh checks for all three bundles. |
 | `make check-sanitize SAN_DIR=PATH` | Runs the kernel, library and database suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
 | `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
-| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-views`, `check-views-db`, `kit` and `check-dashes`. Run before handoff. |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `kit` and `check-dashes`. Run before handoff. |
 
 `build/langc` enforces R1 refusals and refuses target emission
 (`build`, `js`, `evm`, `ir`, `abi` exit 1 with `REFUSE_TARGET`) until
@@ -40,10 +47,12 @@ the exact input, expected result and observed result.
 
 ## Program database
 
-The S4 rules profile includes `caseInd`. Older databases fail with
-`DB_VERSION`. Keep an old database intact and recheck its sources into
-a new path. Program transactions implement R7 and R8. They do not
-model authenticated view transitions.
+The `s5-v4` rules profile adds `Free`, `leaf`, `fork` and `freeInd`
+after S4's `caseInd`. Older databases fail with `DB_VERSION`. Keep
+an old database intact and recheck its sources into a new path.
+Use a fresh database per library bundle. They share definitions and
+the 512 slots include the prelude. Program transactions implement
+R7 and R8. They do not model authenticated view transitions.
 
 Use `build/langc [--db PATH] [--tx ID] COMMAND`. The default file is
 `purview.db`. A writer accepts a unique transaction ID of 1 to 64 ASCII
@@ -91,7 +100,6 @@ The following work belongs to later slices in [the plan](docs/PLAN.md).
 
 | Slice | Planned work |
 |---|---|
-| S5 | D3 histories, cell signatures, productive duals and the finite observational quotient former. |
 | S6 to S10 | Common IR, checked Wasm launcher and export, roots, rebase, finite-map verifier, completed commands, then JS ES module and EVM bytecode comparisons. |
 | S11 | Post-quantum STARK/FRI execution proofs against the common machine and separate soundness and privacy arguments. |
 | S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |

@@ -1,0 +1,11 @@
+def twoStates : (V : Type 0) -> V -> (J : Type 0) -> J -> (k : K) ->
+  Image (State V) (Seen J Flag) (view V Flag J (fun j => k) (fun v => flagYes)) Flag :=
+  presenceStates
+def threePatches : (V : Type 0) -> V -> (J : Type 0) -> J -> (k : K) ->
+  Image (Patch V) (Watched J Flag) (project V Flag J (fun j => k) (fun v => flagYes))
+    (Option Flag) := presencePatches
+def exactSizes : Path (Prod (List Flag) (List (Option Flag)))
+  (pair (rows Flag (first (presenceStates Flag flagNo Unit unit emptyKey)))
+    (rows (Option Flag) (first (presencePatches Flag flagNo Flag flagYes emptyKey))))
+  (pair (cons flagYes (cons flagNo nil)) (cons none (cons (some flagNo) (cons (some flagYes) nil)))) :=
+  refl

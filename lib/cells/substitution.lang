@@ -1,0 +1,27 @@
+-- Substitution maps the children at every node. The shape is unchanged.
+def substitute : (S : CellSig) -> (X Y : Type 0) -> (X -> FreeCells S Y) ->
+  FreeCells S X -> FreeCells S Y :=
+  fun S X Y f => cellInd S X (fun t => FreeCells S Y) f (fun c k ih => request S Y c ih)
+def leftUnit : (S : CellSig) -> (X Y : Type 0) -> (f : X -> FreeCells S Y) -> (x : X) ->
+  Path (FreeCells S Y) (substitute S X Y f (pureCell S X x)) (f x) :=
+  fun S X Y f x => refl
+def subRequest : (S : CellSig) -> (X Y : Type 0) -> (f : X -> FreeCells S Y) ->
+  (c : Shape S) -> (k : Pos S c -> FreeCells S X) ->
+  Path (FreeCells S Y) (substitute S X Y f (request S X c k))
+    (request S Y c (fun b => substitute S X Y f (k b))) :=
+  fun S X Y f c k => refl
+def rightUnit : (S : CellSig) -> (X : Type 0) -> (t : FreeCells S X) ->
+  Path (FreeCells S X) (substitute S X X (pureCell S X) t) t :=
+  fun S X => cellInd S X
+    (fun t => Path (FreeCells S X) (substitute S X X (pureCell S X) t) t)
+    (fun x => refl) (fun c k ih (i : I) => request S X c (fun b => ih b @ i))
+def subAssoc : (S : CellSig) -> (X Y Z : Type 0) -> (f : X -> FreeCells S Y) ->
+  (g : Y -> FreeCells S Z) -> (t : FreeCells S X) ->
+  Path (FreeCells S Z)
+    (substitute S Y Z g (substitute S X Y f t))
+    (substitute S X Z (fun x => substitute S Y Z g (f x)) t) :=
+  fun S X Y Z f g => cellInd S X
+    (fun t => Path (FreeCells S Z)
+      (substitute S Y Z g (substitute S X Y f t))
+      (substitute S X Z (fun x => substitute S Y Z g (f x)) t))
+    (fun x => refl) (fun c k ih (i : I) => request S Z c (fun b => ih b @ i))

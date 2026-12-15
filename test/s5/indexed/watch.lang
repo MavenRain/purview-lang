@@ -1,0 +1,17 @@
+def observes : (h : Mode) -> (W J : Type 0) -> (key : J -> K_h h) ->
+  (f : (j : J) -> V_h h (key j) -> W) -> (p q : Patch_h h) -> (m : State_h h) ->
+  Path (Prod (Watched J W) (Seen J W))
+    (pair (project_h h W J key f (then_h h p q)) (view_h h W J key f (apply_h h p m)))
+    (pair (observedThen J W (project_h h W J key f p) (project_h h W J key f q))
+      (observedApply J W (project_h h W J key f p) (view_h h W J key f m))) := projection_h
+def sameInFuture : (h : Mode) -> (W J : Type 0) -> (key : J -> K_h h) ->
+  (f : (j : J) -> V_h h (key j) -> W) -> (m n : State_h h) ->
+  Path (Seen J W) (view_h h W J key f m) (view_h h W J key f n) ->
+  (xs : Batch_h h) -> Path (Seen J W)
+    (view_h h W J key f (run_h h xs m)) (view_h h W J key f (run_h h xs n)) := stableBatch_h
+def watchesThroughChange : (h : Mode) -> (d : Model_h h) -> (W J : Type 0) ->
+  (key : J -> K_h h) -> (f : (j : J) -> V_h h (key j) -> W) ->
+  (z : Hist_h h) -> (m : State_h h) -> (i : I) ->
+  Path (Seen J W) (view_h h W J key f ((actionPath_h h d @ i) (along_h h d z @ i) m))
+    (observedApply J W (project_h h W J key f (normal_h h (first d) z)) (view_h h W J key f m)) :=
+  watchAction_h

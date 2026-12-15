@@ -1,0 +1,3 @@
+def noTrunc : (B : Type 0) -> (Prod Flag Flag -> B) ->
+  Observed (Prod Flag Flag) watchFirst firstProof -> B :=
+  fun B f => observeElim (Prod Flag Flag) watchFirst firstProof B f

@@ -1,0 +1,2 @@
+def T := Free Flag (fun b => Nat) Unit
+def t := freeInd T (fun t => Unit) (fun u => unit) (fun c f ih => unit)

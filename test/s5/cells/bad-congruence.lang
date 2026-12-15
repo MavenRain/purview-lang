@@ -1,0 +1,3 @@
+def invalid : (S : CellSig) -> (X : Type 0) -> (o : Observer (FreeCells S X)) ->
+  Certified (FreeCells S X) o -> FreeOK S X o :=
+  fun S X o d => pair d (pair (fun c f g h => refl) (fun f g e t u h => refl))

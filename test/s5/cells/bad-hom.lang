@@ -1,0 +1,2 @@
+def bare : (A M : Type 0) -> (a : Monoid A) -> (m : Monoid M) ->
+  (f : A -> M) -> Hom A M a m f -> FiniteHom A M a m f := fun A M a m f h => h

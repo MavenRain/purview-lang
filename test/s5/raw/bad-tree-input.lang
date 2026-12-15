@@ -1,0 +1,3 @@
+def T := Free Flag (fun b => Nat) Nat
+def fail := freeInd T (fun t => Nat) (fun n => n) (fun b f ih => ih 4)
+  (leaf (Free Flag (fun b => Unit) Nat) 0)

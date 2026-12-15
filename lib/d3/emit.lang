@@ -1,0 +1,52 @@
+-- An edit is a cell whose value is another cell. Gather omits keep.
+-- Lookup reads the first matching row, so emit that row last.
+def KeyCover : List K -> Type 0 := fun ks => (k : K) -> Yes (member k ks)
+def enumeration : ByteRefl -> AlphabetCovers alphabet -> KeyCover allKeys :=
+  fun ref cover k => coversKeys cover k (matches k)
+    (fun i => first (equalPrefix ref (witness k) @ i))
+def writeCell : (V : Type 0) -> K -> Cell V -> Op V :=
+  fun V k c => option (Delete V k) (Put V k) c
+def writeLast : (V : Type 0) -> Batch V -> Entry (Cell V) -> Batch V :=
+  fun V xs e => catList (Op V) xs (cons (writeCell V (first e) (second e)) nil)
+def emitRows : (V : Type 0) -> Rows (Cell V) -> Batch V :=
+  fun V rows => listInd (Entry (Cell V)) (fun rs => Batch V) nil
+    (fun row tail ih => writeLast V ih row) rows
+def emit : (V : Type 0) -> List K -> Patch V -> Batch V :=
+  fun V ks p => emitRows V (gather (Cell V) p ks)
+
+def writes : (V : Type 0) -> (x : K) -> (c : Cell V) -> (k : K) ->
+  Path (Edit V) (atom V (writeCell V x c) k) (mark V (matches k x) c) :=
+  fun V x c k => caseInd (Cell V) (fun y =>
+    Path (Edit V) (atom V (writeCell V x y) k) (mark V (matches k x) y))
+    refl (fun v => refl) c
+def wins : (V : Type 0) -> (old : Edit V) -> (b : Flag) -> (c : Cell V) ->
+  Path (Edit V) (later V old (mark V b c)) (flagIf b (set V c) old) :=
+  fun V old b c => caseInd Flag (fun f =>
+    Path (Edit V) (later V old (mark V f c)) (flagIf f (set V c) old)) refl refl b
+
+def rowStep : (V : Type 0) -> (xs : Batch V) -> (rows : Rows (Cell V)) ->
+  (e : Entry (Cell V)) -> Path (Patch V) (norm V xs) (lookup (Cell V) rows) ->
+  Path (Patch V) (norm V (writeLast V xs e)) (lookup (Cell V) (cons e rows)) :=
+  fun V xs rows e ih => chain (Patch V) (norm V (writeLast V xs e))
+    (then V (norm V xs) (atom V (writeCell V (first e) (second e))))
+    (lookup (Cell V) (cons e rows))
+    (append V xs (cons (writeCell V (first e) (second e)) nil))
+    (fun i k => hcomp (Edit V)
+      (on (at0 i) (fun r => later V (norm V xs k) (atom V (writeCell V (first e) (second e)) k))
+      (on (at1 i) (fun r => wins V (lookup (Cell V) rows k) (matches k (first e)) (second e) @ r)
+        emptySys))
+      (later V ((ih @ i) k) (writes V (first e) (second e) k @ i)))
+
+def normRows : (V : Type 0) -> (rows : Rows (Cell V)) ->
+  Path (Patch V) (norm V (emitRows V rows)) (lookup (Cell V) rows) :=
+  fun V rows => listInd (Entry (Cell V))
+    (fun rs => Path (Patch V) (norm V (emitRows V rs)) (lookup (Cell V) rs)) refl
+    (fun e tail ih => rowStep V (emitRows V tail) tail e ih) rows
+
+-- Coverage suffices. The traversal can repeat a key any number of times.
+def normEmit : (V : Type 0) -> ByteReflect -> (ks : List K) -> KeyCover ks ->
+  (p : Patch V) -> Path (Patch V) (norm V (emit V ks p)) p :=
+  fun V sound ks cover p => chain (Patch V) (norm V (emit V ks p))
+    (lookup (Cell V) (gather (Cell V) p ks)) p
+    (normRows V (gather (Cell V) p ks))
+    (sparseLookup (Cell V) sound p ks (fun k v h => cover k))

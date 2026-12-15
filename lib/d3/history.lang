@@ -1,0 +1,41 @@
+-- D3. Hist identifies lists by their action on every initial map.
+def Hist : Type 0 -> Type 0 := fun V => Quot (Batch V) (SameAction V)
+def histPack : (V : Type 0) -> Batch V -> Hist V :=
+  fun V => inject (Batch V) (SameAction V)
+def histGlue : (V : Type 0) -> (xs ys : Batch V) -> SameAction V xs ys ->
+  Path (Hist V) (histPack V xs) (histPack V ys) :=
+  fun V => identify (Batch V) (SameAction V)
+def histTrunc : (V : Type 0) -> IsSet (Hist V) :=
+  fun V => quotSet (Batch V) (SameAction V)
+
+def normal : (V : Type 0) -> V -> IsSet V -> Hist V -> Patch V :=
+  fun V v s => descend (Batch V) (SameAction V) (Patch V)
+    (patchSet V v s) (norm V) (reflect V v)
+
+def packGlue : (V : Type 0) -> (v : V) -> (s : IsSet V) -> (xs ys : Batch V) ->
+  (a : SameAction V xs ys) -> (i : I) ->
+  Path (Prod (Patch V) (Patch V))
+    (pair (normal V v s (histPack V xs)) (normal V v s (histGlue V xs ys a @ i)))
+    (pair (norm V xs) (reflect V v xs ys a @ i)) := fun V v s xs ys a i => refl
+def normalTrunc : (V : Type 0) -> (v : V) -> (s : IsSet V) -> (x y : Hist V) ->
+  (p q : Path (Hist V) x y) -> (i j : I) ->
+  Path (Patch V) (normal V v s (histTrunc V x y p q @ i @ j))
+    (patchSet V v s (normal V v s x) (normal V v s y)
+      (fun k => normal V v s (p @ k)) (fun k => normal V v s (q @ k)) @ i @ j) :=
+  fun V v s x y p q i j => refl
+
+def realize : (V : Type 0) -> List K -> Patch V -> Hist V :=
+  fun V ks p => histPack V (emit V ks p)
+def section : (V : Type 0) -> (v : V) -> (s : IsSet V) ->
+  ByteReflect -> (ks : List K) -> KeyCover ks -> (p : Patch V) ->
+  Path (Patch V) (normal V v s (realize V ks p)) p :=
+  fun V v s => normEmit V
+def roundtrip : (V : Type 0) -> (v : V) -> (s : IsSet V) ->
+  ByteReflect -> (ks : List K) -> KeyCover ks -> (z : Hist V) ->
+  Path (Hist V) (realize V ks (normal V v s z)) z :=
+  fun V v s sound ks cover => quotInd (Batch V) (SameAction V)
+    (fun z => Path (Hist V) (realize V ks (normal V v s z)) z)
+    (fun z => histTrunc V (realize V ks (normal V v s z)) z)
+    (fun xs => histGlue V (emit V ks (norm V xs)) xs
+      (preserve V (emit V ks (norm V xs)) xs
+        (section V v s sound ks cover (norm V xs))))

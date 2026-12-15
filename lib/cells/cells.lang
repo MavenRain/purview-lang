@@ -1,0 +1,32 @@
+-- A small dependent container. The shape type can itself have cells.
+-- A presentation by generators l e = r e must extend its arities
+-- along every generator. Dependent elimination checks the endpoints.
+def CellSig : Type 1 := Sigma (C : Type 0) (C -> Type 0)
+def Shape : CellSig -> Type 0 := fun S => witness S
+def Pos : (S : CellSig) -> Shape S -> Type 0 := fun S => payload S
+def present : (C E : Type 0) -> (l r : E -> C) -> (B : C -> Type 0) ->
+  ((e : E) -> Path (Type 0) (B (l e)) (B (r e))) -> CellSig :=
+  fun C E l r B a => pack (Coeq E C l r)
+    (fun c => coeqInd (Coeq E C l r) (fun z => Type 0) B a c)
+def arityPath : (C E : Type 0) -> (l r : E -> C) -> (B : C -> Type 0) ->
+  (a : (e : E) -> Path (Type 0) (B (l e)) (B (r e))) -> (e : E) -> (i : I) ->
+  Path (Type 0) (Pos (present C E l r B a) (link (Coeq E C l r) e @ i)) (a e @ i) :=
+  fun C E l r B a e i => refl
+
+def FreeCells : CellSig -> Type 0 -> Type 0 := fun S X => Free (Shape S) (Pos S) X
+def pureCell : (S : CellSig) -> (X : Type 0) -> X -> FreeCells S X :=
+  fun S X x => leaf (FreeCells S X) x
+def request : (S : CellSig) -> (X : Type 0) -> (c : Shape S) ->
+  (Pos S c -> FreeCells S X) -> FreeCells S X :=
+  fun S X c k => fork (FreeCells S X) c k
+def requestPath : (S : CellSig) -> (X : Type 0) -> (c d : Shape S) ->
+  (p : Path (Shape S) c d) -> (k : Pos S c -> FreeCells S X) -> (l : Pos S d -> FreeCells S X) ->
+  PathP (fun i => Pos S (p @ i) -> FreeCells S X) k l ->
+  Path (FreeCells S X) (request S X c k) (request S X d l) :=
+  fun S X c d p k l h (i : I) => request S X (p @ i) (h @ i)
+def cellInd : (S : CellSig) -> (X : Type 0) -> (P : FreeCells S X -> Type 0) ->
+  ((x : X) -> P (pureCell S X x)) ->
+  ((c : Shape S) -> (k : Pos S c -> FreeCells S X) ->
+    ((b : Pos S c) -> P (k b)) -> P (request S X c k)) ->
+  (t : FreeCells S X) -> P t :=
+  fun S X P l n t => freeInd (FreeCells S X) P l n t

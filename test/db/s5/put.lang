@@ -1,0 +1,3 @@
+-- A put also writes a value when it equals the chosen witness.
+def recoverEdit : (V : Type 0) -> Cell V -> Cell V -> Edit V :=
+  fun V a b => option (option (set V none) (fun x => keep V) b) (fun x => keep V) a

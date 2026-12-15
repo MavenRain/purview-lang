@@ -1,0 +1,24 @@
+def keyWitnesses : (h : Mode) -> (x : K_h h) -> V_h h x := probe_h
+def probeKinds : (k : K) -> (a s : Digest) ->
+  Path (Prod Bytes (Prod Account Slot))
+    (pair (probe_h MerkleDB k)
+      (pair (probe_h Ethereum (accountKey a)) (probe_h Ethereum (slotKey a s))))
+    (pair nil (pair (account nil nil a) (pack (cons 0 nil) refl))) := fun k a s => refl
+def readsItself : (h : Mode) -> (x : K_h h) -> (v : V_h h x) ->
+  Path (Cell (V_h h x)) (atShape h x v x) (some v) := shapeSelf
+def sameBytes : ByteReflect -> (h : Mode) -> (x y : K_h h) ->
+  Yes (bytesEq (keyBytes h x) (keyBytes h y)) -> Path (K_h h) x y := reflectKey_h
+def onlyHere : ByteReflect -> (h : Mode) -> (p : Patch_h h) -> (x y : K_h h) ->
+  Path (Edit (V_h h y)) (place_h h x (p x) y)
+    (flagIf (bytesEq (keyBytes h x) (keyBytes h y)) (p y) none) := placed_h
+def beforeSlots : (a s : Digest) -> (c : Account) -> (v : Slot) ->
+  Path (Prod (Cell Account) (Cell Slot))
+    (pair (atShape Ethereum (slotKey a s) v (accountKey a))
+      (atShape Ethereum (accountKey a) c (slotKey a s))) (pair none none) :=
+  fun a s c v => refl
+def merkleOperations : (v : Bytes) ->
+  Path (Prod (Cell Bytes) (Prod (Cell Bytes) (Cell Bytes)))
+    (pair (run_h MerkleDB (cons (inl (pack emptyKey v)) nil) (fun k => none) emptyKey)
+      (pair (run_h MerkleDB (cons (inr (inl emptyKey)) nil) (fun k => some v) emptyKey)
+        (run_h MerkleDB (cons (inr (inr emptyKey)) nil) (fun k => some v) emptyKey)))
+    (pair (some v) (pair none none)) := fun v => refl

@@ -1,0 +1,35 @@
+def foldIndexed : (h : Mode) -> (xs : List (Op_h h)) -> (m : State_h h) ->
+  Path (State_h h) (apply_h h (norm_h h xs) m) (run_h h xs m) := fusion_h
+def preservesInputs : (h : Mode) -> (xs ys : List (Op_h h)) ->
+  Path (Patch_h h) (norm_h h xs) (norm_h h ys) ->
+  (m : State_h h) -> Path (State_h h) (run_h h xs m) (run_h h ys m) := preserve_h
+def reflectsInputs : (h : Mode) -> ((k : K_h h) -> V_h h k) -> (xs ys : List (Op_h h)) ->
+  ((m : State_h h) -> Path (State_h h) (run_h h xs m) (run_h h ys m)) ->
+  Path (Patch_h h) (norm_h h xs) (norm_h h ys) := reflectBatch_h
+def selfEdit : (h : Mode) -> (x : K_h h) -> (e : Edit (V_h h x)) ->
+  Path (Edit (V_h h x)) (copy_h h x e x) e := copySelf
+def gated : (V : Type 0) -> (f : Flag) -> (c d : Cell V) ->
+  (Yes f -> Path (Cell V) c d) -> Path (Cell V) (gate V f c) (gate V f d) := gatePath
+def duplicateTag : (V : Type 0) -> (e : Edit V) -> (a b : Flag) ->
+  Path (Edit V) (later V (gate (Cell V) a e) (gate (Cell V) b e))
+    (gate (Cell V) (orElse a b) e) := gateTwice
+def normalizationAt : ByteReflect -> (h : Mode) -> (ks : List (K_h h)) -> (p : Patch_h h) ->
+  (k : K_h h) -> Path (Edit (V_h h k)) (norm_h h (emit_h h ks p) k)
+    (gate (Cell (V_h h k)) (visited_h h ks k) (p k)) := normAt_h
+def indexedRestore : ByteReflect -> (h : Mode) -> (ks : List (K_h h)) ->
+  ((k : K_h h) -> Yes (visited_h h ks k)) -> (p : Patch_h h) ->
+  Path (Patch_h h) (norm_h h (emit_h h ks p)) p := normEmit_h
+def hits : ByteRefl -> (h : Mode) -> (x : K_h h) -> (e : Edit (V_h h x)) ->
+  Path (Edit (V_h h x)) (place_h h x e x) e := placeSelf
+def placeBefore : (h : Mode) -> (x : K_h h) -> (e : Edit (V_h h x)) -> (tail : Batch_h h) ->
+  Path (Patch_h h) (norm_h h (writeFirst_h h x e tail))
+    (then_h h (place_h h x e) (norm_h h tail)) := firstEdit_h
+def repeatedKeys_h : (b : Byte) ->
+  Path (Prod (Batch_h MerkleDB) (Prod (Batch_h MerkleDB) (Batch_h MerkleDB)))
+    (pair (emit_h MerkleDB (cons emptyKey nil) (epsilon_h MerkleDB))
+      (pair (emit_h MerkleDB (cons emptyKey nil) (fun k => some none))
+        (emit_h MerkleDB (cons emptyKey (cons emptyKey nil))
+          (fun k => some (some (cons b nil))))))
+    (pair nil (pair (cons (inr (inl emptyKey)) nil)
+      (cons (inl (pack emptyKey (cons b nil))) (cons (inl (pack emptyKey (cons b nil))) nil)))) :=
+  fun b => refl

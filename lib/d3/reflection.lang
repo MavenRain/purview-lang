@@ -1,0 +1,54 @@
+def keySet : ByteRefl -> ByteReflect -> IsSet K :=
+  fun ref sound => decisionSet K keyEq
+    (pair (fun k (i : I) => first (equalPrefix ref (witness k) @ i)) (sameKey sound))
+
+-- D3. One constant probe misses keep versus delete. Absence determines
+-- the payload of every put, even a put of the chosen value.
+def recoverEdit : (V : Type 0) -> Cell V -> Cell V -> Edit V :=
+  fun V absent present =>
+    option (option (set V none) (fun x => keep V) present)
+      (fun x => set V (some x)) absent
+def recoverAct : (V : Type 0) -> (v : V) -> (e : Edit V) ->
+  Path (Edit V) (recoverEdit V (act V e none) (act V e (some v))) e :=
+  fun V v e => caseInd (Edit V) (fun a =>
+    Path (Edit V) (recoverEdit V (act V a none) (act V a (some v))) a)
+    refl (fun c => caseInd (Cell V)
+      (fun d => Path (Edit V) (recoverEdit V d d) (set V d)) refl (fun x => refl) c) e
+
+def recoverPatch : (V : Type 0) -> V -> (State V -> State V) -> Patch V :=
+  fun V v f k => recoverEdit V (f (empty V) k) (f (fun x => some v) k)
+def recoverApply : (V : Type 0) -> (v : V) -> (p : Patch V) ->
+  Path (Patch V) (recoverPatch V v (apply V p)) p :=
+  fun V v p (i : I) k => recoverAct V v (p k) @ i
+
+-- The same recovery works with a separate inhabitant at every key.
+def Edits : (J : Type 0) -> (J -> Type 0) -> Type 0 :=
+  fun J F => (k : J) -> Edit (F k)
+def acting : (J : Type 0) -> (F : J -> Type 0) -> Edits J F -> Cells J F -> Cells J F :=
+  fun J F p m k => act (F k) (p k) (m k)
+def reflectAt : (J : Type 0) -> (F : J -> Type 0) -> ((k : J) -> F k) ->
+  (p q : Edits J F) ->
+  ((m : Cells J F) -> Path (Cells J F) (acting J F p m) (acting J F q m)) ->
+  Path (Edits J F) p q :=
+  fun J F v p q h (i : I) k =>
+    hcomp (Edit (F k))
+      (on (at0 i) (fun j => recoverAct (F k) (v k) (p k) @ j)
+      (on (at1 i) (fun j => recoverAct (F k) (v k) (q k) @ j) emptySys))
+      (recoverEdit (F k) ((h (fun x => none) @ i) k) ((h (fun x => some (v x)) @ i) k))
+
+def SameAction : (V : Type 0) -> Batch V -> Batch V -> Type 0 :=
+  fun V xs ys => (m : State V) -> Path (State V) (run V xs m) (run V ys m)
+def preserve : (V : Type 0) -> (xs ys : Batch V) ->
+  Path (Patch V) (norm V xs) (norm V ys) -> SameAction V xs ys :=
+  fun V xs ys p m (i : I) => hcomp (State V)
+    (on (at0 i) (fun j => fusion V xs m @ j)
+    (on (at1 i) (fun j => fusion V ys m @ j) emptySys)) (apply V (p @ i) m)
+def reflect : (V : Type 0) -> V -> (xs ys : Batch V) ->
+  SameAction V xs ys -> Path (Patch V) (norm V xs) (norm V ys) :=
+  fun V v xs ys h => reflectAt K (fun k => V) (fun k => v) (norm V xs) (norm V ys)
+    (fun m (i : I) => hcompBack (State V)
+      (on (at0 i) (fun j => fusion V xs m @ j)
+      (on (at1 i) (fun j => fusion V ys m @ j) emptySys)) (h m @ i))
+
+def patchSet : (V : Type 0) -> V -> IsSet V -> IsSet (Patch V) :=
+  fun V v s => functionSet K (Edit V) (optionSet (Cell V) none (optionSet V v s))

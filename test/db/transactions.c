@@ -359,6 +359,23 @@ static void regressions(void) {
   query(path,"signature","(d : D 2) -> Nat");
   MUST(strstr(output,"generation=0 root="));
   MUST(!discard_fixture(path));
+  /* Failed same_alias trials must not record phantom UNFOLDS edges. */
+  temporary(path);
+  submit(path,"add",
+    "def helper : Nat -> Nat := fun x => x\n"
+    "def wrap : Nat -> Nat := fun y => helper y\n"
+    "def ignore : Nat -> Nat -> Nat := fun x y => 0\n"
+    "def law : Path Nat (ignore (wrap 1) 2) (ignore 9 2) := refl\n",NULL);
+  query(path,"support","law");
+  MUST(!strstr(output,"helper"));
+  query(path,"unfolds","law");
+  MUST(strstr(output,"ignore") && !strstr(output,"wrap") && !strstr(output,"helper"));
+  query(path,"callers","helper");
+  MUST(strstr(output,"wrap") && !strstr(output,"law"));
+  submit(path,"update","def helper : Nat -> Nat := fun x => 0",NULL);
+  MUST(last.stats.ordinary==1 && !last.stats.dependent);
+  run((Request){.path=path,.verb="verify"},NULL);
+  MUST(!discard_fixture(path));
 }
 
 int main(void) {

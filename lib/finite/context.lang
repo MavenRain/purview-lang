@@ -1,0 +1,55 @@
+-- Compare every declared observation under every pair of contexts.
+def Together : (M : Type 0) -> Monoid M -> Tests M -> Rel M :=
+  fun M d t x y => (p : Tw M) -> (q : Query M t) ->
+    Path (Answer M t q) (ask M t q (context M d p x)) (ask M t q (context M d p y))
+def togetherRefl : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x : M) ->
+  Together M d t x x := fun M d t x p q => refl
+def togetherSym : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y : M) ->
+  Together M d t x y -> Together M d t y x :=
+  fun M d t x y h p q => backwards (Answer M t q)
+    (ask M t q (context M d p x)) (ask M t q (context M d p y)) (h p q)
+def togetherTrans : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y z : M) ->
+  Together M d t x y -> Together M d t y z -> Together M d t x z :=
+  fun M d t x y z h k p q => chain (Answer M t q)
+    (ask M t q (context M d p x)) (ask M t q (context M d p y))
+    (ask M t q (context M d p z)) (h p q) (k p q)
+def atIdentity : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) ->
+  Factors M (Together M d t) t :=
+  fun M d t q x y h (i : I) => hcomp (Answer M t q)
+    (on (at0 i) (fun r => ask M t q (contextUnit M d x @ r))
+    (on (at1 i) (fun r => ask M t q (contextUnit M d y @ r)) emptySys))
+    (h (idM (Tw M) (twist M d)) q @ i)
+def surround : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y : M) ->
+  Together M d t x y -> (p : Tw M) ->
+  Together M d t (context M d p x) (context M d p y) :=
+  fun M d t x y h p u q (i : I) => hcomp (Answer M t q)
+    (on (at0 i) (fun r => ask M t q (nested M d u p x @ r))
+    (on (at1 i) (fun r => ask M t q (nested M d u p y @ r)) emptySys))
+    (h (twiceM M d u p) q @ i)
+
+def moveTogether : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y u v : M) ->
+  Together M d t x y -> Path M x u -> Path M y v -> Together M d t u v :=
+  fun M d t x y u v h l r p q (i : I) => hcomp (Answer M t q)
+    (on (at0 i) (fun j => ask M t q (context M d p (l @ j)))
+    (on (at1 i) (fun j => ask M t q (context M d p (r @ j))) emptySys))
+    (h p q @ i)
+def prependContext : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y a : M) ->
+  Together M d t x y -> Together M d t (times M d a x) (times M d a y) :=
+  fun M d t x y a h => moveTogether M d t
+    (context M d (pair a (idM M d)) x) (context M d (pair a (idM M d)) y)
+    (times M d a x) (times M d a y) (surround M d t x y h (pair a (idM M d)))
+    (fun i => second (mUnits M d (times M d a x) @ i))
+    (fun i => second (mUnits M d (times M d a y) @ i))
+def appendContext : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) -> (x y b : M) ->
+  Together M d t x y -> Together M d t (times M d x b) (times M d y b) :=
+  fun M d t x y b h => moveTogether M d t
+    (context M d (pair (idM M d) b) x) (context M d (pair (idM M d) b) y)
+    (times M d x b) (times M d y b) (surround M d t x y h (pair (idM M d) b))
+    (fun i => times M d (first (mUnits M d x @ i)) b)
+    (fun i => times M d (first (mUnits M d y @ i)) b)
+def congruent : (M : Type 0) -> (d : Monoid M) -> (t : Tests M) ->
+  (x y u v : M) -> Together M d t x y -> Together M d t u v ->
+  Together M d t (times M d x u) (times M d y v) :=
+  fun M d t x y u v h k => togetherTrans M d t
+    (times M d x u) (times M d y u) (times M d y v)
+    (appendContext M d t x y u h) (prependContext M d t u v y k)

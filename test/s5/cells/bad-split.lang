@@ -1,0 +1,3 @@
+def separated : Image Flag Flag (fun x => flagYes) Flag :=
+  pair twoFlags (pack (fun x => x) (pack (fun x => x)
+    (pair (fun x y h => refl) (pair (fun b => refl) (fun x => refl)))))

@@ -1,0 +1,11 @@
+def materializeLaw : (V : Type 0) -> ByteReflect -> (ks : List K) ->
+  ((k : K) -> Yes (member k ks)) -> (p : Patch V) ->
+  Path (Patch V) (norm V (emit V ks p)) p := normEmit
+def repeatedEmit : (V : Type 0) -> (v : V) ->
+  Path (Prod (Batch V) (Prod (Batch V) (Batch V)))
+    (pair (emit V (cons emptyKey nil) (epsilon V))
+      (pair (emit V (cons emptyKey nil) (fun k => set V none))
+        (emit V (cons emptyKey (cons emptyKey nil)) (fun k => set V (some v)))))
+    (pair nil (pair (cons (Delete V emptyKey) nil)
+      (cons (Put V emptyKey v) (cons (Put V emptyKey v) nil)))) :=
+  fun V v => refl

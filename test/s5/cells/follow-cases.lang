@@ -1,0 +1,17 @@
+def live : (S : CellSig) -> ((c : Shape S) -> Pos S c) -> (X : Type 0) ->
+  Finite X -> FreeData S := choiceData
+def across : (S : CellSig) -> (r : (c : Shape S) -> Pos S c) -> (X Y : Type 0) ->
+  (a : Finite X) -> (b : Finite Y) ->
+  LinkSub S (choiceData S r X a) (choiceData S r Y b) := choiceLink
+def switch : CellSig := pack Flag (fun c => Flag)
+def answers : FreeData switch := choiceData switch (fun c => c) Flag twoFlags
+def yesTree : Tree switch answers :=
+  request switch Flag flagYes (fun b => pureCell switch Flag b)
+def chosenLeaf : Path (Prod Flag Flag)
+  (pair (follow switch (fun c => c) Flag yesTree)
+    (tabulate (Tree switch answers) (treeObs switch answers) (treeProof switch answers)
+      (treeClass switch answers yesTree)))
+  (pair flagYes flagYes) := refl
+def respectsPath : Path (FiniteFree switch answers) (treeClass switch answers yesTree)
+  (qPure switch answers flagYes) :=
+  treeGlue switch answers yesTree (pureCell switch Flag flagYes) refl

@@ -1,0 +1,2 @@
+def missingSlots : (a s : Digest) -> Visits EthKey (slotKey a s) (cons (accountKey a) nil) :=
+  fun a s test evidence => visitsHead EthKey (accountKey a) nil test evidence

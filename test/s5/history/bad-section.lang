@@ -1,0 +1,3 @@
+def noSection : (A Q : Type 0) -> (f : A -> Q) -> (r : Q -> A) ->
+  (P : Q -> Type 0) -> ((x : A) -> P (f x)) -> (z : Q) -> P z :=
+  fun A Q f r => viaPoints A Q f r (fun z => refl)

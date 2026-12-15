@@ -1,0 +1,4 @@
+def T := Free Flag (fun b => Unit) Nat
+def crossed : (i : I) -> T := fun i =>
+  hcomp T (on (at0 i) (fun j => fork T flagYes (fun u => leaf T 1)) emptySys)
+    (fork T flagYes (fun u => leaf T 0))

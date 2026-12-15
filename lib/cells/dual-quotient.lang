@@ -1,0 +1,76 @@
+-- Agreement at every word follows by moving both states together.
+-- This step only uses stability. It applies before choosing any index.
+def machineWords : (S : CellSig) -> (X : Type 0) -> (m : Machine S X) ->
+  (R : Rel (Nodes S X m)) -> StableSteps S X m R ->
+  (w : List (Shape S)) -> (x y : Nodes S X m) -> R x y ->
+  Path (Reply S X) (behavior S X m x w) (behavior S X m y w) :=
+  fun S X m R h w => listInd (Shape S) (fun v => (x y : Nodes S X m) -> R x y ->
+    Path (Reply S X) (behavior S X m x v) (behavior S X m y v))
+    (first (second h))
+    (fun c v ih x y e (i : I) => hcomp (Reply S X)
+      (on (at0 i) (fun r => (advanceLaw S X m x c @ r) v)
+      (on (at1 i) (fun r => (advanceLaw S X m y c @ r) v) emptySys))
+      (ih (transition S X m x c) (transition S X m y c) (second (second h) x y e c) @ i)) w
+def matchWord : (S : CellSig) -> (a : DualData S) -> (w : List (Shape S)) ->
+  (x y : NodeD S a) -> dRel S a x y ->
+  Path (Reply S (Label S a)) (behave S a x w) (behave S a y w) :=
+  fun S a w x y e => machineWords S (Label S a) (machineOf S a) (dRel S a) (dSteps S a) w x y e
+def bisimilar : (S : CellSig) -> (a : DualData S) -> (x y : NodeD S a) ->
+  dRel S a x y -> Path (Dual S (Label S a)) (behave S a x) (behave S a y) :=
+  fun S a x y h (i : I) w => matchWord S a w x y h @ i
+
+def FiniteDual : (S : CellSig) -> DualData S -> Type 0 :=
+  fun S a => Observed (NodeD S a) (dObs S a) (dProof S a)
+def dClass : (S : CellSig) -> (a : DualData S) -> NodeD S a -> FiniteDual S a :=
+  fun S a => record (NodeD S a) (dObs S a) (dProof S a)
+def dualGlue : (S : CellSig) -> (a : DualData S) -> (x y : NodeD S a) ->
+  dRel S a x y -> Path (FiniteDual S a) (dClass S a x) (dClass S a y) :=
+  fun S a => identify (NodeD S a) (dRel S a)
+def dRep : (S : CellSig) -> (a : DualData S) -> FiniteDual S a -> NodeD S a :=
+  fun S a => choose (NodeD S a) (dObs S a) (dProof S a)
+def dRound : (S : CellSig) -> (a : DualData S) -> (z : FiniteDual S a) ->
+  Path (FiniteDual S a) (dClass S a (dRep S a z)) z :=
+  fun S a => recordChoose (NodeD S a) (dObs S a) (dProof S a)
+def qBehavior : (S : CellSig) -> (a : DualData S) -> FiniteDual S a -> Dual S (Label S a) :=
+  fun S a z => behave S a (dRep S a z)
+def behaviorPoint : (S : CellSig) -> (a : DualData S) -> (x : NodeD S a) ->
+  Path (Dual S (Label S a)) (qBehavior S a (dClass S a x)) (behave S a x) :=
+  fun S a x => bisimilar S a (dRep S a (dClass S a x)) x
+    (canonical (NodeD S a) (dObs S a) (dProof S a) x)
+def behaviorReflect : (S : CellSig) -> (a : DualData S) -> (x y : FiniteDual S a) ->
+  Path (Dual S (Label S a)) (qBehavior S a x) (qBehavior S a y) ->
+  Path (FiniteDual S a) x y :=
+  fun S a x y h (i : I) => hcomp (FiniteDual S a)
+    (on (at0 i) (fun r => dRound S a x @ r)
+    (on (at1 i) (fun r => dRound S a y @ r) emptySys))
+    (dualGlue S a (dRep S a x) (dRep S a y)
+      (first (dSteps S a) (dRep S a x) (dRep S a y) h) @ i)
+
+def qCounit : (S : CellSig) -> (a : DualData S) -> FiniteDual S a -> Label S a :=
+  fun S a z => counit S (Label S a) (qBehavior S a z)
+def qRespond : (S : CellSig) -> (a : DualData S) -> FiniteDual S a -> (c : Shape S) -> Pos S c :=
+  fun S a z => respond S (Label S a) (qBehavior S a z)
+def qBounded : (S : CellSig) -> (a : DualData S) -> (fuel : List Unit) ->
+  FiniteDual S a -> Demand S fuel -> Reply S (Label S a) :=
+  fun S a fuel z => bounded S (Label S a) fuel (qBehavior S a z)
+def qAdvance : (S : CellSig) -> (a : DualData S) -> FiniteDual S a -> Shape S -> FiniteDual S a :=
+  fun S a z c => dClass S a (moveD S a (dRep S a z) c)
+def dualPoint : (S : CellSig) -> (a : DualData S) -> (x : NodeD S a) ->
+  (c : Shape S) -> (fuel : List Unit) -> (q : Demand S fuel) ->
+  Path (Prod (Label S a) (Prod (Pos S c) (Reply S (Label S a))))
+    (pair (qCounit S a (dClass S a x))
+      (pair (qRespond S a (dClass S a x) c) (qBounded S a fuel (dClass S a x) q)))
+    (pair (counit S (Label S a) (behave S a x))
+      (pair (respond S (Label S a) (behave S a x) c)
+        (bounded S (Label S a) fuel (behave S a x) q))) :=
+  fun S a x c fuel q i => pair (counit S (Label S a) (behaviorPoint S a x @ i))
+    (pair (respond S (Label S a) (behaviorPoint S a x @ i) c)
+      (bounded S (Label S a) fuel (behaviorPoint S a x @ i) q))
+def qAdvanceLaw : (S : CellSig) -> (a : DualData S) -> (z : FiniteDual S a) -> (c : Shape S) ->
+  Path (Dual S (Label S a)) (qBehavior S a (qAdvance S a z c))
+    (advance S (Label S a) (qBehavior S a z) c) :=
+  fun S a z c => chain (Dual S (Label S a))
+    (qBehavior S a (qAdvance S a z c)) (behave S a (moveD S a (dRep S a z) c))
+    (advance S (Label S a) (qBehavior S a z) c)
+    (behaviorPoint S a (moveD S a (dRep S a z) c))
+    (advanceLaw S (Label S a) (machineOf S a) (dRep S a z) c)

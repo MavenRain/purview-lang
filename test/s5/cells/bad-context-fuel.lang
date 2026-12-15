@@ -1,0 +1,2 @@
+def always : (u : List Unit) -> (w : List Flag) -> Query Bits toggleTests :=
+  fun u w => pack u (pack w refl)

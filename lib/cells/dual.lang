@@ -1,0 +1,42 @@
+-- The dual of c with positions B c takes an input c, returns a b : B c
+-- and continues. A finite word selects a node of the cofree tree.
+def Reply : CellSig -> Type 0 -> Type 0 := fun S X => Prod X ((c : Shape S) -> Pos S c)
+def Dual : CellSig -> Type 0 -> Type 0 := fun S X => List (Shape S) -> Reply S X
+def counit : (S : CellSig) -> (X : Type 0) -> Dual S X -> X :=
+  fun S X d => first (d nil)
+def respond : (S : CellSig) -> (X : Type 0) -> Dual S X -> (c : Shape S) -> Pos S c :=
+  fun S X d => second (d nil)
+def advance : (S : CellSig) -> (X : Type 0) -> Dual S X -> Shape S -> Dual S X :=
+  fun S X d c w => d (cons c w)
+
+-- Structural recursion on the requested word. There is no recursive value.
+def walk : (S : CellSig) -> (A : Type 0) -> (A -> (c : Shape S) -> Prod A (Pos S c)) ->
+  List (Shape S) -> A -> A :=
+  fun S A next w => listInd (Shape S) (fun v => A -> A) (fun x => x)
+    (fun c v ih x => ih (first (next x c))) w
+def unfoldDual : (S : CellSig) -> (A X : Type 0) -> (A -> X) ->
+  (A -> (c : Shape S) -> Prod A (Pos S c)) -> A -> Dual S X :=
+  fun S A X get next x w => pair (get (walk S A next w x))
+    (fun c => second (next (walk S A next w x) c))
+def unfoldStep : (S : CellSig) -> (A X : Type 0) -> (get : A -> X) ->
+  (next : A -> (c : Shape S) -> Prod A (Pos S c)) -> (x : A) -> (c : Shape S) ->
+  Path (Prod X (Prod (Pos S c) (Dual S X)))
+    (pair (counit S X (unfoldDual S A X get next x))
+      (pair (respond S X (unfoldDual S A X get next x) c)
+        (advance S X (unfoldDual S A X get next x) c)))
+    (pair (get x) (pair (second (next x c)) (unfoldDual S A X get next (first (next x c))))) :=
+  fun S A X get next x c => refl
+def unfoldUnique : (S : CellSig) -> (A X : Type 0) -> (get : A -> X) ->
+  (next : A -> (c : Shape S) -> Prod A (Pos S c)) -> (z : A -> Dual S X) ->
+  ((x : A) -> Path (Reply S X) (z x nil)
+    (pair (get x) (fun c => second (next x c)))) ->
+  ((x : A) -> (c : Shape S) -> Path (Dual S X)
+    (advance S X (z x) c) (z (first (next x c)))) ->
+  (x : A) -> Path (Dual S X) (z x) (unfoldDual S A X get next x) :=
+  fun S A X get next z out step x (i : I) w =>
+    listInd (Shape S) (fun v => (y : A) ->
+      Path (Reply S X) (z y v) (unfoldDual S A X get next y v))
+      out
+      (fun c v ih y => chain (Reply S X) (z y (cons c v))
+        (z (first (next y c)) v) (unfoldDual S A X get next y (cons c v))
+        (fun j => (step y c @ j) v) (ih (first (next y c)))) w x @ i

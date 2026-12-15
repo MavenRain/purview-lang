@@ -1,0 +1,3 @@
+def wrongLeaf : Path (FreeCells buttons Flag)
+  (mapCell buttons Flag Flag invert (pureCell buttons Flag flagYes))
+  (pureCell buttons Flag flagYes) := refl

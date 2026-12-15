@@ -1,0 +1,4 @@
+def stream : CellSig := pack Flag (fun c => Flag)
+def wrong : (d : Dual stream Flag) ->
+  Path Flag (counit stream Flag (coextend stream Flag Flag (fun z => flagNo) d))
+    (counit stream Flag d) := fun d => refl

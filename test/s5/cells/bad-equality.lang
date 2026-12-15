@@ -1,0 +1,2 @@
+def coarse : Decides Flag (fun x y => flagYes) :=
+  pair (fun x => refl) (fun x y p => refl)

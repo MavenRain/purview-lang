@@ -1,0 +1,12 @@
+add|0|generation=1|build/langc --db $DB --tx start add test/db/s5/tree.lang --proof priceCheck
+branch|0|price hash=|build/langc --db $DB query references branch
+callers|0|priceCheck hash=|build/langc --db $DB query callers selectCost
+proof|0|rule=TYPE_REFL|build/langc --db $DB query evidence priceCheck
+edit-refused|1|TYPE_REFL|build/langc --db $DB --tx broken update test/db/changed.lang
+no-receipt|1|DB_UNKNOWN|build/langc --db $DB query transaction broken
+unchanged|0|generation=1|build/langc --db $DB query details priceCheck
+updated|0|ordinary=1 dependent=0 rebindings=2|build/langc --db $DB --tx sound update test/db/equivalent.lang
+receipt|0|generation=2|build/langc --db $DB query transaction sound
+verify|0|generation=2|build/langc --db $DB verify
+export|0|generation=2|build/langc --db $DB export $COPY
+reopen|0|generation=2|build/langc --db $COPY verify

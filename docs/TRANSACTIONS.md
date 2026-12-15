@@ -22,7 +22,7 @@ eight bytes. A frame is a byte length followed by exactly those bytes.
 
 The common header is `70 75 72 76 69 65 77 00 01`, one kind byte and
 the 32-byte rule-set digest. The digest covers the NUL-terminated string
-`purview/rules/1/s4-v2/transparent-all/d6/i32/u01/word64` and every
+`purview/rules/1/s5-v4/transparent-all/d6/i32/u01/word64` and every
 ID, framed ASCII signature and one-byte arity in order. Negative arities
 use the low byte and select the special forms below. This manifest uses
 IDs directly, so computing descriptor hashes has no circular dependency.
@@ -57,22 +57,43 @@ IDs directly, so computing descriptor hashes has no circular dependency.
   bodies are resolved syntax, with no reduction pass before hashing.
 
 [The wire tests](../test/db/records.c) pin the permutation, manifest,
-descriptors and exact bytes for `Nat` and `def price := 19` in both profiles.
+descriptors and exact bytes for `Nat` and `def price := 19` in all three profiles.
 
 | Rules | Manifest | Definition hash for `def price := 19` |
 |---|---|---|
 | S3, `s2-v1` | `0aa0db2b6ac772b9b8ae57140064d2231111bdd512b23d28e2e5516338b936a5` | `100a54949ecd6f7dada2152c00b381522d94638bc889cf6ba3003d2dab57cf13` |
 | S4, `s4-v2` | `185aaafd9baedec84c358f392ff0359c9f5d9fc9bf52403ee78f168b4e39fec0` | `2cfd1c2550522c67305b639a97f8987d492a660e144bd3a75dbc816d462c39dd` |
+| S5, `s5-v4` | `1e5f33ea8eaf2101036b9e86d419be85de67e3dad1a1a4687b741c7da84a0928` | `0229427bfa4bd51900e761c5454dc55d73e3d5bd62d30c6bc731eef196889a63` |
 
 S4 appends `caseInd` after `listInd`. Tag 90 has five children in
 order, the domain, motive, left branch, right branch and scrutinee.
-Its descriptor hash is
+Its S4 descriptor hash is
 `1760b9fb4d7cbbd449bd0d0d46a86446b92e4bb8908c88076af440c7a7f0cff5`.
+
+S5 appends four fixed-arity nodes. They have no numeric payload,
+implicit binder, child count or extra sort byte. All children are
+trees. Methods use ordinary lambda binders.
+
+| Wire tag | Name | Children in order |
+|---|---|---|
+| 91 | `Free` | Shape type, arity family, variable type |
+| 92 | `leaf` | Tree type, value |
+| 93 | `fork` | Tree type, shape, function of replies |
+| 94 | `freeInd` | Tree type, motive, leaf method, fork method, scrutinee |
+
+The explicit tree type in the last three nodes is stored at its
+checked `Free` head. The formation annotation retains the written
+subject. A different alias can thus change the hash even when both
+heads agree. The wire tests pin each descriptor, definition digest,
+length, tag and prefix. They also change arities, lengths, descriptors
+and scopes, check renaming and reject these frames under S4.
+The [library constructions](CELLS.md) have no extra tags.
+
 The frame version, application ID, SQLite schema 1 and `pvtrace1` stay
 fixed. The new rule digest changes the record and prelude identities
 even for a program using only older primitives. The historical table
-prefix is reconstructed only in the wire tests. The live loader refuses
-the old profile with `DB_VERSION`. Preserve the old file, use the old
+prefixes are reconstructed only in the wire tests. The live loader
+refuses older profiles with `DB_VERSION`. Preserve the old file, use the old
 tool to inspect it and recheck source at a new path. There is no migration.
 
 Changing names, comments or positions preserves identity. Replacing
@@ -206,11 +227,13 @@ implicit and erased arguments.
    variable of the same sort. A local lookup still selects the same
    variable and domain. Saved telescopes preserve identity, order,
    hiding and faces. A global lookup uses the earlier slot's new body
-   with a checked closed type. `EV_REF` compares the closed types before
-   weakening, both by conversion and by structure. A directed context
+   with a checked closed type. `EV_REF` checks structural equality
+   (`same_structure`) of the closed types before weakening, running
+   `same` only on mismatch to locate the first difference before
+   refusing with `DB_TYPE_CHANGE`. A directed context
    need not admit an extra independent block just to make this check.
    Shadowing and spelling cannot capture a substituted global.
-2. **Conversion and formation.** `EV_REQUIRE` calls S2 `same` again at
+2. **Conversion and formation.** `EV_REQUIRE` calls `same` again at
    the recorded type in the restored context. This includes typed eta,
    congruence, transparent unfolding and reduction under binders. A
    rule that inspected a weak head must recover the same structural
@@ -219,6 +242,11 @@ implicit and erased arguments.
    `EV_UNIVERSE` checks the exact level. Consequently the original
    noncumulative sort, maxima, fibrancy and external-classifier tests
    still hold. A type formation input retains its original subject.
+   [Named application comparison](INTERVALS.md#comparing-named-applications)
+   runs again on the current bodies. Exact name-to-body matches and
+   unfolding named lambdas record `EV_STEP` for the reference.
+   This contributes to the dynamic edge mask. A previous fast match
+   cannot replace replaying the required comparison.
 3. **Pi, Sigma, lambdas and application.** Apply the induction to the
    domain and the codomain or body in the extended telescope. A written
    lambda domain still converts to the required domain. Recover the
@@ -252,6 +280,21 @@ implicit and erased arguments.
    in a branch that did not compute. Recompute a demanded selection
    from the current scrutinee. On a neutral, compare the motive under
    a fresh variable and both branches at their dependent types.
+   For [free trees](INTERVALS.md#free-trees), the three formation
+   premises preserve the levels and the family's domain. Positivity
+   follows from the fixed rule. The explicit head demand recovers
+   the same tree parameters for each constructor or eliminator.
+   Check the leaf value at the variable type, the shape at its type
+   and the continuation at the instantiated reply domain. The motive
+   and both method derivations survive by induction, including the
+   hypothesis for each child. Reopening and comparing under the
+   instantiated family uses the same substitution and conversion
+   premises as above. Replay reduces a demanded constructor case
+   again or compares both typed methods on a neutral. The
+   [cell replay cases](../test/db/replay.c) change names' bodies,
+   arities, values, head selection, neutral and unused methods and
+   mixed faces. For each, an independent check tests the outcome
+   for an equivalent replacement and a changed number.
 5. **Path and directed structure.** Path endpoints, meets and joins,
    directed vertices, maps and graph tables depend on scoped dimension
    variables and fixed finite data. No ordinary global can substitute

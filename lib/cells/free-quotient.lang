@@ -1,0 +1,58 @@
+-- The unit respects paths by application. At a node every corresponding
+-- branch must agree. Substitution must also respect a change of handler.
+def Requests : (S : CellSig) -> (X : Type 0) -> Rel (FreeCells S X) -> Type 0 :=
+  fun S X R => (c : Shape S) -> (f g : Pos S c -> FreeCells S X) ->
+    ((b : Pos S c) -> R (f b) (g b)) -> R (request S X c f) (request S X c g)
+def Substitutions : (S : CellSig) -> (X Y : Type 0) ->
+  Rel (FreeCells S X) -> Rel (FreeCells S Y) -> Type 0 :=
+  fun S X Y R T => (f g : X -> FreeCells S Y) -> ((x : X) -> T (f x) (g x)) ->
+    (t u : FreeCells S X) -> R t u -> T (substitute S X Y f t) (substitute S X Y g u)
+def FreeOK : (S : CellSig) -> (X : Type 0) -> Observer (FreeCells S X) -> Type 0 :=
+  fun S X o => Prod (Certified (FreeCells S X) o)
+    (Prod (Requests S X (Related (FreeCells S X) o))
+      (Substitutions S X X (Related (FreeCells S X) o) (Related (FreeCells S X) o)))
+
+-- Package a small variable type, observer and evidence as a value.
+def FreeData : CellSig -> Type 1 :=
+  fun S => Sigma (X : Type 0) (Sigma (o : Observer (FreeCells S X)) (FreeOK S X o))
+def VarCell : (S : CellSig) -> FreeData S -> Type 0 := fun S a => witness a
+def Tree : (S : CellSig) -> FreeData S -> Type 0 := fun S a => FreeCells S (VarCell S a)
+def treeObs : (S : CellSig) -> (a : FreeData S) -> Observer (Tree S a) :=
+  fun S a => witness (payload a)
+def treeProof : (S : CellSig) -> (a : FreeData S) -> Certified (Tree S a) (treeObs S a) :=
+  fun S a => first (payload (payload a))
+def treeRel : (S : CellSig) -> (a : FreeData S) -> Rel (Tree S a) :=
+  fun S a => Related (Tree S a) (treeObs S a)
+def LinkSub : (S : CellSig) -> FreeData S -> FreeData S -> Type 0 :=
+  fun S a b => Substitutions S (VarCell S a) (VarCell S b) (treeRel S a) (treeRel S b)
+def selfSub : (S : CellSig) -> (a : FreeData S) -> LinkSub S a a :=
+  fun S a => second (second (payload (payload a)))
+
+def FiniteFree : (S : CellSig) -> FreeData S -> Type 0 :=
+  fun S a => Observed (Tree S a) (treeObs S a) (treeProof S a)
+def treeClass : (S : CellSig) -> (a : FreeData S) -> Tree S a -> FiniteFree S a :=
+  fun S a => record (Tree S a) (treeObs S a) (treeProof S a)
+def treeRep : (S : CellSig) -> (a : FreeData S) -> FiniteFree S a -> Tree S a :=
+  fun S a => choose (Tree S a) (treeObs S a) (treeProof S a)
+def treeSound : (S : CellSig) -> (a : FreeData S) -> (x : Tree S a) ->
+  treeRel S a (treeRep S a (treeClass S a x)) x :=
+  fun S a => canonical (Tree S a) (treeObs S a) (treeProof S a)
+def treeRound : (S : CellSig) -> (a : FreeData S) -> (z : FiniteFree S a) ->
+  Path (FiniteFree S a) (treeClass S a (treeRep S a z)) z :=
+  fun S a => recordChoose (Tree S a) (treeObs S a) (treeProof S a)
+def treeGlue : (S : CellSig) -> (a : FreeData S) -> (t u : Tree S a) ->
+  treeRel S a t u -> Path (FiniteFree S a) (treeClass S a t) (treeClass S a u) :=
+  fun S a => identify (Tree S a) (treeRel S a)
+
+def qPure : (S : CellSig) -> (a : FreeData S) -> VarCell S a -> FiniteFree S a :=
+  fun S a x => treeClass S a (pureCell S (VarCell S a) x)
+def qRequest : (S : CellSig) -> (a : FreeData S) -> (c : Shape S) ->
+  (Pos S c -> FiniteFree S a) -> FiniteFree S a :=
+  fun S a c f => treeClass S a (request S (VarCell S a) c (fun b => treeRep S a (f b)))
+def branchRep : (S : CellSig) -> (a b : FreeData S) ->
+  (VarCell S a -> FiniteFree S b) -> VarCell S a -> Tree S b :=
+  fun S a b f x => treeRep S b (f x)
+def qBind : (S : CellSig) -> (a b : FreeData S) -> LinkSub S a b ->
+  (VarCell S a -> FiniteFree S b) -> FiniteFree S a -> FiniteFree S b :=
+  fun S a b h f z => treeClass S b
+    (substitute S (VarCell S a) (VarCell S b) (branchRep S a b f) (treeRep S a z))

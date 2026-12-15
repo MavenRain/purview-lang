@@ -1,0 +1,2 @@
+-- Dropping the edit loses both delete and put.
+def useTag : Option Flag -> Flag -> Flag := fun p b => b

@@ -1,0 +1,34 @@
+-- The summary space need not itself be the finite image. Pass an exact
+-- presentation of reachable classes separately, with arbitrary indices N.
+def stateObserver : (V W J : Type 0) -> (J -> K) -> (V -> W) -> Type 0 ->
+  IsSet (Cell W) -> Observer (State V) :=
+  fun V W J key f N s => pack (Seen J W) (pack (view V W J key f) (pack N
+    (pack J (pack (fun j => Cell W) (pair (fun j => s) (fun j m => view V W J key f m j))))))
+def stateCertificate : (V W J : Type 0) -> (key : J -> K) -> (f : V -> W) -> (N : Type 0) ->
+  (s : IsSet (Cell W)) -> Image (State V) (Seen J W) (view V W J key f) N ->
+  Certified (State V) (stateObserver V W J key f N s) :=
+  fun V W J key f N s d => pair (functionSet J (Cell W) s)
+    (pair d (fun j m n h i => (h @ i) j))
+
+-- Permitted observations include applying the patch to any starting map.
+def patchObserver : (V W J : Type 0) -> (J -> K) -> (V -> W) -> Type 0 ->
+  IsSet (Cell W) -> Observer (Patch V) :=
+  fun V W J key f N s => pack (Watched J W) (pack (project V W J key f) (pack N
+    (pack (State V) (pack (fun m => Seen J W)
+      (pair (fun m => functionSet J (Cell W) s) (fun m p => view V W J key f (apply V p m)))))))
+def patchCertificate : (V W J : Type 0) -> (key : J -> K) -> (f : V -> W) -> (N : Type 0) ->
+  (s : IsSet (Cell W)) -> Image (Patch V) (Watched J W) (project V W J key f) N ->
+  Certified (Patch V) (patchObserver V W J key f N s) :=
+  fun V W J key f N s d => pair (functionSet J (Edit W) (optionSet (Cell W) none s))
+    (pair d (fun m p q h (i : I) => hcompBack (Seen J W)
+      (on (at0 i) (fun r => second (projection V W J key f p (epsilon V) m @ r))
+      (on (at1 i) (fun r => second (projection V W J key f q (epsilon V) m @ r)) emptySys))
+      (observedApply J W (h @ i) (view V W J key f m))))
+def watchContexts : (V W J : Type 0) -> (key : J -> K) -> (f : V -> W) -> (N : Type 0) ->
+  (s : IsSet (Cell W)) -> Image (Patch V) (Watched J W) (project V W J key f) N ->
+  (p q : Patch V) -> Path (Watched J W) (project V W J key f p) (project V W J key f q) ->
+  Together (Patch V) (patchMonoid V) (tests (Patch V) (patchObserver V W J key f N s)) p q :=
+  fun V W J key f N s d => factorContexts (Patch V) (Watched J W)
+    (patchMonoid V) (watchMonoid J W) (project V W J key f) (projectHom V W J key f)
+    (tests (Patch V) (patchObserver V W J key f N s))
+    (second (second (patchCertificate V W J key f N s d)))

@@ -45,9 +45,6 @@ def prefix : Bytes -> Bytes -> Flag :=
       (fun y ys => flagIf (byteEq x y) (ih ys) flagNo)) xs
 def keyEq : K -> K -> Flag := fun x y => bytesEq (witness x) (witness y)
 
-def catList : (A : Type 0) -> List A -> List A -> List A :=
-  fun A xs ys => listInd A (fun zs => List A) ys (fun x tail ih => cons x ih) xs
-
 def Cell : Type 0 -> Type 0 := fun V => Option V
 def Cells : (J : Type 0) -> (J -> Type 0) -> Type 0 :=
   fun J F => (k : J) -> Cell (F k)
@@ -67,14 +64,6 @@ def ext : (V : Type 0) -> (m n : State V) -> Points V m n -> Path (State V) m n 
   fun V => cellsExt K (fun k => V)
 def at : (V : Type 0) -> (m n : State V) -> Path (State V) m n -> Points V m n :=
   fun V => cellsAt K (fun k => V)
-
--- Equality paths only. Fill a square with the two specified sides.
-def backwards : (A : Type 0) -> (x y : A) -> Path A x y -> Path A y x :=
-  fun A x y p (i : I) =>
-    hcomp A (on (at0 i) (fun r => p @ r) (on (at1 i) (fun r => x) emptySys)) x
-def chain : (A : Type 0) -> (x y z : A) -> Path A x y -> Path A y z -> Path A x z :=
-  fun A x y z p q (i : I) =>
-    hcomp A (on (at0 i) (fun r => x) (on (at1 i) (fun r => q @ r) emptySys)) (p @ i)
 
 def withinStep : (x y : Byte) -> (xs ys : Bytes) ->
   Path (Prod Flag Flag)

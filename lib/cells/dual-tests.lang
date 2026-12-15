@@ -1,0 +1,36 @@
+-- The index ranges over every finite budget and every admitted word.
+-- A test returns the whole node, including the response to each input.
+def dualTests : (S : CellSig) -> (a : DualData S) ->
+  IsSet (Reply S (Label S a)) -> Tests (NodeD S a) :=
+  fun S a s => pack (Sigma (u : List Unit) (Demand S u))
+    (pack (fun q => Reply S (Label S a)) (pair (fun q => s)
+      (fun q x => bounded S (Label S a) (witness q) (behave S a x) (payload q))))
+def dualFactors : (S : CellSig) -> (a : DualData S) -> (s : IsSet (Reply S (Label S a))) ->
+  Factors (NodeD S a) (dRel S a) (dualTests S a s) :=
+  fun S a s q => matchWord S a (witness (payload q))
+def contextualDual : (S : CellSig) -> (a : DualData S) ->
+  (d : Monoid (NodeD S a)) -> (m : Monoid (Summary (NodeD S a) (dObs S a))) ->
+  FiniteHom (NodeD S a) (Summary (NodeD S a) (dObs S a)) d m
+    (summary (NodeD S a) (dObs S a)) ->
+  (s : IsSet (Reply S (Label S a))) -> (x y : NodeD S a) -> dRel S a x y ->
+  Together (NodeD S a) d (dualTests S a s) x y :=
+  fun S a d m h s => sufficient (NodeD S a) (Summary (NodeD S a) (dObs S a)) d m
+    (summary (NodeD S a) (dObs S a)) h (dualTests S a s) (dualFactors S a s)
+
+-- Componentwise disjunction. Forgetting the private bit preserves it.
+def flagMonoid : Monoid Flag :=
+  pack flagNo (pack orElse (pair
+    (fun x => caseInd Flag (fun b => Path (Prod Flag Flag)
+      (pair (orElse flagNo b) (orElse b flagNo)) (pair b b)) refl refl x)
+    (fun x y z => backwards Flag (orElse x (orElse y z)) (orElse (orElse x y) z)
+      (orAssoc x y z))))
+def bitMonoid : Monoid Bits := twist Flag flagMonoid
+def bitHom : FiniteHom Bits Flag bitMonoid flagMonoid bitLabel :=
+  pair twoFlags (pair refl (fun x y => refl))
+def bitReplySet : IsSet (Reply buttons Flag) :=
+  prodSet Flag (Flag -> Flag) flagSet (functionSet Flag Flag flagSet)
+def toggleTests : Tests Bits := dualTests buttons toggleData bitReplySet
+def sameEveryWord : Together Bits bitMonoid toggleTests (pair flagNo flagYes) (pair flagNo flagNo) :=
+  sufficient Bits Flag bitMonoid flagMonoid bitLabel bitHom toggleTests
+    (fun t x y h => dualFactors buttons toggleData bitReplySet t x y h)
+    (pair flagNo flagYes) (pair flagNo flagNo) refl

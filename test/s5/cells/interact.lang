@@ -1,0 +1,24 @@
+def playLeaf : (S : CellSig) -> (X Y : Type 0) -> (x : X) -> (d : Dual S Y) ->
+  Path (Prod X (Dual S Y)) (play S X Y (pureCell S X x) d) (pair x d) :=
+  fun S X Y x d => refl
+def playNode : (S : CellSig) -> (X Y : Type 0) ->
+  (c : Shape S) -> (k : Pos S c -> FreeCells S X) -> (d : Dual S Y) ->
+  Path (Prod X (Dual S Y)) (play S X Y (request S X c k) d)
+    (play S X Y (k (respond S Y d c)) (advance S Y d c)) := fun S X Y c k d => refl
+def playSteps : (S : CellSig) -> (X Y : Type 0) -> (t : FreeCells S X) -> (d : Dual S Y) ->
+  Path (Dual S Y) (second (play S X Y t d)) (suffix S Y d (route S X Y t d)) := playRoute
+def playBinds : (S : CellSig) -> (X Y Z : Type 0) -> (f : X -> FreeCells S Y) ->
+  (t : FreeCells S X) -> (d : Dual S Z) ->
+  Path (Prod Y (Dual S Z)) (play S Y Z (substitute S X Y f t) d)
+    (play S Y Z (f (first (play S X Z t d))) (second (play S X Z t d))) := playSub
+def playExtends : (S : CellSig) -> (X Y Z : Type 0) -> (f : Dual S Y -> Z) ->
+  (t : FreeCells S X) -> (d : Dual S Y) ->
+  Path (Prod X (Dual S Z)) (play S X Z t (coextend S Y Z f d))
+    (pair (first (play S X Y t d)) (coextend S Y Z f (second (play S X Y t d)))) := playCo
+def playBudget : (S : CellSig) -> (X Y : Type 0) -> (t : FreeCells S X) -> (d : Dual S Y) ->
+  Path (Reply S Y) (second (play S X Y t d) nil)
+    (bounded S Y (tokens S (route S X Y t d)) d (pack (route S X Y t d) (fitsTokens S (route S X Y t d)))) :=
+  fun S X Y t d => chain (Reply S Y) (second (play S X Y t d) nil)
+    (suffix S Y d (route S X Y t d) nil) (d (route S X Y t d))
+    (fun i => (playRoute S X Y t d @ i) nil)
+    (fun i => d (catRight (Shape S) (route S X Y t d) @ i))

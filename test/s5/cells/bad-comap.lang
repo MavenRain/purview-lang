@@ -1,0 +1,3 @@
+def allCo : (S : CellSig) -> (a : DualData S) ->
+  (f : Dual S (Label S a) -> Label S a) -> CoMap S a a f :=
+  fun S a f => pack (fun x => x) (fun x => refl)

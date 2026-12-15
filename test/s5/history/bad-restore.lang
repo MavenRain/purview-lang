@@ -1,0 +1,12 @@
+-- Presence tags collapse distinct writes, so a tag map cannot recover both payloads.
+def sameTag : Path (Option Flag)
+  (patchTag Bytes emptyKey (singleWrite nil))
+  (patchTag Bytes emptyKey (singleWrite (cons 0 nil))) := refl
+def collapse : (r : Option Flag -> Bytes) ->
+  Path Bytes (r (patchTag Bytes emptyKey (singleWrite nil))) nil ->
+  Path Bytes (r (patchTag Bytes emptyKey (singleWrite (cons 0 nil)))) (cons 0 nil) ->
+  Path Bytes nil (cons 0 nil) :=
+  fun r a b => chain Bytes nil (r (some flagYes)) (cons 0 nil)
+    (backwards Bytes (r (some flagYes)) nil a) b
+def falseInverse : Path Bytes
+  (payloadAt (singleWrite nil)) (payloadAt (singleWrite (cons 0 nil))) := refl

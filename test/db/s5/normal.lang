@@ -1,0 +1,3 @@
+-- A constant map does not compute on packs.
+def normal : (V : Type 0) -> V -> IsSet V -> Hist V -> Patch V :=
+  fun V v s h => epsilon V

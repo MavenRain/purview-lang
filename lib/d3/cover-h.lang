@@ -1,0 +1,44 @@
+-- Enumerate the two Ethereum shapes directly. An account has one
+-- digest. Each address also contributes a key for every slot digest.
+def exactFits : (fuel xs : Bytes) -> Yes (lengthIs fuel xs) -> Yes (within xs fuel) :=
+  fun fuel => listInd Byte (fun bs => (xs : Bytes) -> Yes (lengthIs bs xs) -> Yes (within xs bs))
+    (fun xs => listInd Byte (fun ys => Yes (isEmpty ys) -> Yes (within ys nil))
+      (fun e => refl) (fun c rest ih e => e) xs)
+    (fun b tail ih xs => listInd Byte (fun ys =>
+      Yes (lengthIs (cons b tail) ys) -> Yes (within ys (cons b tail)))
+      (fun e => refl) (fun c rest old e => ih rest e) xs) fuel
+def allDigests : List Digest :=
+  bindList Bytes Digest (fun xs => asList Digest (digest xs)) (strings alphabet bound32)
+def coversDigest : AlphabetCovers alphabet -> (a : Digest) -> Visits Digest a allDigests :=
+  fun cover a => visitsBind Bytes Digest (fun xs => asList Digest (digest xs))
+    (witness a) (strings alphabet bound32) a
+    (coversWords alphabet cover (witness a) bound32 (exactFits bound32 (witness a) (payload a)))
+    (visitsSome Digest a (digest (witness a)) (digestSuccess a))
+def familyKeys : Digest -> List EthKey :=
+  fun a => cons (accountKey a) (mapList Digest EthKey (slotKey a) allDigests)
+def allEthKeys : List EthKey := bindList Digest EthKey familyKeys allDigests
+def coversEth : AlphabetCovers alphabet -> (x : EthKey) -> Visits EthKey x allEthKeys :=
+  fun cover x => caseInd EthKey (fun k => Visits EthKey k allEthKeys)
+    (fun a => visitsBind Digest EthKey familyKeys a allDigests (accountKey a)
+      (coversDigest cover a) (visitsHead EthKey (accountKey a) (mapList Digest EthKey (slotKey a) allDigests)))
+    (fun w => visitsBind Digest EthKey familyKeys (first w) allDigests (slotKey (first w) (second w))
+      (coversDigest cover (first w))
+      (visitsTail EthKey (accountKey (first w)) (slotKey (first w) (second w))
+        (mapList Digest EthKey (slotKey (first w)) allDigests)
+        (visitsMap Digest EthKey (slotKey (first w)) (second w) allDigests (coversDigest cover (second w))))) x
+-- Case analysis on abstract lists keeps both enumerations unevaluated.
+def keysByMode : List K -> List EthKey -> (h : Mode) -> List (K_h h) :=
+  fun ks es h => caseInd Mode (fun t => List (K_h t)) ks es h
+def visitsByMode : (ks : List K) -> (es : List EthKey) ->
+  ((x : K) -> Visits K x ks) -> ((x : EthKey) -> Visits EthKey x es) ->
+  (h : Mode) -> (x : K_h h) -> Visits (K_h h) x (keysByMode ks es h) :=
+  fun ks es p q h => caseInd Mode
+    (fun t => (x : K_h t) -> Visits (K_h t) x (keysByMode ks es t)) p q h
+def allKeys_h : (h : Mode) -> List (K_h h) :=
+  fun h => keysByMode allKeys allEthKeys h
+def coversMode : AlphabetCovers alphabet -> (h : Mode) -> (x : K_h h) ->
+  Visits (K_h h) x (allKeys_h h) :=
+  fun cover => visitsByMode allKeys allEthKeys (coversKeys cover) (coversEth cover)
+def enumeration_h : ByteRefl -> AlphabetCovers alphabet -> (h : Mode) -> Cover_h h (allKeys_h h) :=
+  fun ref cover h y => coversMode cover h y (fun x => eq_h h x y)
+    (fun i => first (equalPrefix ref (keyBytes h y) @ i))

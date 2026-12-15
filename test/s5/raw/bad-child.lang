@@ -1,0 +1,2 @@
+def T := Free Flag (fun b => flagIf b Nat Flag) Unit
+def t := fork T flagNo (fun (n : Nat) => leaf T unit)

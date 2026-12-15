@@ -1,0 +1,82 @@
+def qNode : (S : CellSig) -> (a : FreeData S) ->
+  (c : Shape S) -> (f : Pos S c -> Tree S a) -> Path (FiniteFree S a)
+    (qRequest S a c (fun x => treeClass S a (f x)))
+    (treeClass S a (request S (VarCell S a) c f)) :=
+  fun S a c f => treeGlue S a
+    (request S (VarCell S a) c (fun b => treeRep S a (treeClass S a (f b))))
+    (request S (VarCell S a) c f)
+    (first (second (payload (payload a))) c
+      (fun b => treeRep S a (treeClass S a (f b))) f (fun b => treeSound S a (f b)))
+
+-- Reuse the handler proof whether t is an original tree or a representative.
+def bindRelated : (S : CellSig) -> (a b : FreeData S) -> (h : LinkSub S a b) ->
+  (f : VarCell S a -> Tree S b) -> (z : FiniteFree S a) -> (t : Tree S a) ->
+  treeRel S a (treeRep S a z) t ->
+  Path (FiniteFree S b)
+    (qBind S a b h (fun x => treeClass S b (f x)) z)
+    (treeClass S b (substitute S (VarCell S a) (VarCell S b) f t)) :=
+  fun S a b h f z t e => treeGlue S b
+    (substitute S (VarCell S a) (VarCell S b)
+      (branchRep S a b (fun x => treeClass S b (f x))) (treeRep S a z))
+    (substitute S (VarCell S a) (VarCell S b) f t)
+    (h (branchRep S a b (fun x => treeClass S b (f x))) f (fun x => treeSound S b (f x))
+      (treeRep S a z) t e)
+def qSubstitute : (S : CellSig) -> (a b : FreeData S) -> (h : LinkSub S a b) ->
+  (f : VarCell S a -> Tree S b) -> (t : Tree S a) ->
+  Path (FiniteFree S b)
+    (qBind S a b h (fun x => treeClass S b (f x)) (treeClass S a t))
+    (treeClass S b (substitute S (VarCell S a) (VarCell S b) f t)) :=
+  fun S a b h f t => bindRelated S a b h f (treeClass S a t) t (treeSound S a t)
+
+-- For arbitrary quotient handlers it suffices to change the input tree.
+def bindPoint : (S : CellSig) -> (a b : FreeData S) -> (h : LinkSub S a b) ->
+  (f : VarCell S a -> FiniteFree S b) -> (t : Tree S a) ->
+  Path (FiniteFree S b) (qBind S a b h f (treeClass S a t))
+    (treeClass S b (substitute S (VarCell S a) (VarCell S b) (branchRep S a b f) t)) :=
+  fun S a b h f t => treeGlue S b
+    (substitute S (VarCell S a) (VarCell S b) (branchRep S a b f) (treeRep S a (treeClass S a t)))
+    (substitute S (VarCell S a) (VarCell S b) (branchRep S a b f) t)
+    (h (branchRep S a b f) (branchRep S a b f) (fun x => refl)
+      (treeRep S a (treeClass S a t)) t (treeSound S a t))
+def qLeft : (S : CellSig) -> (a b : FreeData S) -> (h : LinkSub S a b) ->
+  (f : VarCell S a -> FiniteFree S b) -> (x : VarCell S a) ->
+  Path (FiniteFree S b) (qBind S a b h f (qPure S a x)) (f x) :=
+  fun S a b h f x => chain (FiniteFree S b)
+    (qBind S a b h f (qPure S a x)) (treeClass S b (treeRep S b (f x))) (f x)
+    (bindPoint S a b h f (pureCell S (VarCell S a) x)) (treeRound S b (f x))
+def qRight : (S : CellSig) -> (a : FreeData S) -> (z : FiniteFree S a) ->
+  Path (FiniteFree S a) (qBind S a a (selfSub S a) (qPure S a) z) z :=
+  fun S a => quotInd (Tree S a) (treeRel S a)
+    (fun z => Path (FiniteFree S a) (qBind S a a (selfSub S a) (qPure S a) z) z)
+    (fun z => quotSet (Tree S a) (treeRel S a) (qBind S a a (selfSub S a) (qPure S a) z) z)
+    (fun t => chain (FiniteFree S a)
+      (qBind S a a (selfSub S a) (qPure S a) (treeClass S a t))
+      (treeClass S a (substitute S (VarCell S a) (VarCell S a) (pureCell S (VarCell S a)) t))
+      (treeClass S a t)
+      (qSubstitute S a a (selfSub S a) (pureCell S (VarCell S a)) t)
+      (fun i => treeClass S a (rightUnit S (VarCell S a) t @ i)))
+
+-- Both composites reduce to substitution on representatives. Only the
+-- left input tree and the right handler require fresh representatives.
+def rawBind : (S : CellSig) -> (a b : FreeData S) ->
+  (VarCell S a -> FiniteFree S b) -> FiniteFree S a -> Tree S b :=
+  fun S a b f z => substitute S (VarCell S a) (VarCell S b)
+    (branchRep S a b f) (treeRep S a z)
+def bindHandler : (S : CellSig) -> (a b : FreeData S) -> (h : LinkSub S a b) ->
+  (f : VarCell S a -> Tree S b) -> (z : FiniteFree S a) ->
+  Path (FiniteFree S b)
+    (qBind S a b h (fun x => treeClass S b (f x)) z)
+    (treeClass S b (substitute S (VarCell S a) (VarCell S b) f (treeRep S a z))) :=
+  fun S a b h f z => bindRelated S a b h f z (treeRep S a z) refl
+def qAssoc : (S : CellSig) -> (a b c : FreeData S) ->
+  (h : LinkSub S a b) -> (j : LinkSub S b c) -> (k : LinkSub S a c) ->
+  (f : VarCell S a -> FiniteFree S b) -> (g : VarCell S b -> FiniteFree S c) ->
+  (z : FiniteFree S a) -> Path (FiniteFree S c)
+    (qBind S b c j g (qBind S a b h f z))
+    (qBind S a c k (fun x => qBind S b c j g (f x)) z) :=
+  fun S a b c h j k f g z (i : I) => hcompBack (FiniteFree S c)
+    (on (at0 i) (fun r => bindPoint S b c j g (rawBind S a b f z) @ r)
+    (on (at1 i) (fun r => bindHandler S a c k (fun x => rawBind S b c g (f x)) z @ r)
+      emptySys))
+    (treeClass S c (subAssoc S (VarCell S a) (VarCell S b) (VarCell S c)
+      (branchRep S a b f) (branchRep S b c g) (treeRep S a z) @ i))

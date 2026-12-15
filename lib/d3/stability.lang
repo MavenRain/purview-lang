@@ -1,0 +1,31 @@
+-- This is a list of edits already known to have succeeded. It makes no
+-- claim about conflicts, authentication or which edits will succeed.
+def succeed : (V : Type 0) -> List (Patch V) -> State V -> State V :=
+  fun V ps => listInd (Patch V) (fun l => State V -> State V) (fun m => m)
+    (fun p tail ih m => ih (apply V p m)) ps
+def stableApply : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  (m n : State V) -> Path (Seen J W) (view V W J key classify m) (view V W J key classify n) ->
+  (p : Patch V) -> Path (Seen J W)
+    (view V W J key classify (apply V p m)) (view V W J key classify (apply V p n)) :=
+  fun V W J key f m n h p (i : I) => hcompBack (Seen J W)
+    (on (at0 i) (fun r => second (projection V W J key f p (epsilon V) m @ r))
+    (on (at1 i) (fun r => second (projection V W J key f p (epsilon V) n @ r)) emptySys))
+    (observedApply J W (project V W J key f p) (h @ i))
+def stableLater : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  (m n : State V) -> Path (Seen J W) (view V W J key classify m) (view V W J key classify n) ->
+  (ps : List (Patch V)) -> Path (Seen J W)
+    (view V W J key classify (succeed V ps m)) (view V W J key classify (succeed V ps n)) :=
+  fun V W J key f m n h ps => listInd (Patch V)
+    (fun l => (x y : State V) -> Path (Seen J W) (view V W J key f x) (view V W J key f y) ->
+      Path (Seen J W) (view V W J key f (succeed V l x)) (view V W J key f (succeed V l y)))
+    (fun x y e => e)
+    (fun p tail ih x y e => ih (apply V p x) (apply V p y) (stableApply V W J key f x y e p))
+    ps m n h
+def stableBatch : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  (m n : State V) -> Path (Seen J W) (view V W J key classify m) (view V W J key classify n) ->
+  (xs : Batch V) -> Path (Seen J W)
+    (view V W J key classify (run V xs m)) (view V W J key classify (run V xs n)) :=
+  fun V W J key f m n h xs (i : I) => hcomp (Seen J W)
+    (on (at0 i) (fun j => view V W J key f (fusion V xs m @ j))
+    (on (at1 i) (fun j => view V W J key f (fusion V xs n @ j)) emptySys))
+    (stableApply V W J key f m n h (norm V xs) @ i)

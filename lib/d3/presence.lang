@@ -1,0 +1,50 @@
+-- Observe only presence. All watches name the same key, so the
+-- observed function is constant even when the watch type is large.
+def presence : (V : Type 0) -> Cell V -> Flag :=
+  fun V c => option flagNo (fun v => flagYes) c
+def editTag : (V : Type 0) -> Edit V -> Option Flag :=
+  fun V e => option none (fun c => some (presence V c)) e
+def bitCell : (V : Type 0) -> V -> Flag -> Cell V :=
+  fun V v b => flagIf b (some v) none
+def tagEdit : (V : Type 0) -> V -> Option Flag -> Edit V :=
+  fun V v z => option (keep V) (fun b => set V (bitCell V v b)) z
+def seenBit : (V : Type 0) -> Cell V -> Cell Flag :=
+  fun V => liftCell V Flag (fun x => flagYes)
+def seenTag : (V : Type 0) -> Edit V -> Edit Flag :=
+  fun V => liftEdit V Flag (fun x => flagYes)
+
+def bitInverse : (V : Type 0) -> (v : V) -> (b : Flag) ->
+  Path Flag (presence Flag (seenBit V (bitCell V v b))) b :=
+  fun V v b => caseInd Flag
+    (fun x => Path Flag (presence Flag (seenBit V (bitCell V v x))) x) refl refl b
+def cellInverse : (V : Type 0) -> (v : V) -> (c : Cell V) ->
+  Path (Cell Flag) (seenBit V (bitCell V v (presence Flag (seenBit V c)))) (seenBit V c) :=
+  fun V v c => caseInd (Cell V) (fun x =>
+    Path (Cell Flag) (seenBit V (bitCell V v (presence Flag (seenBit V x)))) (seenBit V x))
+    refl (fun x => refl) c
+def tagInverse : (V : Type 0) -> (v : V) -> (z : Option Flag) ->
+  Path (Option Flag) (editTag Flag (seenTag V (tagEdit V v z))) z :=
+  fun V v z => caseInd (Option Flag)
+    (fun x => Path (Option Flag) (editTag Flag (seenTag V (tagEdit V v x))) x)
+    refl (fun b i => some (bitInverse V v b @ i)) z
+def editInverse : (V : Type 0) -> (v : V) -> (e : Edit V) ->
+  Path (Edit Flag) (seenTag V (tagEdit V v (editTag Flag (seenTag V e)))) (seenTag V e) :=
+  fun V v e => caseInd (Edit V)
+    (fun x => Path (Edit Flag) (seenTag V (tagEdit V v (editTag Flag (seenTag V x)))) (seenTag V x))
+    refl (fun c i => some (cellInverse V v c @ i)) e
+
+-- One inhabited watch suffices for decoding. There are no rows for
+-- disagreeing duplicates or for a put classified as flagNo.
+def presenceStates : (V : Type 0) -> V -> (J : Type 0) -> J -> (k : K) ->
+  Image (State V) (Seen J Flag) (view V Flag J (fun j => k) (fun v => flagYes)) Flag :=
+  fun V v J j k => pair twoFlags
+    (pack (fun m => presence Flag (seenBit V (m k))) (pack (fun b x => bitCell V v b)
+      (pair (fun m n p i => presence Flag ((p @ i) j))
+        (pair (bitInverse V v) (fun m i u => cellInverse V v (m k) @ i)))))
+def presencePatches : (V : Type 0) -> V -> (J : Type 0) -> J -> (k : K) ->
+  Image (Patch V) (Watched J Flag) (project V Flag J (fun j => k) (fun v => flagYes))
+    (Option Flag) :=
+  fun V v J j k => pair threeEdits
+    (pack (fun p => editTag Flag (seenTag V (p k))) (pack (fun z x => tagEdit V v z)
+      (pair (fun p q h i => editTag Flag ((h @ i) j))
+        (pair (tagInverse V v) (fun p i u => editInverse V v (p k) @ i)))))

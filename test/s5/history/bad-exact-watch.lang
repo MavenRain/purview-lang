@@ -1,0 +1,7 @@
+-- Distinct byte histories agree under finiteHistory, so equality does not reflect.
+def sameWatch : (d : Model Bytes) ->
+  Related (Hist Bytes) (finiteHistory Bytes d emptyKey)
+    (byteBatch nil) (byteBatch (cons 0 nil)) := fun d => refl
+def readsAll : (s : IsSet Bytes) ->
+  Path Bytes (byteRead s (byteBatch nil)) (byteRead s (byteBatch (cons 0 nil))) :=
+  fun s => refl

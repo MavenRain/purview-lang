@@ -1,0 +1,10 @@
+-- A one-step dual query and a single request have the same scalar
+-- implementation for every input. Only invert is a scalar entry.
+def oneAdvance : Flag -> Flag -> Flag :=
+  fun b c => first (qBounded buttons toggleData (cons unit nil)
+    (dClass buttons toggleData (pair b flagNo)) (pack (cons c nil) refl))
+def tickEntry : (b c : Flag) -> Path (Prod Flag Flag)
+  (pair (oneAdvance b c)
+    (follow buttons (fun t => t) Flag
+      (request buttons Flag b (fun u => pureCell buttons Flag (invert u)))))
+  (pair (invert b) (invert b)) := fun b c => refl

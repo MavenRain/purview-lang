@@ -1,0 +1,5 @@
+def duplicated : Finite Flag := pack flagEq (pair flagDecision
+  (pack (cons flagYes (cons flagNo (cons flagYes nil))) (pair
+    (fun b => caseInd Flag (fun x => Yes (any Flag (flagEq x)
+      (cons flagYes (cons flagNo (cons flagYes nil))))) refl refl b)
+    (pair refl (pair refl (pair refl unit))))))

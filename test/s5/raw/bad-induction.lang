@@ -1,0 +1,2 @@
+def T := Free Flag (fun b => Nat) Unit
+def dead := freeInd T (fun t => Nat) (fun u => 0) (fun c f ih => ih flagYes) (leaf T unit)

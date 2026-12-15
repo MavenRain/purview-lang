@@ -1,0 +1,33 @@
+def Hom : (A M : Type 0) -> Monoid A -> Monoid M -> (A -> M) -> Type 0 :=
+  fun A M a m f => Prod (Path M (f (idM A a)) (idM M m))
+    ((x y : A) -> Path M (f (times A a x y)) (times M m (f x) (f y)))
+def FiniteHom : (A M : Type 0) -> Monoid A -> Monoid M -> (A -> M) -> Type 0 :=
+  fun A M a m f => Prod (Finite M) (Hom A M a m f)
+def contextHom : (A M : Type 0) -> (a : Monoid A) -> (m : Monoid M) ->
+  (f : A -> M) -> Hom A M a m f -> (p : Tw A) -> (x : A) ->
+  Path M (f (context A a p x)) (context M m (pair (f (first p)) (f (second p))) (f x)) :=
+  fun A M a m f h p x => chain M (f (context A a p x))
+    (times M m (f (times A a (first p) x)) (f (second p)))
+    (context M m (pair (f (first p)) (f (second p))) (f x))
+    (second h (times A a (first p) x) (second p))
+    (fun i => times M m (second h (first p) x @ i) (f (second p)))
+
+-- Equal summaries agree under every target context, even without a preimage.
+def allContexts : (M : Type 0) -> (m : Monoid M) -> (t : Tests M) ->
+  (u v : M) -> Path M u v -> Together M m t u v :=
+  fun M m t u v e p q i => ask M t q (context M m p (e @ i))
+def factorContexts : (A M : Type 0) -> (a : Monoid A) -> (m : Monoid M) ->
+  (f : A -> M) -> Hom A M a m f -> (t : Tests A) -> Factors A (Kernel A M f) t ->
+  (x y : A) -> Path M (f x) (f y) -> Together A a t x y :=
+  fun A M a m f h t r x y e p q =>
+    r q (context A a p x) (context A a p y)
+      (fun i => hcompBack M
+        (on (at0 i) (fun j => contextHom A M a m f h p x @ j)
+        (on (at1 i) (fun j => contextHom A M a m f h p y @ j) emptySys))
+        (context M m (pair (f (first p)) (f (second p))) (e @ i)))
+-- Specialize factorContexts to a finite target. Finiteness is not used for
+-- contextual agreement, and an exact image is still needed for a quotient.
+def sufficient : (A M : Type 0) -> (a : Monoid A) -> (m : Monoid M) ->
+  (f : A -> M) -> FiniteHom A M a m f -> (t : Tests A) -> Factors A (Kernel A M f) t ->
+  (x y : A) -> Path M (f x) (f y) -> Together A a t x y :=
+  fun A M a m f h => factorContexts A M a m f (second h)

@@ -1,0 +1,3 @@
+def wrongFace : (z : Dual turnSig Flag) ->
+  Path Flag (respond turnSig Flag z front) (respond turnSig Flag z rear) :=
+  fun z i => turnReply Flag z @ i

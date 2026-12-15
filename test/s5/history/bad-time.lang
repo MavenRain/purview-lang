@@ -1,0 +1,3 @@
+def opposite : Path (Option Flag)
+  (second (twiceM (Option Flag) tagMonoid (pair none (some flagNo)) (pair none (some flagYes))))
+  (some flagYes) := refl

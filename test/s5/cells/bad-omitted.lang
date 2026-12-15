@@ -1,0 +1,3 @@
+def omitted : Finite Flag := pack flagEq (pair flagDecision
+  (pack (cons flagYes nil) (pair (fun b => caseInd Flag
+    (fun x => Yes (any Flag (flagEq x) (cons flagYes nil))) refl refl b) (pair refl unit))))

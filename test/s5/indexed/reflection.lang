@@ -1,0 +1,16 @@
+def witnessLaw : (V : Type 0) -> (v : V) -> (p : Patch V) ->
+  Path (Patch V) (recoverPatch V v (apply V p)) p := recoverApply
+def probeRows : (V : Type 0) -> (v : V) ->
+  Path (Prod (Edit V) (Prod (Edit V) (Edit V)))
+    (pair (recoverEdit V none (some v))
+      (pair (recoverEdit V none none) (recoverEdit V (some v) (some v))))
+    (pair (keep V) (pair (set V none) (set V (some v)))) := fun V v => refl
+def sound : (V : Type 0) -> (xs ys : Batch V) ->
+  Path (Patch V) (norm V xs) (norm V ys) ->
+  (m : State V) -> Path (State V) (run V xs m) (run V ys m) := preserve
+def complete : (V : Type 0) -> V -> (xs ys : Batch V) ->
+  ((m : State V) -> Path (State V) (run V xs m) (run V ys m)) ->
+  Path (Patch V) (norm V xs) (norm V ys) := reflect
+def indexedComplete : (h : Mode) -> ((k : K_h h) -> V_h h k) -> (p q : Patch_h h) ->
+  ((m : State_h h) -> Path (State_h h) (apply_h h p m) (apply_h h q m)) ->
+  Path (Patch_h h) p q := reflect_h

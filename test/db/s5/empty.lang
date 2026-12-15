@@ -1,0 +1,3 @@
+-- Looking at absence alone conflates keep and delete.
+def recoverEdit : (V : Type 0) -> Cell V -> Cell V -> Edit V :=
+  fun V a b => set V a

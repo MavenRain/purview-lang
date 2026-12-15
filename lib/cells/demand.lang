@@ -1,0 +1,15 @@
+-- One unit of fuel per advance, zero units for the observation at the node.
+def fitsWord : (S : CellSig) -> List Unit -> List (Shape S) -> Flag :=
+  fun S fuel => listInd Unit (fun fs => List (Shape S) -> Flag)
+    (fun w => listInd (Shape S) (fun v => Flag) flagYes (fun c v ih => flagNo) w)
+    (fun u fs prev w => listInd (Shape S) (fun v => Flag) flagYes (fun c v ih => prev v) w)
+    fuel
+def Demand : CellSig -> List Unit -> Type 0 :=
+  fun S fuel => Sigma (w : List (Shape S)) (Path Flag (fitsWord S fuel w) flagYes)
+def bounded : (S : CellSig) -> (X : Type 0) -> (fuel : List Unit) ->
+  Dual S X -> Demand S fuel -> Reply S X :=
+  fun S X fuel d q => d (witness q)
+def spend : (S : CellSig) -> (fuel : List Unit) -> (c : Shape S) ->
+  (w : List (Shape S)) ->
+  Path Flag (fitsWord S (cons unit fuel) (cons c w)) (fitsWord S fuel w) :=
+  fun S fuel c w => refl

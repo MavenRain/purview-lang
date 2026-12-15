@@ -1,0 +1,1 @@
+def emptyCover : KeyCover nil := fun k => refl

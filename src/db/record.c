@@ -49,7 +49,11 @@ static const Rule rules[] = {
   {SET_IND,5,"setInd A P b c z:P z"}, {LIST,1,"List A:level(A)"},
   {NIL,0,"nil:List A"}, {CONS,2,"cons x xs:List A"},
   {LIST_IND,5,"listInd A P z f xs:P xs"},
-  {CASE_IND,5,"caseInd T P l r s:P s (Flag yes/no,Option none/some,Sum inl/inr)"}
+  {CASE_IND,5,"caseInd T P l r s:P s (Flag yes/no,Option none/some,Sum inl/inr)"},
+  {FREE_TREE,3,"Free C (B:C->Type) X:max(C,B,X)<=1"},
+  {LEAF,2,"leaf T x:T (T=Free C B X,x:X)"},
+  {FORK,3,"fork T c f:T (T=Free C B X,c:C,f:B c->T)"},
+  {FREE_IND,5,"freeInd T P l n t:P t (leaf x=>l x,fork c f=>n c f (ind.f))"}
 };
 
 void set_word(unsigned char *p, uint64_t v, int width) {
@@ -318,8 +322,18 @@ static int scan_tree(Reader *r, Scope *s, int depth) {
     if (!scan_tree(r,s,depth+1)) return 0;
     s->n--;
   } else {
-    for (int i=0; i<arity; i++)
-      if (!scan_tree(r,s,depth+1)) return 0;
+    int child[5]={0};
+    for (int i=0; i<arity; i++) {
+      child[i]=scan_tree(r,s,depth+1);
+      if (!child[i]) return 0;
+    }
+    if ((tag==LEAF || tag==FORK || tag==FREE_IND) && child[0]!=FREE_TREE+1) return 0;
+    if ((tag==CLASS_OF || tag==LINK || tag==COEQ_IND) && child[0]!=COEQ+1) return 0;
+    if ((tag==INTRO || tag==UNGLUE) && child[0]!=GLUE+1) return 0;
+    if (tag==AT && child[2]!=PATH+1) return 0;
+    if (tag==EITHER && child[3]!=SUM+1) return 0;
+    if (tag==OPT && child[3]!=OPTION+1) return 0;
+    if (tag==GLUE && child[1]!=ARM+1 && child[1]!=NO_ARMS+1) return 0;
   }
   return (int)raw;
 }

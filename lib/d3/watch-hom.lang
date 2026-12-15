@@ -1,0 +1,22 @@
+def patchMonoid : (V : Type 0) -> Monoid (Patch V) :=
+  fun V => pack (epsilon V) (pack (then V)
+    (pair (fun p i => first (units V p @ i)) (assoc V)))
+def watchMonoid : (J W : Type 0) -> Monoid (Watched J W) :=
+  fun J W => pack (fun j => keep W) (pack (observedThen J W)
+    (pair (fun p i => pair (fun j => first (editUnits W (p j) @ i)) p)
+      (fun p q r i j => editAssoc W (p j) (q j) (r j) @ i)))
+def batchMonoid : (V : Type 0) -> Monoid (Batch V) :=
+  fun V => pack nil (pack (catList (Op V))
+    (pair (fun xs i => pair xs (catRight (Op V) xs @ i)) (catAssoc (Op V))))
+def projectHom : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  Hom (Patch V) (Watched J W) (patchMonoid V) (watchMonoid J W) (project V W J key classify) :=
+  fun V W J key f => pair refl (fun p q i => first (projection V W J key f p q (empty V) @ i))
+def batchHom : (V W J : Type 0) -> (key : J -> K) -> (classify : V -> W) ->
+  Hom (Batch V) (Watched J W) (batchMonoid V) (watchMonoid J W)
+    (fun xs => project V W J key classify (norm V xs)) :=
+  fun V W J key f => pair refl (fun xs ys => chain (Watched J W)
+    (project V W J key f (norm V (catList (Op V) xs ys)))
+    (project V W J key f (then V (norm V xs) (norm V ys)))
+    (observedThen J W (project V W J key f (norm V xs)) (project V W J key f (norm V ys)))
+    (fun i => project V W J key f (append V xs ys @ i))
+    (second (projectHom V W J key f) (norm V xs) (norm V ys)))

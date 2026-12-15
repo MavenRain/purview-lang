@@ -1,0 +1,1 @@
+def anySet : (A : Type 0) -> IsSet A := fun A x y p q => refl

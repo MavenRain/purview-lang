@@ -1,0 +1,69 @@
+-- Each query has its own set of answers. A query type can itself
+-- contain a request, a demand bound and evidence for that bound.
+def Tests : Type 0 -> Type 1 :=
+  fun A => Sigma (T : Type 0) (Sigma (Y : T -> Type 0)
+    (Prod ((t : T) -> IsSet (Y t)) ((t : T) -> A -> Y t)))
+def Query : (A : Type 0) -> Tests A -> Type 0 := fun A suite => witness suite
+def Answer : (A : Type 0) -> (suite : Tests A) -> Query A suite -> Type 0 :=
+  fun A suite => witness (payload suite)
+def answerSet : (A : Type 0) -> (suite : Tests A) ->
+  (t : Query A suite) -> IsSet (Answer A suite t) :=
+  fun A suite => first (payload (payload suite))
+def ask : (A : Type 0) -> (suite : Tests A) -> (t : Query A suite) -> A -> Answer A suite t :=
+  fun A suite => second (payload (payload suite))
+def Factors : (A : Type 0) -> Rel A -> Tests A -> Type 0 :=
+  fun A R f => (t : Query A f) -> Respects A (Answer A f t) R (ask A f t)
+
+def Observer : Type 0 -> Type 1 :=
+  fun A => Sigma (B : Type 0) (Sigma (o : A -> B) (Sigma (J : Type 0) (Tests A)))
+def Summary : (A : Type 0) -> Observer A -> Type 0 := fun A o => witness o
+def summary : (A : Type 0) -> (o : Observer A) -> A -> Summary A o :=
+  fun A o => witness (payload o)
+def Indices : (A : Type 0) -> Observer A -> Type 0 :=
+  fun A o => witness (payload (payload o))
+def tests : (A : Type 0) -> Observer A -> Tests A :=
+  fun A o => payload (payload (payload o))
+def Related : (A : Type 0) -> Observer A -> Rel A :=
+  fun A o => Kernel A (Summary A o) (summary A o)
+def Reachable : (A : Type 0) -> Observer A -> Type 0 :=
+  fun A o => Image A (Summary A o) (summary A o) (Indices A o)
+def Certified : (A : Type 0) -> Observer A -> Type 0 :=
+  fun A o => Prod (IsSet (Summary A o))
+    (Prod (Reachable A o) (Factors A (Related A o) (tests A o)))
+def Observed : (A : Type 0) -> (o : Observer A) -> Certified A o -> Type 0 :=
+  fun A o d => Quot A (Related A o)
+def record : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) -> A -> Observed A o d :=
+  fun A o d => inject A (Related A o)
+def observeElim : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  (Y : Type 0) -> IsSet Y -> (f : A -> Y) -> Respects A Y (Related A o) f ->
+  Observed A o d -> Y :=
+  fun A o d => descend A (Related A o)
+def readAt : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  (t : Query A (tests A o)) -> Observed A o d -> Answer A (tests A o) t :=
+  fun A o d t => observeElim A o d (Answer A (tests A o) t)
+    (answerSet A (tests A o) t) (ask A (tests A o) t) (second (second d) t)
+def readSummary : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  Observed A o d -> Summary A o :=
+  fun A o d => observeElim A o d (Summary A o) (first d) (summary A o) (fun x y p => p)
+def classReflect : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  (x y : A) -> Path (Observed A o d) (record A o d x) (record A o d y) ->
+  Related A o x y :=
+  fun A o d x y p i => readSummary A o d (p @ i)
+
+-- Choosing a representative preserves the summary. It also returns the
+-- original class after recording, even away from point constructors.
+def tabulate : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  Observed A o d -> Indices A o :=
+  fun A o d => code A (Summary A o) (summary A o) (Indices A o) (first (second d))
+def choose : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) -> Observed A o d -> A :=
+  fun A o d z => repr A (Summary A o) (summary A o) (Indices A o)
+    (first (second d)) (tabulate A o d z)
+def canonical : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  (x : A) -> Related A o (choose A o d (record A o d x)) x :=
+  fun A o d => repIx A (Summary A o) (summary A o) (Indices A o) (first (second d))
+def recordChoose : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  (z : Observed A o d) -> Path (Observed A o d) (record A o d (choose A o d z)) z :=
+  fun A o d => decodeCode A (Summary A o) (summary A o) (Indices A o) (first (second d))
+def finiteEquiv : (A : Type 0) -> (o : Observer A) -> (d : Certified A o) ->
+  Equiv (Observed A o d) (Indices A o) :=
+  fun A o d => imageEquiv A (Summary A o) (summary A o) (Indices A o) (first (second d))

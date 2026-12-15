@@ -1,0 +1,31 @@
+def mapByBind : (S : CellSig) -> (X Y : Type 0) -> (f : X -> Y) -> (t : FreeCells S X) ->
+  Path (FreeCells S Y) (mapCell S X Y f t)
+    (substitute S X Y (fun x => pureCell S Y (f x)) t) := fun S X Y f t => refl
+def mapNode : (S : CellSig) -> (X Y : Type 0) -> (f : X -> Y) ->
+  (d : Dual S X) -> (w : List (Shape S)) ->
+  Path (Reply S Y) (mapDual S X Y f d w)
+    (pair (f (first (d w))) (second (d w))) := mapReply
+def freeIdentity : (S : CellSig) -> (X : Type 0) -> (t : FreeCells S X) ->
+  Path (FreeCells S X) (mapCell S X X (fun x => x) t) t := mapCellId
+def dualIdentity : (S : CellSig) -> (X : Type 0) -> (d : Dual S X) ->
+  Path (Dual S X) (mapDual S X X (fun x => x) d) d := mapDualId
+def freeComposition : (S : CellSig) -> (X Y Z : Type 0) -> (f : X -> Y) -> (g : Y -> Z) ->
+  (t : FreeCells S X) -> Path (FreeCells S Z)
+    (mapCell S Y Z g (mapCell S X Y f t)) (mapCell S X Z (fun x => g (f x)) t) :=
+  mapCellComp
+def dualComposition : (S : CellSig) -> (X Y Z : Type 0) -> (f : X -> Y) -> (g : Y -> Z) ->
+  (d : Dual S X) -> Path (Dual S Z)
+    (mapDual S Y Z g (mapDual S X Y f d)) (mapDual S X Z (fun x => g (f x)) d) :=
+  mapDualComp
+def mapOnClass : (S : CellSig) -> (a b : FreeData S) -> (h : LinkSub S a b) ->
+  (f : VarCell S a -> VarCell S b) -> (t : Tree S a) ->
+  Path (FiniteFree S b) (qMap S a b h f (treeClass S a t))
+    (treeClass S b (mapCell S (VarCell S a) (VarCell S b) f t)) := qMapPoint
+def updateLabel : (S : CellSig) -> (a b : DualData S) -> (f : Label S a -> Label S b) ->
+  (h : CoMap S a b (fun d => f (counit S (Label S a) d))) -> (z : FiniteDual S a) ->
+  Path (Dual S (Label S b)) (qBehavior S b (qMapDual S a b f h z))
+    (mapDual S (Label S a) (Label S b) f (qBehavior S a z)) := qMapBehavior
+def flipped : Path (Prod Flag Flag)
+  (pair (qCounit buttons toggleData (qMapDual buttons toggleData toggleData invert flipMap startNode))
+    (qRespond buttons toggleData (qMapDual buttons toggleData toggleData invert flipMap startNode) flagNo))
+  (pair flagYes flagNo) := refl

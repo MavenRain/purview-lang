@@ -1,0 +1,4 @@
+def S : CellSig := pack Unit (fun c => Unit)
+def wrong : (d : Dual S Flag) ->
+  Path Flag (counit S Flag (advance S Flag d unit)) (counit S Flag d) :=
+  fun d => refl

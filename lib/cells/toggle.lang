@@ -1,0 +1,40 @@
+-- A finite dual with four presentations and two distinct behaviors.
+-- Every input flips the label, returns the input and stores it privately.
+def buttons : CellSig := pack Flag (fun c => Flag)
+def invert : Flag -> Flag := fun b => flagIf b flagNo flagYes
+def Bits : Type 0 := Prod Flag Flag
+def bitLabel : Bits -> Flag := fun x => first x
+def tick : Bits -> Flag -> Prod Bits Flag :=
+  fun x c => pair (pair (invert (first x)) c) c
+def toggleMachine : Machine buttons Flag := generate buttons Bits Flag bitLabel tick
+def bitObserver : Observer Bits := watches Bits Flag bitLabel
+def bitCertificate : Certified Bits bitObserver :=
+  covered Bits Flag bitLabel (fun b => pair b flagNo) (fun x => refl) twoFlags
+def toggleData : DualData buttons :=
+  pack Flag (pack toggleMachine (pack bitObserver (pair bitCertificate
+    (pair (fun x y p i => first ((p @ i) nil))
+      (pair (fun x y h i => pair (h @ i) (fun c => c))
+        (fun x y h c i => invert (h @ i)))))))
+def startNode : FiniteDual buttons toggleData := dClass buttons toggleData (pair flagNo flagYes)
+def sameBit : (b : Flag) -> Path (FiniteDual buttons toggleData)
+  (dClass buttons toggleData (pair b flagYes)) (dClass buttons toggleData (pair b flagNo)) :=
+  fun b => dualGlue buttons toggleData (pair b flagYes) (pair b flagNo) refl
+
+-- A nonidentity coextension. Both machines have the same one-step
+-- description after flipping the label, so uniqueness identifies them.
+def flipLabel : Bits -> Flag := fun x => invert (first x)
+def flipBits : Bits -> Bits := fun x => pair (flipLabel x) (second x)
+def readFlip : Dual buttons Flag -> Flag := fun w => invert (counit buttons Flag w)
+def flippedBehavior : Bits -> Dual buttons Flag :=
+  fun x => behavior buttons Flag toggleMachine (flipBits x)
+def extendedBehavior : Bits -> Dual buttons Flag :=
+  fun x => coextend buttons Flag Flag readFlip (behavior buttons Flag toggleMachine x)
+def flipMap : CoMap buttons toggleData toggleData readFlip :=
+  pack flipBits (fun x => chain (Dual buttons Flag)
+    (flippedBehavior x) (unfoldDual buttons Bits Flag flipLabel tick x) (extendedBehavior x)
+    (unfoldUnique buttons Bits Flag flipLabel tick flippedBehavior
+      (fun y => refl) (fun y c => refl) x)
+    (backwards (Dual buttons Flag) (extendedBehavior x)
+      (unfoldDual buttons Bits Flag flipLabel tick x)
+      (unfoldUnique buttons Bits Flag flipLabel tick extendedBehavior
+        (fun y => refl) (fun y c => refl) x)))

@@ -1,0 +1,22 @@
+tree|0|=ok|build/langc check test/s5/raw/tree.lang
+tree-trace|0|kernel=s5-v4 transparent=all name=beta|build/langc evidence test/s5/raw/tree.lang beta
+tree-demand|1|REFUSE_DEMAND|build/langc certify test/s5/raw/tree.lang pickResult
+negative-position|1|REFUSE_REC|build/langc check test/s5/raw/bad-negative.lang
+wrong-arity|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-arity.lang
+wrong-label|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-label.lang
+wrong-child|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-child.lang
+wrong-leaf|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-leaf.lang
+wrong-tree|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-free-head.lang
+wrong-level|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-free-level.lang
+large|1|UNIVERSE|build/langc check test/s5/raw/bad-large.lang
+external|1|DIM_SORT|build/langc check test/s5/raw/bad-sort.lang
+wrong-motive|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-free-motive.lang
+dead-step|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-induction.lang
+bad-base|1|TYPE_REFL|build/langc check test/s5/raw/bad-dependent.lang
+missing|1|TYPE_ARITY|build/langc check test/s5/raw/bad-missing.lang
+neutral-step|1|TYPE_REFL|build/langc check test/s5/raw/bad-neutral.lang
+bad-face|1|HCOMP_CAP|build/langc check test/s5/raw/bad-face.lang
+wrong-child-reduction|1|TYPE_REFL|build/langc check test/s5/raw/bad-choice.lang
+cyclic|1|REFUSE_REC|build/langc check test/s5/raw/bad-recursion.lang
+incoherent-arity|1|TYPE_REFL|build/langc check test/s5/raw/bad-equation.lang
+foreign-tree|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-tree-input.lang

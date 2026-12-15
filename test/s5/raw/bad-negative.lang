@@ -1,0 +1,1 @@
+def Negative : Type 0 := Free Unit (fun u => Negative -> Flag) Nat

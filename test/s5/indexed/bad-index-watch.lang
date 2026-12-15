@@ -1,0 +1,2 @@
+def classifySlotAsAccount : (a s : Digest) -> State_h Ethereum -> Seen Flag Bytes :=
+  fun a s => view_h Ethereum Bytes Flag (fun j => slotKey a s) (fun j (v : Account) => first v)
