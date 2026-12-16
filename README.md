@@ -7,6 +7,12 @@ can the client delete? The [design](design/DESIGN.md) lets the client
 replace that certified prefix and keep the remaining keys until the
 next page arrives.
 
+**S9 JS ES modules.** [Build and check a self-contained module](docs/JS-TARGETS.md)
+for a scalar, row or page entry. Wasm is the first target. Both
+targets use the same checked IR and answer bytes. The JS launcher
+checks the exact file, input and allowances and compares a private
+Node result with the IR before admitting delivery.
+
 **S8 verified pages and completed commands.** [Check a finite witness](docs/VERIFICATION.md)
 against a trusted mode and root. The range check returns the inclusive
 prefix you can install. A change check can succeed without the starting
@@ -63,7 +69,7 @@ directed twisted cubes, separate Dedekind equality paths, `hcomp`,
 `transp`, `Glue`, checked univalence at `Type 0` and `Type 1`, fixed
 higher inductive types (`Coeq`, `Trunc`, `SetTrunc`) and a bounded
 scalar evaluator with R1 refusals.
-`js` and `evm` still give `REFUSE_TARGET`.
+`evm` still gives `REFUSE_TARGET`.
 The S1 Wasm kit remains available separately via `make kit`
 as a comparison baseline. Authenticated publication, physical traversal
 and execution proofs remain future work.
@@ -83,6 +89,7 @@ lattice assumptions.
 | Check view and patch laws | `make check-views` | Check both directions of commutation, prefix deletion and the equivalence of a normalized batch and the direct interpreter. |
 | Check cells, bounded observations or history equality | `make check-cells` | Compare keep and delete on a blank map, then after a preceding put. |
 | Compare scalar entries across the evaluator, IR and Wasm | `make check-target` | Check all inputs of `invert` and `presenceEntry` and all byte pairs for `byteEq` and `byteLe`. |
+| Compare JS with the evaluator, IR and Wasm | `make check-js` | Check the same 59 entries, host limits, byte encodings and failures. |
 | Compare against the S1 Wasm sample kit | `make kit` | Run the unchanged S1 differential suite under `build/kit/`. |
 | Check the independent finite models | [S1 probes](probe/CAPABILITY.md) | Compare directed graphs, Dedekind forms, histories and update replays. |
 | Compute roots, rebase or replace a complete range | `make check-s7` | Replace a prefix through `ab` and keep `b`. |
@@ -110,6 +117,9 @@ build/langc evidence test/kernel/support.lang tagged
 build/langc abi build/history.lang presenceEntry
 build/langc build build/history.lang presenceEntry -o build/presence.wasm
 build/langc run-wasm build/history.lang presenceEntry build/presence.wasm 0x010001
+build/langc js build/history.lang presenceEntry -o build/presence.mjs
+build/langc check-js build/history.lang presenceEntry build/presence.mjs
+build/langc run-js build/history.lang presenceEntry build/presence.mjs 0x010001
 make build/roots.lang build/s7/radix.lang
 build/langc check build/roots.lang
 build/langc check build/s7/radix.lang
@@ -120,21 +130,24 @@ make check
 `plus 19 23` prints `ok some 42`, and `plus 18446744073709551615 1`
 prints `ok none` without trapping. `byteEq 0 255` prints `ok 0`.
 `presenceEntry 1 0 1` deletes a present value and prints `ok 0`.
-The Wasm example returns `0x0000`, a successful false flag. Choose a
+The Wasm and JS examples return `0x0000`, a successful false flag. Choose a
 fresh output file each time. `-o` never overwrites a file.
 
 Building `langc` also builds and digest-checks both fixed Wasm modules
 (`build/bytes.wasm` and `build/pages.wasm`) for the byte and page
 operations. Use the pinned Clang and `wasm-ld` in [PIN](PIN).
-For `make check-target`, `make check-s7`, `make check-s8`, `make check`
+For `make check-target`, `make check-s7`, `make check-s8`, `make check-js`, `make check`
 and the sanitizer gate, provide `wasm-validate` from WABT and the
 Wasmtime C API. Set `WASMTIME_PREFIX` if its `include` and `lib`
-directories are outside `/opt/homebrew`. The compiler itself uses the
-built-in checked interpreter. `make check` runs Clang warning checks,
+directories are outside `/opt/homebrew`. The checked Wasm launcher
+uses the built-in interpreter. `run-js` and the JS checks require
+Node `v23.10.0` on a trusted search path. See the
+[host contract](docs/JS-TARGETS.md#host-boundary-and-admission).
+`make check` runs Clang warning checks,
 the S2 kernel suite (210 CLI cases), the S3, S7 and S8 database CLI
 tests, the S4 library tests (58 CLI cases), the S5 tests, six database
-bundles, all three target suites (`check-target`, `check-s7` and
-`check-s8`), the isolated S1 comparison kit and the dash check. Allow
+bundles, the three Wasm suites (`check-target`, `check-s7` and
+`check-s8`), `check-js`, the isolated S1 kit and the dash check. Allow
 time for the database to check the edited sources again in independent
 stores.
 

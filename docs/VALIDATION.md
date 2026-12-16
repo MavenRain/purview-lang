@@ -8,6 +8,123 @@ All guarded runs use `probe/guard.py` and verify guard verdict `exit`
 separately from the child exit status. A caught trap, timeout, memory
 kill or finite sample never counts as a proof.
 
+## S9 checked JS ES modules
+
+Use the same pinned tools. Keep Wasm first. Set `D` to a new private
+directory outside this checkout. Use a fresh, empty `SAN_DIR` there.
+Run the following commands individually. Repeat the build and checks
+on a clean export of the index. Compare the two sets of database
+reports in full, keeping unedited verification separate from the
+runs that exercise replacement.
+
+```text
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 64800 -- make build
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 64800 -- make check
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 43200 -- make check-s8-programs
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 64800 -- make check-sanitize SAN_DIR=$SAN_DIR
+```
+
+For a focused run use `make check-js-files` and `make check-js`
+under the same guard. The second includes the first. The full gate
+also runs the three independent Wasm checks without a JS log.
+Check each [fragment hash](../test/js/template.sha256). Compare
+the generated file with its checked source and the common IR.
+For the second pass each C driver writes the actual input and result
+frames, or a shared input refusal, to an exclusive temporary file.
+The [JS reader](../test/js/compare.mjs) checks each module before
+its cases, the same IR, exact charges, complete answers and case
+counts at end of file.
+An engine trap, missing case, mismatch, diagnostic or timeout fails
+the check. Distinguish the negative host tests, which deliberately
+provoke and check refusals.
+
+### Finite comparisons
+
+| Profile | Modules | Answers | Of which none | Shared refusals | JS host refusals |
+|---|---:|---:|---:|---:|---:|
+| Scalar | 31 | 136,057 | 486 | 93 | 3,007 |
+| Rows | 17 | 42,344 | 219 | 85 | 1,717 |
+| Pages | 11 | 15,064 | 595 | 56 | 1,111 |
+| Total | 59 | 193,465 | 1,300 | 234 | 5,835 |
+
+This uses the reviewed S8 tree. It adds nine page cases to the
+original S8 handoff, including three more `none` results. Keep both
+the 2,144 decision traces and the separate collector and envelope
+checks. Include the largest admitted input, the output boundary
+around 9,216 bytes and the dynamic refusal at 64 partial reads.
+Keep the complete hash, MerkleDB and Ethereum comparisons below.
+Wasm-specific negatives still run, including 20,665 refused inputs
+in total and 171 further bad export calls. Do not add those counts
+to the shared input refusals.
+
+- The [boundary tests](../test/js/boundary.mjs) include 42,756
+  extra scalar comparisons with exact integers. Check every word
+  and tag, offset views, guard bytes and unchanged destinations on
+  refusal. Check missing and unsafe allowances, each bound one
+  short, extra arguments, overlapping or invalid storage, malformed
+  frames and lengths. There are 97 host refusals per scalar module
+  and 101 per byte module.
+- The [file client](../test/js/files.h) checks 19 comparisons,
+  six independent syntax checks, 44 calls and 96 exact refusals.
+  Reject incompatible types, rules, entries, budgets, tables and
+  runtime bytes before execution. A missing or failing engine and
+  a reply on the diagnostic channel also fail before entry.
+- Separately, one message at all lengths from 0 through 8,192 for
+  each hash gives 16,386 answers. Replay the same frames in JS.
+  This supplement has ten shared input refusals and 202 host
+  refusals. It is outside the table and the normal gate.
+
+### CLI and database compatibility
+
+| CLI suite | Accepted | Refused |
+|---|---:|---:|
+| Kernel | 73 | 137 |
+| Database | 13 | 5 |
+| S4 | 23 | 35 |
+| S5 | 55 | 129 |
+| S5 database | 10 | 2 |
+| S6 target | 16 | 27 |
+| S7 | 36 | 22 |
+| S7 database | 8 | 4 |
+| S8 | 40 | 18 |
+| S8 database | 8 | 4 |
+| S9 | 5 | 30 |
+
+Only five earlier `js` rows for supported entries move from
+`REFUSE_TARGET` to success. Retain every `evm` refusal. Use the
+earlier counts below when reproducing the previous stages. Keep
+the 813 isolated S1 cases, the 31-file corpus, the bounded trace,
+the five record profiles and all replay tests.
+
+There is no change to the rules, record, evidence or common IR
+encoding. Check the `s8-v6` digest and `price` below. Reopen copies
+of compatible stores and compare reports and file hashes. Reject
+the three historical stores with `DB_VERSION`, the two older
+images with `REFUSE_IR`, six wrong modules with `REFUSE_MODULE`
+and an allowance short by one with `REFUSE_STEPS`. Check for
+unchanged files. Use the established six programs and the eight
+S8 programs below in separate databases. Together the edited runs
+load 6,310 user definitions, check 2,224 proofs, rebind 399 entries
+and replay 22,889 comparisons on update and 214,208 on verification.
+Check both refused changes, absent receipts, zero ordinary dependent
+checks on update and fresh agreement for each bundle. These R7 and
+R8 transactions are separate from authenticated-view transitions.
+
+### What admission means
+
+See the [JS contract and hand argument](JS-TARGETS.md). S9
+checks the full emitted bytes, input, limits and concrete reply
+on the launch path. The engine finishes before entry. No VM call
+or allocation remains in the delivery loop. On the pinned AArch64
+TinyCC build, the `js_run` prologue reserves 288 bytes and the
+delivery loop uses `ldrb` and `strb` without a call. Inspect again
+after a compiler or ABI change. This observation does not bound
+arbitrary JS engine internals. Correct host services, exclusive live
+storage and uninterrupted delivery remain assumptions. A raw import
+alone cannot discharge them. Finite comparisons do not prove the
+lowering, the cryptography or correspondence with a concrete wire
+protocol, storage engine or Rust implementation.
+
 ## S8 verified pages and completed commands
 
 Use the [S7 tools and guard procedure](#s7-publication-roots-and-changes)
@@ -202,7 +319,7 @@ and fresh agreement in each. An older store and its export must get
 `DB_VERSION` and keep their exact bytes. Check incompatible IR and
 Wasm against the newly checked source and retain the old files.
 
-The reviewed S7 base adds coverage beyond the earlier handoff. Keep
+At S8 the reviewed S7 base added coverage beyond the earlier handoff. Keep
 the [S7 counts below](#finite-evidence-for-both-modes), including
 35/23 on the CLI, 836 data cases and both model sets. Together this
 is 42,344 answers, 219 none, 10,479 refusals and 85 bad export inputs.
@@ -210,7 +327,7 @@ The 836 cases include 62 SHA-256 and 63 Keccak-256 comparisons,
 retaining the original 111 and adding 14 at review. Keep the 21
 separately linked external vectors as well. The reviewed scalar
 decoder has 61 checks. Keep the scalar resource, independent engine
-and answer counts below. All three profiles must refuse `js` and
+and answer counts below. At S8 all three profiles refused `js` and
 `evm` with `REFUSE_TARGET`. Keep the 813 cases of the isolated S1 kit.
 
 The earlier file counts below belong to their respective stages.
@@ -346,15 +463,15 @@ The 162-byte IR and 11,289-byte module have SHA-256 checksums
 and `0e7475e38315c3974bb721862080d1510a9fa3c116ca7f7bb829f423ea73bb19`.
 These file checksums are independent of the program hash.
 
-Keep the S2 kernel 72/138, database 13/5, S4 23/35, S5 54/130,
-S5 database 10/2 and S6 target 15/28 CLI counts (accepts/refusals).
+The S7 CLI counts (accepts/refusals) included kernel 72/138,
+database 13/5, S4 23/35, S5 54/130, S5 database 10/2 and S6 target 15/28.
 Retain the 31-file, 248-definition corpus with 3,699 replays and
 the bounded trace test. The scalar suite still requires 61 decoder
 checks, 1,767 binding and resource checks, 29 file comparisons and
 31 modules with 136,057 answers including 486 none, 93 refused
 inputs and 31 negative export lengths. Its client adds a refusal
 for the historical IR. The isolated S1 kit compares 813 cases.
-Both profiles require `REFUSE_TARGET` for `js` and `evm`.
+At S7 both profiles required `REFUSE_TARGET` for `js` and `evm`.
 
 ### S7 program database checks
 
@@ -494,8 +611,8 @@ by zero has length two and bytes `0000`.
 
 Only the previous `ir`, `abi` and `build` refusal rows for supported
 entries changed. This moves the kernel CLI from 69/141 to 72/138 and
-the S5 CLI from 51/133 to 54/130 (accepts/refusals). `js` and `evm`
-still give `REFUSE_TARGET`. The S1 kit is a separate comparison. Its
+the S5 CLI from 51/133 to 54/130 (accepts/refusals). At S6 `js` and
+`evm` gave `REFUSE_TARGET`. The S1 kit is a separate comparison. Its
 813 cases do not enter any S6 count.
 
 ### Native reservation check
@@ -1213,8 +1330,9 @@ Matching traps check the kit baseline only; they do not satisfy R1.
   [cell monads, duals, finite quotients and histories](CELLS.md).
   S6 adds a [hand argument and tests for scalar Wasm](TARGETS.md).
   S7 adds [publication, roots and complete replacements](ROOTS.md)
-  and [byte execution](BYTE-TARGETS.md). Authenticated transitions (S8),
-  JS ES modules and EVM bytecode (S9 and S10) and non-lattice
+  and [byte execution](BYTE-TARGETS.md). S8 adds [authenticated
+  transitions](COMMANDS.md) and S9 adds [JS ES modules](JS-TARGETS.md).
+  EVM bytecode (S10) and non-lattice
   post-quantum zero-knowledge execution proofs (S11) remain open.
 
 ## Design and request integrity

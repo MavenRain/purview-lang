@@ -10,6 +10,7 @@
 #include <wasm.h>
 #include "front/front.h"
 #include "target/byte.h"
+#include "../js/vectors.h"
 #ifdef TEST_PAGES
 #include "../s8/model.h"
 #define OPERATIONS PAGE_COUNT
@@ -172,6 +173,7 @@ void compare(unsigned op,const V *in,const V *want,int line) {
   if (err) fprintf(stderr,"op %u case %d refused with %s\n",op,line,err);
   CHECK(!err && z==n && !memcmp(answer,output,n) && output[n]==0x39);
   external(p,(int32_t)m,n);
+  vector_case(op,input,m,answer,n,NULL);
   checks++;
 }
 
@@ -192,6 +194,9 @@ static void deny(Program *p,int wasm,const Budget *b,void *s,size_t cap,
       byte_launch(&p->ir,p->module.bytes,p->module.len,b,s,cap,input,n,output,outcap,&written):
       byte_ir_run(&p->ir,b,s,cap,input,n,output,outcap,&written);
   rejected(code,e);
+  if (wasm && n<=sizeof input && (!strcmp(code,"REFUSE_ENCODING") ||
+                                  (b && !strcmp(code,"REFUSE_BOUND"))))
+    vector_case(p->ir.op,input,n,NULL,0,code);
   CHECK(written==4321);
   for (unsigned i=0;i<sizeof output;i++) CHECK(output[i]==0x41);
 }
@@ -376,6 +381,7 @@ static void compile(unsigned op) {
         b.stack==22624 && b.bytes==851334);
 #endif
   instantiate(p);
+  vector_entry(op,source.file,names[op],&p->image);
   limits(p);
   arena_release(&k.arena);
 }

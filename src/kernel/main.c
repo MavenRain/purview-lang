@@ -43,7 +43,8 @@ static size_t select_entry(Kernel *k, const char *name) {
 static int is_target_command(const char *cmd) {
   return !strcmp(cmd,"build") || !strcmp(cmd,"js") || !strcmp(cmd,"evm") ||
          !strcmp(cmd,"ir") || !strcmp(cmd,"abi") || !strcmp(cmd,"check-wasm") ||
-         !strcmp(cmd,"run-ir") || !strcmp(cmd,"run-wasm");
+         !strcmp(cmd,"run-ir") || !strcmp(cmd,"run-wasm") ||
+         !strcmp(cmd,"check-js") || !strcmp(cmd,"run-js");
 }
 
 static int is_kernel_command(const char *cmd) {
@@ -54,8 +55,8 @@ static int is_kernel_command(const char *cmd) {
 static int usage(void) {
   fputs("usage: langc check FILE | evidence FILE NAME | certify FILE NAME | eval FILE NAME [ARG ...] | "
         "eval-hex FILE NAME 0xHEX\n"
-        "       langc ir|build FILE NAME [-o NEW] | abi FILE NAME | check-wasm FILE NAME MODULE\n"
-        "       langc run-ir|run-wasm FILE NAME ARTIFACT 0xHEX [--limits STEPS FRAMES STACK BYTES]\n",stderr);
+        "       langc ir|build|js FILE NAME [-o NEW] | abi FILE NAME | check-wasm|check-js FILE NAME MODULE\n"
+        "       langc run-ir|run-wasm|run-js FILE NAME ARTIFACT 0xHEX [--limits STEPS FRAMES STACK BYTES]\n",stderr);
   return 2;
 }
 
@@ -64,7 +65,7 @@ static int run(Kernel *k, int argc, char **argv) {
   k->abort = &failure;
   if (setjmp(failure)) return 1;
   k->file = argv[2];
-  if (!strcmp(argv[1],"js") || !strcmp(argv[1],"evm"))
+  if (!strcmp(argv[1],"evm"))
     refuse(k,"REFUSE_TARGET","no certified executable profile for this command");
   if (!strcmp(argv[1],"check") && argc != 3)
     refuse(k,"REFUSE_ARGS","check expects one file");

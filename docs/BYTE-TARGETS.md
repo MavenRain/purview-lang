@@ -320,5 +320,7 @@ or a fallible callback. Recheck the disassembly, constants, memory
 helpers and available stack for a different build or refuse admission.
 
 See [validation](VALIDATION.md) for the independent Wasm engine and
-validator, refusal tests and open obligations. JavaScript ES module and
-EVM bytecode generation remain disabled with `REFUSE_TARGET`.
+validator, refusal tests and open obligations. [S9](JS-TARGETS.md)
+uses the same byte IR, selectors, layouts and resolved operations in
+a JS ES module with separate host checks. EVM bytecode generation
+remains disabled with `REFUSE_TARGET`.

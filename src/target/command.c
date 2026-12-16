@@ -9,6 +9,7 @@
 #include "target/command.h"
 #include "target/wasm.h"
 #include "target/byte.h"
+#include "target/js.h"
 
 static int io(Kernel *k, const char *path) {
   diag_fail(&k->diag,"IO",NULL,"cannot read or create artifact %s",path);
@@ -215,9 +216,41 @@ static int byte_target(Kernel *k,size_t slot,const char *cmd,int argc,char **arg
   return 0;
 }
 
+static int js_target(Kernel *k,size_t slot,int argc,char **argv,int run,int check) {
+  const Js *j=checked_js(k,slot);
+  if (!run && !check) {
+    if (argc) return save(k,argv[1],j->source,j->len);
+    const EntryId *id=j->scalar?&j->scalar->entry:&j->packet->entry;
+    char def[65],rules[65],type[65];
+    hash_hex(id->definition,def);
+    hash_hex(id->rules,rules);
+    hash_hex(id->type,type);
+    printf("js-v1 entry=%s hash=%s type=%s rules=%s\n",id->name,def,type,rules);
+    printf("input_max=%u output_max=%u artifact_bytes=%zu\n",j->input,j->output,j->len);
+    printf("steps=%llu frames=%llu stack=%llu bytes=%llu\n",
+           (unsigned long long)j->cost.steps,(unsigned long long)j->cost.frames,
+           (unsigned long long)j->cost.stack,(unsigned long long)j->cost.bytes);
+    return 0;
+  }
+  uint8_t *file=allocate(k,JS_MAX);
+  size_t n;
+  if (load_file(k,argv[0],file,JS_MAX,&n)) return 2;
+  if (n!=j->len || memcmp(file,j->source,n))
+    refuse(k,"REFUSE_MODULE","expected the complete JS module for this entry");
+  if (check) { puts("ok"); return 0; }
+  Budget b=limits(k,argc,argv,j->cost);
+  uint8_t *input=allocate(k,BYTE_IN);
+  if (j->scalar) {
+    n=j->input;
+    scalar_hex(k,argv[1],input,j->input);
+  } else n=byte_hex(k,argv[1],input,0);
+  js_run(k,j,&b,input,n);
+  return 0;
+}
+
 int target_command(Kernel *k, size_t slot, const char *cmd, int argc, char **argv) {
-  int run=!strcmp(cmd,"run-wasm") || !strcmp(cmd,"run-ir");
-  int abi=!strcmp(cmd,"abi"), check=!strcmp(cmd,"check-wasm");
+  int run=!strcmp(cmd,"run-wasm") || !strcmp(cmd,"run-ir") || !strcmp(cmd,"run-js");
+  int abi=!strcmp(cmd,"abi"), check=!strcmp(cmd,"check-wasm") || !strcmp(cmd,"check-js");
   if (run) {
     if (argc!=2 && (argc!=7 || strcmp(argv[2],"--limits")))
       refuse(k,"REFUSE_ARGS","expected artifact, input and optional four limits");
@@ -226,6 +259,8 @@ int target_command(Kernel *k, size_t slot, const char *cmd, int argc, char **arg
   } else if (argc && (argc!=2 || strcmp(argv[0],"-o"))) {
     refuse(k,"REFUSE_ARGS","expected no options or -o NEW");
   }
+  if (!strcmp(cmd,"js") || !strcmp(cmd,"check-js") || !strcmp(cmd,"run-js"))
+    return js_target(k,slot,argc,argv,run,check);
   if (byte_candidate(k->defs[slot].value)) return byte_target(k,slot,cmd,argc,argv,run,check);
   const IR *ir=checked_entry(k,slot);
   if (!strcmp(cmd,"ir") || !strcmp(cmd,"run-ir")) return common(k,ir,run,argc,argv);

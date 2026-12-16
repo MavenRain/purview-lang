@@ -16,5 +16,5 @@ abi|0|wasm-pages-v1|build/langc abi lib/d6/entries.lang ethGetProof
 outside|1|REFUSE_INDEX|build/langc check test/s8/selector.lang
 neutral|1|TYPE_REFL|build/langc check test/s8/neutral.lang
 dynamic|1|REFUSE_DEMAND|build/langc build test/s8/dynamic.lang choosePage
-js|1|REFUSE_TARGET|build/langc js lib/d6/entries.lang provePoint
+js|0|js-v1 entry=provePoint|build/langc js lib/d6/entries.lang provePoint
 evm|1|REFUSE_TARGET|build/langc evm lib/d6/entries.lang completedCalls

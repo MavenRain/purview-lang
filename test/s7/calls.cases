@@ -25,5 +25,5 @@ len-short|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang sha256 0x00
 len-big|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang sha256 0xffffffffffffffff
 surplus|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang sha256 0x000000000000000061
 caps|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang keccak256 0x0000000000000001FF
-js|1|REFUSE_TARGET|build/langc js lib/d4/entries.lang rootRows
+js|0|js-v1 entry=rootRows|build/langc js lib/d4/entries.lang rootRows
 evm|1|REFUSE_TARGET|build/langc evm lib/d4/entries.lang rootRows

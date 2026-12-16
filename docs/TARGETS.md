@@ -48,7 +48,8 @@ distinct from a rejected call.
   target argument errors such as a partial `--limits` and refusals
   during source checking, lowering or admission. An unknown command,
   a missing source-file argument or an artifact I/O failure gives exit 2.
-  `js` and `evm` still give `REFUSE_TARGET`.
+  [S9](JS-TARGETS.md) adds `js`, `check-js` and `run-js` with the
+  same scalar IR and layouts. `evm` still gives `REFUSE_TARGET`.
 
 ## What can run
 

@@ -33,6 +33,9 @@ BYTE_TARGET = src/target/byte-ir.c src/target/byte-entry.c src/target/byte-decod
 T1 = $(IR_WASM) src/target/entry.c src/target/command.c $(BYTE_TARGET)
 T1H = $(wildcard src/target/*.h) build/bytes.inc build/pages.inc
 T1_CASES = test/target/commands.cases
+T2 = src/target/js.c src/target/js-host.c
+T2H = build/js-common.inc build/js-scalar.inc build/js-bytes.inc
+T2_CASES = test/js/commands.cases
 S7_DATA = test/s7/cases.c test/s7/reference.c test/s7/model.c test/s7/radix.c
 S8_DATA = test/s8/points.c test/s8/pages.c test/s8/limits.c test/s8/product.c \
           test/s8/storage.c test/s8/world.c test/s7/reference.c test/s7/radix.c
@@ -114,6 +117,14 @@ build/pages.wasm: $(PAGE_OBJECTS) Makefile
 
 build/pages.inc: build/pages.wasm test/s8/template.sha256 gen/embed.c
 	shasum -a 256 -c test/s8/template.sha256
+	$(TCC) -run gen/embed.c $< $@
+
+.PHONY: check-js-pins
+check-js-pins:
+	shasum -a 256 -c test/js/template.sha256
+
+build/js-%.inc: src/target/js/%.mjs test/js/template.sha256 gen/embed.c | check-js-pins
+	mkdir -p build
 	$(TCC) -run gen/embed.c $< $@
 
 build/bytes.inc: build/bytes.wasm test/s7/template.sha256 gen/embed.c
@@ -313,15 +324,15 @@ build/prelude.c: kernel/prelude.lang gen/embed.c
 	mkdir -p build
 	$(TCC) -run gen/embed.c $< $@
 
-build/langc: $(KERNEL) $(KH) $(DATABASE) $(DBH) $(T1) $(T1H) build/prelude.c build/sqlite3.o Makefile
-	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(DATABASE) $(T1) build/prelude.c
+build/langc: $(KERNEL) $(KH) $(DATABASE) $(DBH) $(T1) $(T1H) $(T2) $(T2H) build/prelude.c build/sqlite3.o Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(DATABASE) $(T1) $(T2) build/prelude.c
 
 # No Wasmtime dependency in the compiler or the isolated kit.
 build/target-limits build/target-decoder: build/target-%: test/target/%.c $(IR_WASM) $(T1H) $(KH) $(DBH) src/kernel/machine.c Makefile
 	mkdir -p build
 	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< $(IR_WASM) src/kernel/machine.c
 
-build/target-client: test/target/client.c Makefile
+build/target-client: test/target/client.c test/js/files.h Makefile
 	mkdir -p build
 	$(TCC) $(CFLAGS) -o $@ $<
 
@@ -336,7 +347,7 @@ build/s7-native: test/s7/native.c test/s7/checks.h $(S7_DATA) $(BYTES) $(KH) Mak
 build/s7-decode: test/s7/decode.c test/s7/checks.h $(KH) $(T1H) src/target/byte-decode.c Makefile
 	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< src/target/byte-decode.c
 
-build/s7-compare: test/s7/compare.c test/s7/checks.h $(S7_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+build/s7-compare: test/s7/compare.c test/js/vectors.h test/s7/checks.h $(S7_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
 	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $@ $< $(S7_DATA) $(CORE) $(BYTE_TARGET) \
 	  src/target/ir.c src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
 
@@ -351,11 +362,11 @@ build/s8-native: test/s8/native.c $(S8_DATA) $(S8_HEADERS) $(BYTES) $(PAGES) $(K
 build/s8-decode: test/s8/decode.c $(S8_HEADERS) $(KH) $(T1H) src/target/byte-decode.c Makefile
 	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< src/target/byte-decode.c
 
-build/s8-compare: test/s7/compare.c $(S8_HEADERS) $(S8_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+build/s8-compare: test/s7/compare.c test/js/vectors.h $(S8_HEADERS) $(S8_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
 	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_PAGES -o $@ $< $(S8_DATA) $(CORE) $(BYTE_TARGET) \
 	  src/target/ir.c src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
 
-build/target-compare: test/target/compare.c $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+build/target-compare: test/target/compare.c test/js/vectors.h $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
 	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $@ $< $(CORE) $(IR_WASM) src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
 
 .PHONY: check-target
@@ -365,6 +376,18 @@ check-target: build/langc build/kernel-cli build/target-decoder build/target-lim
 	build/kernel-cli build/langc $(T1_CASES)
 	build/target-client build/langc
 	build/target-compare
+
+.PHONY: check-js check-js-files
+check-js-files: build/langc build/kernel-cli build/target-client build/history.lang build/cells.lang
+	build/kernel-cli build/langc $(T2_CASES)
+	build/target-client build/langc --js
+
+# The three independent Wasm suites remain callable without Node.
+# In this pass each oracle also supplies the exact inputs, IR and answers.
+check-js: check-js-files build/target-compare build/s7-compare build/s8-compare build/views.lang
+	node test/js/compare.mjs build/langc scalar build/target-compare
+	node test/js/compare.mjs build/langc rows build/s7-compare
+	node test/js/compare.mjs build/langc pages build/s8-compare
 
 build/maps: test/kernel/maps.c src/kernel/dim.c src/kernel/dim.h probe/directed.c probe/lattice.c probe/models.h
 	mkdir -p build
@@ -446,9 +469,9 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS)
 	mkdir -p build
 	$(TCC) $(CFLAGS) -o build/fronttool $(FRONT_TOOL)
 
-check-clang: build/domain.c build/prelude.c build/sqlite3.o build/bytes.inc build/pages.inc
+check-clang: build/domain.c build/prelude.c build/sqlite3.o build/bytes.inc build/pages.inc $(T2H)
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(KERNEL) $(DATABASE) build/prelude.c test/kernel/*.c test/db/*.c
-	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) $(T1) test/target/*.c test/s7/*.c
+	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) $(T1) $(T2) test/target/*.c test/s7/*.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_PAGES test/s8/*.c test/s7/compare.c
 	$(CC) $(CLANG_FLAGS) -DREFERENCE_ONLY test/s7/native.c $(S7_DATA)
 	$(CC) $(CLANG_FLAGS) $(SRC) build/domain.c
@@ -498,10 +521,10 @@ check-dashes:
 	if [ "$$status" -eq 0 ]; then echo "FAIL: an em-dash or en-dash is in the repository"; exit 1; \
 	elif [ "$$status" -ne 1 ]; then exit "$$status"; fi
 
-check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-roots-db kit check-dashes
+check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-js check-roots-db kit check-dashes
 
 SAN_CORE = $(patsubst %.c,$(SAN_DIR)/%.o,$(CORE))
-SAN_T1 = $(patsubst %.c,$(SAN_DIR)/%.o,$(T1))
+SAN_T1 = $(patsubst %.c,$(SAN_DIR)/%.o,$(T1) $(T2))
 SAN_DB = $(patsubst %.c,$(SAN_DIR)/%.o,$(DATABASE) build/prelude.c) $(SAN_DIR)/sqlite3.o
 SAN_TESTS = $(addprefix $(SAN_DIR)/,records replay store $(DB_ALL))
 
@@ -509,7 +532,7 @@ $(SAN_DIR)/sqlite3.o: build/sqlite3.o
 	mkdir -p $(SAN_DIR)
 	$(SAN) -w $(SQLITE_FLAGS) -c build/sqlite/sqlite3.c -o $@
 
-$(SAN_CORE) $(SAN_T1) $(filter-out $(SAN_DIR)/sqlite3.o,$(SAN_DB)): $(SAN_DIR)/%.o: %.c $(KH) $(DBH) $(T1H) build/sqlite/sqlite3.h Makefile
+$(SAN_CORE) $(SAN_T1) $(filter-out $(SAN_DIR)/sqlite3.o,$(SAN_DB)): $(SAN_DIR)/%.o: %.c $(KH) $(DBH) $(T1H) $(T2H) build/sqlite/sqlite3.h Makefile
 	mkdir -p $(@D)
 	$(SAN) $(DBFLAGS) -c $< -o $@
 
@@ -546,21 +569,23 @@ check-sanitize: $(SAN_TESTS) $(SAN_T1) build/views.lang $(VIEW_FILES) $(S5_FILES
 	$(SAN_DIR)/target-limits
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(T1_CASES)
 	$(SAN_DIR)/target-client $(SAN_DIR)/langc
-	$(SAN_DIR)/target-compare
+	node test/js/compare.mjs $(SAN_DIR)/langc scalar $(SAN_DIR)/target-compare
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(S7_CASES)
 	wasm-validate build/bytes.wasm
 	$(SAN_DIR)/s7-reference
 	$(SAN_DIR)/s7-native
 	$(SAN_DIR)/s7-decode
 	$(SAN_DIR)/target-client $(SAN_DIR)/langc --bytes
-	$(SAN_DIR)/s7-compare
+	node test/js/compare.mjs $(SAN_DIR)/langc rows $(SAN_DIR)/s7-compare
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(S8_CASES)
 	wasm-validate build/pages.wasm
 	$(SAN_DIR)/s8-native
 	$(SAN_DIR)/s8-manager
 	$(SAN_DIR)/s8-decode
 	$(SAN_DIR)/target-client $(SAN_DIR)/langc --pages
-	$(SAN_DIR)/s8-compare
+	node test/js/compare.mjs $(SAN_DIR)/langc pages $(SAN_DIR)/s8-compare
+	$(SAN_DIR)/cli $(SAN_DIR)/langc $(T2_CASES)
+	$(SAN_DIR)/target-client $(SAN_DIR)/langc --js
 	$(SAN_DIR)/records
 	$(SAN_DIR)/replay
 	$(SAN_DIR)/store

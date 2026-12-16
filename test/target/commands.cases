@@ -39,5 +39,5 @@ no-div|1|REFUSE_PARTIAL|build/langc build test/kernel/bad-div.lang unsafe
 no-recursion|1|REFUSE_REC|build/langc build test/check/rec.lang run
 no-import|1|PARSE_EXPECT|build/langc build probe/kit/import.lang run
 failed-proof|1|TYPE_REFL|build/langc build test/kernel/bad-refl.lang price
-js|1|REFUSE_TARGET|build/langc js test/target/bounds.lang price
+js|0|js-v1 entry=price|build/langc js test/target/bounds.lang price
 evm|1|REFUSE_TARGET|build/langc evm test/target/bounds.lang price

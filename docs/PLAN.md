@@ -12,6 +12,8 @@ S6 implements [the scalar IR, checked Wasm launcher and export](TARGETS.md).
 S7 checks [D4 and D5](ROOTS.md) and adds [byte entries](BYTE-TARGETS.md).
 S8 checks [verified pages](VERIFICATION.md) and [completed commands
 and finite correspondence](COMMANDS.md) for D6 to D8.
+S9 adds [checked JS ES modules](JS-TARGETS.md) for the three
+existing IR profiles.
 The [specification](../SPEC.md) distinguishes required
 behavior from proposed implementation details, and
 [validation](VALIDATION.md) records the measured evidence.
@@ -267,7 +269,7 @@ The host supplies the [resource guarantees](TARGETS.md).
 `make check-target` exercises all scalar opcodes, checked failures,
 the two S5 entries, limits and invalid files with independent Wasm
 validation and execution. A bound on reader depth alone gives no work
-certificate. T2 and T3 remain disabled.
+certificate.
 
 S7 extends T1 with an exact byte operation, a pinned Wasm implementation
 and a distinct certificate. `make check-s7` includes independent byte
@@ -280,6 +282,13 @@ compares source, IR, checked Wasm and independent execution against
 finite models. It checks both successful calls and preflight refusal
 when the checked machine cannot reserve enough steps. `make check-s8-db-cli`
 exercises conversion replay separately from the D7 transition model.
+
+S9 implements [T2](JS-TARGETS.md) from the same checked IR. A
+canonical file binds the entry, hashes, layout, target charges and
+fixed runtime. The TinyCC launcher checks every result from a private
+Node process before admitting a bounded copy. `make check-js`
+compares all three profiles on the same inputs as Wasm and checks
+the JS host boundary separately. T3 stays at `REFUSE_TARGET`.
 
 Lower checked definitions to a common first-order intermediate
 representation (IR). Preserve any path or transport that affects a
@@ -399,7 +408,7 @@ paid listings and fundraising campaigns are separate decisions.
 | S6 | Implemented [common IR v1 and Wasm v1](TARGETS.md) for bounded scalar entries. Compared the checked launcher and export with source reduction, the evaluator and Wasmtime. See [validation](VALIDATION.md). |
 | S7 | Implemented [publication, roots, differences, rebase and complete range replacement](ROOTS.md) for both modes. Checked [bounded byte entries](BYTE-TARGETS.md) on the evaluator, IR and Wasm. |
 | S8 | Implemented [verification](VERIFICATION.md), [completed transitions, page stability and finite correspondence](COMMANDS.md) and [page targets](PAGE-TARGETS.md). Actual wire, storage and Rust correspondence remain open. |
-| S9 | Compare the JS ES module with the evaluator and Wasm. |
+| S9 | Implemented [JS ES modules](JS-TARGETS.md) for the scalar, row and page profiles. Compared the checked files and raw exports with the evaluator, IR and Wasm. |
 | S10 | Compare EVM bytecode with the same cases and check its gas and stack bounds. |
 | S11 | Build and test the small-field STARK, off-chain verifier and execution constraints. Study EVM verifier feasibility. Report quantum soundness and privacy separately. |
 | S12 | Exercise the formatter, JSON checks, Skill, TinyCC MCP server and token comparison. |

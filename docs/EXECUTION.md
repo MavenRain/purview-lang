@@ -32,6 +32,14 @@ error. The [finite correspondence](COMMANDS.md) covers a model of
 these calls. Relating it to the machine and proving execution with
 quantum soundness and privacy remain open.
 
+[S9](JS-TARGETS.md) binds the JS ES module to the same common IR
+and checks a local result before delivery. For a claim about JS,
+bind the exact target artifact, charges, input and output. Establish
+the relation to the scalar word pairs or resolved primitive machine
+and model the admission conditions. Local equality with the IR does
+not authenticate a remote run. A public module also exposes its IR.
+Hiding private program or witness data remains a separate obligation.
+
 ## Statement and relation
 
 Fix canonical, versioned encodings and a verification profile. Bind the

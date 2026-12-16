@@ -32,6 +32,7 @@ static void fail(int line, const char *expr) {
   exit(1);
 }
 #define CHECK(p) do { if (!(p)) fail(__LINE__,#p); } while (0)
+#include "../js/vectors.h"
 
 static void instantiate(void) {
   wasm_byte_vec_t bytes={module.len,(char *)module.bytes};
@@ -154,6 +155,7 @@ static void good(Kernel *k) {
                      input,size,target,sizeof target,&n));
   CHECK(n==len && !memcmp(target,want,len));
   external((int32_t)size,want,len);
+  vector_case(modules,input,size,want,len,NULL);
   answers++;
   if (entry->plan.result.kind==M_MAYBE && len==2) absences++;
 }
@@ -172,6 +174,7 @@ static void bad(Kernel *k, unsigned length, const char *why) {
   CHECK(orig.written==23 && common.written==23 && n==17);
   for (unsigned i=0;i<sizeof result;i++) CHECK(result[i]==0x14);
   external((int32_t)length,NULL,0);
+  vector_case(modules,input,length,NULL,0,why);
   refusals++;
 }
 
@@ -254,6 +257,7 @@ static void check_one(Kernel *env, const char *name) {
   for (unsigned i=0;i<entry->plan.count;i++)
     seen|=1u<<entry->plan.code[i].op;
   instantiate();
+  vector_entry(modules,env->file,name,&image);
   unsigned before=answers, errors=refusals, empty=absences;
   malformed(&k);
   if (size==64) {

@@ -8,6 +8,10 @@ outside them. These packets exercise the [finite verifier](VERIFICATION.md)
 and [command model](COMMANDS.md). A production proof codec, zstd
 adapter and persistent store are separate obligations.
 
+[S9 JS ES modules](JS-TARGETS.md) share these eleven selectors, IR,
+byte layouts and dynamic machine checks. The JS launcher has its own
+work and storage charges. This guide gives the Wasm contract first.
+
 ## Reading a packet
 
 All numbers denoted by `N` are unsigned 64-bit big-endian. A flag,

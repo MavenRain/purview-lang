@@ -19,7 +19,7 @@ delete-present|0|=ok 0|build/langc eval build/history.lang presenceEntry 1 0 1
 put-empty|0|=ok 1|build/langc eval build/history.lang presenceEntry 1 1 0
 put-present|0|=ok 1|build/langc eval build/history.lang presenceEntry 1 1 1
 wasm|0|0x0061736d01000000|build/langc build build/cells.lang invert
-no-js|1|REFUSE_TARGET|build/langc js build/cells.lang invert
+js|0|js-v1 entry=invert|build/langc js build/cells.lang invert
 no-evm|1|REFUSE_TARGET|build/langc evm build/history.lang presenceEntry
 ir|0|ir-v1 entry=presenceEntry|build/langc ir build/history.lang presenceEntry
 abi|0|wasm-v1 entry=presenceEntry|build/langc abi build/history.lang presenceEntry

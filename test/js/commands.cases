@@ -1,0 +1,35 @@
+limit|0|js-v1 entry=limit|build/langc js test/target/bounds.lang limit
+exact|0|js-v1 entry=lastWord|build/langc js test/target/bounds.lang lastWord
+presence|0|js-v1 entry=presenceEntry|build/langc js build/history.lang presenceEntry
+row|0|js-v1 entry=keccak256|build/langc js lib/d4/entries.lang keccak256
+page|0|js-v1 entry=completedCalls|build/langc js lib/d6/entries.lang completedCalls
+entry|1|REFUSE_ARGS|build/langc js test/kernel/entries.lang
+missing|1|REFUSE_ENTRY|build/langc js test/kernel/entries.lang absent
+out|1|REFUSE_ARGS|build/langc js test/kernel/entries.lang plus -o
+arg|1|REFUSE_ARGS|build/langc js test/kernel/entries.lang plus --other bad
+check|1|REFUSE_ARGS|build/langc check-js test/kernel/entries.lang plus
+extra|1|REFUSE_ARGS|build/langc check-js test/kernel/entries.lang plus missing extra
+run|1|REFUSE_ARGS|build/langc run-js test/kernel/entries.lang plus missing
+partial|1|REFUSE_ARGS|build/langc run-js test/kernel/entries.lang plus missing 0x --limits 0
+first-arg|1|REFUSE_ARGS|build/langc js test/target/bounds.lang firstWide
+first-step|1|REFUSE_STEPS|build/langc js test/target/bounds.lang firstOver
+path|1|REFUSE_TYPE|build/langc js test/target/bounds.lang endpoint
+path-use|1|REFUSE_DEMAND|build/langc js test/target/bounds.lang pathResult
+transport|1|REFUSE_DEMAND|build/langc js test/target/bounds.lang carried
+composition|1|REFUSE_DEMAND|build/langc js test/target/bounds.lang residual
+dead|1|REFUSE_DEMAND|build/langc js test/target/bounds.lang unselected
+higher|1|REFUSE_TYPE|build/langc js test/kernel/entries.lang higher
+pair|1|REFUSE_TYPE|build/langc js test/kernel/entries.lang pairOut
+open|1|REFUSE_TYPE|build/langc js test/kernel/entries.lang any
+index|1|REFUSE_INDEX|build/langc js test/kernel/entries.lang noInputs
+proof|1|REFUSE_TYPE|build/langc js test/kernel/entries.lang guarded
+tree|1|REFUSE_DEMAND|build/langc js build/cells.lang oneAdvance
+add|1|REFUSE_TRAP|build/langc js test/kernel/bad-add.lang sum
+partial-div|1|REFUSE_PARTIAL|build/langc js test/kernel/bad-div.lang unsafe
+bad-law|1|TYPE_REFL|build/langc js test/kernel/bad-refl.lang price
+dynamic-row|1|REFUSE_DEMAND|build/langc js test/s7/bad-selector.lang select
+compound-row|1|REFUSE_DEMAND|build/langc js test/s7/bad-body.lang extra
+dynamic-page|1|REFUSE_DEMAND|build/langc js test/s8/dynamic.lang choosePage
+recursion|1|REFUSE_REC|build/langc js test/check/rec.lang run
+import|1|PARSE_EXPECT|build/langc js probe/kit/import.lang run
+evm|1|REFUSE_TARGET|build/langc evm lib/d6/entries.lang completedCalls

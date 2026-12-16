@@ -5,6 +5,7 @@
 #endif
 #include <errno.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -404,9 +405,13 @@ static void page_files(void) {
   discard();
 }
 
+#include "../js/files.h"
+
 int main(int argc, char **argv) {
+  if (argc>1 && !strcmp(argv[1],"--input-type=module")) return fake_node();
+  int javascript=argc==3 && !strcmp(argv[2],"--js");
   int pages=argc==3 && !strcmp(argv[2],"--pages");
-  REQUIRE(argc==2 || pages || (argc==3 && !strcmp(argv[2],"--bytes")));
+  REQUIRE(argc==2 || pages || javascript || (argc==3 && !strcmp(argv[2],"--bytes")));
   langc=argv[1];
   const char *tmp=getenv("TMPDIR");
   char dir[1024];
@@ -414,6 +419,13 @@ int main(int argc, char **argv) {
   REQUIRE(mkdtemp(dir));
   snprintf(ir,sizeof ir,"%s/entry.pvi",dir);
   snprintf(wasm,sizeof wasm,"%s/entry.wasm",dir);
+  if (javascript) {
+    js_files(dir,argv[0]);
+    REQUIRE(!rmdir(dir));
+    printf("JS CLI: %u comparisons, %u syntax checks, %u successful calls, %u exact refusals\n",
+           comparisons,validated,calls-refused,refused);
+    return 0;
+  }
   if (pages) page_files();
   else if (argc==3) byte_files(dir);
   else {

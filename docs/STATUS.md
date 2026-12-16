@@ -1,6 +1,7 @@
 # purview-lang status
 
-S8 checks [finite verification](VERIFICATION.md), [completed commands
+S9 adds [JS ES modules](JS-TARGETS.md) for the same checked entries
+as Wasm. S8 checks [finite verification](VERIFICATION.md), [completed commands
 and correspondence](COMMANDS.md) and [page entries](PAGE-TARGETS.md).
 S7 checks [publication, roots and differences](ROOTS.md) and runs
 [bounded byte entries](BYTE-TARGETS.md). It builds on the S2 kernel,
@@ -17,6 +18,14 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
 [current commands](../README.md#try-purview-lang).
 
 ## What works
+
+- **S9 JS ES modules.** `js` writes a self-contained module.
+  `check-js` checks it against fresh source. `run-js` checks the
+  budget and input, compares a private Node result with the IR and
+  delivers the exact bytes. `make check-js` exercises 59 modules and
+  193,465 answers. The [JS contract](JS-TARGETS.md) distinguishes
+  the raw export, preflight and the admitted copy. The kernel,
+  `s8-v6` rules, program store and common IR formats are unchanged.
 
 - **Verified pages.** Check a point, a complete range or a change
   against a caller's mode and commitment. Keep an absent endpoint,
@@ -147,14 +156,15 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   process with the pinned SQLite build. A live file can have journals.
   Use `export` before copying it. [Limits and the replay argument](TRANSACTIONS.md)
   describe bounded refusal, the hand proof and its assumptions.
-- **Target limits.** Each executable uses one fixed page. Read the
+- **Target limits.** Each Wasm executable uses one fixed page. Read the
   [scalar obligations](TARGETS.md#certificate-and-caller-obligations)
   and the [row](BYTE-TARGETS.md#native-stack-and-host-contract)
   and [page](PAGE-TARGETS.md#stack-and-storage) obligations.
   The scalar body is straight-line. Both byte programs admit bounded
   loops and a checked acyclic graph of direct calls.
-  `js` and `evm` remain disabled with `REFUSE_TARGET` until their
-  checks pass in S9 and S10. `src/wasm.c` belongs only to the S1 kit,
+  JS requires the [separate host contract](JS-TARGETS.md#host-boundary-and-admission).
+  `evm` remains disabled with `REFUSE_TARGET` through S9.
+  `src/wasm.c` belongs only to the S1 kit,
   which still allows arithmetic traps.
 - **Scalar evaluator scope.** The S2 evaluator covers straight-line scalar
   entries only. Compound entry layouts, runtime loops/folds, closures and

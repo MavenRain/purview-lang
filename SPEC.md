@@ -36,8 +36,9 @@ and complete replacements and adds [bounded byte entries](docs/BYTE-TARGETS.md).
 [S8](docs/VERIFICATION.md) checks verified prefixes, [completed
 commands](docs/COMMANDS.md) and finite implementation laws, with
 [bounded page and trace entries](docs/PAGE-TARGETS.md).
-JS ES modules, EVM bytecode, execution proofs and
-authenticated stores remain open.
+[S9](docs/JS-TARGETS.md) implements the JS ES module for those same
+entries. EVM bytecode, execution proofs and authenticated stores
+remain open.
 
 ## 2. Programs
 
@@ -647,6 +648,12 @@ Refuse if even one dynamic allowance is missing. Historical
    self-contained module. Check representations and conversions,
    preallocate bounded buffers and avoid unbounded host recursion.
    Require enforceable host guarantees for allocation and exceptions.
+   S9 [checks the full ES module](docs/JS-TARGETS.md) against the
+   selected IR, including exact constants, resolved tables and target
+   charges. The launcher runs a private engine during preflight and
+   requires its complete answer to match the reference. Only the
+   bounded delivery of those bytes is admitted. A raw export or a
+   numeric allowance alone supplies no VM resource guarantee.
 3. **EVM bytecode.** Start with stateless entries over explicit input
    and output, no ambient storage or uncontrolled external calls.
    Pin a fork and check dispatch, calldata, stack, memory expansion,
@@ -732,9 +739,10 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   branches, storage and execution. S7 adds a restricted byte profile
   with separate caller conditions. S8 checks page and command entries
   with the same admission discipline. General recursion, productive reader
-  work and richer compound layouts remain open. JS ES module
-  (S9) and EVM bytecode with gas accounting (S10) remain disabled
-  with `REFUSE_TARGET`.
+  work and richer compound layouts remain open. S9 checks the JS
+  boundary and charges execution and delivery for the three profiles.
+  EVM bytecode with gas accounting (S10) remains disabled with
+  `REFUSE_TARGET`.
 - **O4, S4 to S8.** [Views and patches](docs/VIEWS.md) records the
   checked D1 and D2 laws, byte premises and finite observations.
   [D3](docs/CELLS.md#full-histories) now checks both directions of
