@@ -1,0 +1,5 @@
+def withoutWell : (decode : Decoder) -> (codec : Codec decode) ->
+  Path (Cell Account)
+    (forgetAccount decode (publishAccount decode codec keccak80
+      (some (account (cons 0 nil) nil keccak80))))
+    (some (account (cons 0 nil) nil keccak80)) := fun decode codec => refl

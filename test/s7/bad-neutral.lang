@@ -1,0 +1,2 @@
+def wrong : (x : List (Fin 256)) ->
+  Path (Option (List (Fin 256))) (byteRun 0 x) (byteRun 1 x) := fun x => refl

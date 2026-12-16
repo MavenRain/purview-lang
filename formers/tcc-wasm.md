@@ -3,17 +3,20 @@
 Paths are relative to the Purview root. [FORMERS.md](FORMERS.md)
 gives the host-neutral F1 to F15 laws.
 
-`build/langc` (`src/kernel/`, `kernel/prelude.lang`) is the
-Purview kernel and R1 scalar evaluator. It checks programs and evaluates
-certified straight-line scalar entries without traps. It refuses target
-emission (`build`, `js`, `evm`, `ir`, `abi` return `REFUSE_TARGET`)
-until S6, S9 and S10. The S1 Wasm sample kit remains isolated under
-`build/kit/build/langc` (`make kit`, `src/front/`, `src/wasm.c`) for
-baseline comparison only; that kit still permits arithmetic traps.
+`build/langc` includes the Purview kernel, R1 scalar evaluator,
+[S6 checked scalar Wasm target](../docs/TARGETS.md) and
+[S7 bounded byte target](../docs/BYTE-TARGETS.md). `ir` and `abi`
+describe the target certificates. `build` emits the module. `check-wasm`,
+`run-ir` and `run-wasm` validate and bind the artifacts to checked
+source. `js` and `evm` return `REFUSE_TARGET`. The S1 Wasm sample kit
+remains isolated under `build/kit/build/langc` (`make kit`, `src/front/`,
+`src/wasm.c`) for baseline comparison only. That kit still permits
+arithmetic traps.
 
-## Purview through S5
+## Purview through S7
 
-[Cells and histories](../docs/CELLS.md) describes the checked
+[Cells and histories](../docs/CELLS.md) and
+[publication, roots and changes](../docs/ROOTS.md) describe the checked
 Purview instances. The S2 matrix below records the earlier baseline.
 The S1 kit remains isolated.
 
@@ -24,6 +27,8 @@ The S1 kit remains isolated.
 | F7 | `unfoldDual` checks observations on any finite word. `driveLaw` checks both fuel outcomes. General execution bounds remain open. |
 | F8 and F15 | [S4](../docs/VIEWS.md) checks slices and mode-indexed operations. [S5 reflection](../lib/d3/reflection-h.lang) requires a witness at each key. |
 | Quotients | [Finite images](../lib/finite/) require coverage, representatives, inverse laws and respect. [D3](../lib/d3/) uses a separate local history quotient. |
+| Scalar execution | [S6](../src/target/) preserves bounds and indices, erases only checked fit evidence and layout information with no remaining computation, and refuses residual paths, transports and general readers. [Tests](../test/target/) compare `invert` and `presenceEntry` on all input bits. |
+| Byte operations, D4 and D5 | [S7](../docs/ROOTS.md) checks publication, erasure, roots, radix tries, differences, rebase and complete range replacement in [lib/d4](../lib/d4/) and [lib/d5](../lib/d5/), and executes 17 bounded `byteRun` selectors via [src/bytes](../src/bytes/) and [byte IR v2 / Wasm v1](../docs/BYTE-TARGETS.md). |
 
 ## S2 Purview kernel (build/langc)
 
@@ -34,28 +39,29 @@ former in `src/kernel/`. SCALAR entries also certify and run through
 
 | ID | Former or S2 extension | S2 kernel status | Where | Evidence |
 |---|---|---|---|---|
-| F1 | Product (`Prod`, `pair`, `first`, `second`) | CHECKED with eta and projection fallback; refused at scalar entry | `src/kernel/check.c:364,743,752,764`, `src/kernel/eval.c:243,423` | `test/kernel/{foundations,elab,eta-cong}.lang`, `test/kernel/refuse.cases` |
-| F2 | Coproduct (`Sum`, `inl`, `inr`, `either`) | CHECKED with branch-domain fallback and typed congruence; refused at scalar entry | `src/kernel/check.c:404,743,775,791`, `src/kernel/eval.c:251,469` | `test/kernel/{foundations,elab,eta-cong}.lang`, `test/kernel/elab.cases` |
-| F3 | Option (`Option`, `none`, `some`, `option`) | CHECKED; `Option Nat` output is SCALAR | `src/kernel/check.c:404,743,775,791`, `src/kernel/profile.c:24`, `src/kernel/machine.c:11` | `test/kernel/{foundations,words,entries,eta-cong}.lang`, `test/kernel/{run,codec}.cases` |
-| F4 | List (`List`, `nil`, `cons`, `listInd`) | CHECKED with dependent elimination (`listInd`); refused at scalar entry | `src/kernel/check.c:669,735,743`, `src/kernel/eval.c:224,521` | `test/kernel/{view,eta-cong}.lang`, `test/kernel/view.cases` |
+| F1 | Product (`Prod`, `pair`, `first`, `second`) | CHECKED with eta and projection fallback; refused at scalar entry | `src/kernel/check.c` (`projected`, `operation`), `src/kernel/eval.c` (`step`, `compare`) | `test/kernel/{foundations,elab,eta-cong}.lang`, `test/kernel/refuse.cases` |
+| F2 | Coproduct (`Sum`, `inl`, `inr`, `either`) | CHECKED with branch-domain fallback and typed congruence; refused at scalar entry | `src/kernel/check.c` (`split`, `operation`), `src/kernel/eval.c` (`step`, `compare`) | `test/kernel/{foundations,elab,eta-cong}.lang`, `test/kernel/elab.cases` |
+| F3 | Option (`Option`, `none`, `some`, `option`) | CHECKED; `Option Nat` output is SCALAR | `src/kernel/check.c` (`split`, `operation`), `src/kernel/profile.c` (`scalar`), `src/kernel/machine.c` (`width`) | `test/kernel/{foundations,words,entries,eta-cong}.lang`, `test/kernel/{run,codec}.cases` |
+| F4 | List (`List`, `nil`, `cons`, `listInd`) | CHECKED with dependent elimination (`listInd`); refused at scalar entry | `src/kernel/check.c` (`list_ind`, `operation`), `src/kernel/eval.c` (`step`, `compare`) | `test/kernel/{view,eta-cong}.lang`, `test/kernel/view.cases` |
 | F5 | Monad `pure/map/bind` | OPEN for S4/S5 (S2 provides core types and eliminators; cell monads and duals belong to S5) | `SPEC.md#4-structures` | S1 comparison kit only (`make kit`) |
-| F6 | Algebra `fold` | PARTIAL: structural `listInd` and fixed HIT eliminators CHECKED; general cell folds belong to S5 | `src/kernel/check.c:669`, `src/kernel/hit.c:64` | `test/kernel/{view,coeq,prop,set}.lang` |
+| F6 | Algebra `fold` | PARTIAL: structural `listInd` and fixed HIT eliminators CHECKED; general cell folds belong to S5 | `src/kernel/check.c` (`list_ind`), `src/kernel/hit.c` (`hit`) | `test/kernel/{view,coeq,prop,set}.lang` |
 | F7 | Algebra `unfold` | OPEN for S5 (requires checked productivity and demand bounds) | `SPEC.md#4-structures` | `test/kernel/bad-demand.lang` refused |
 | F8 | Filter | OPEN for S4 (definable over `listInd`; D1 slices belong to S4) | `SPEC.md#6-core-operations` | S1 comparison kit only (`make kit`) |
-| F9 | Non-dependent Pi | CHECKED with eta; first-order scalar entries are SCALAR; higher-order entries refused | `src/kernel/check.c:207,239`, `src/kernel/profile.c:100` | `test/kernel/{foundations,entries,eta-cong}.lang`, `test/kernel/refuse.cases` |
-| F10 | Dependent Pi | CHECKED over guest types, `I` and `D n` (one directed block); dependent scalar entry layout refused | `src/kernel/check.c:207,239`, `src/kernel/core.c:257,300`, `src/kernel/profile.c:103` | `test/kernel/{mixed,substitute,view,action,entries}.lang` |
-| F11 | Sigma | CHECKED with `pack`, `witness`, `payload` and eta | `src/kernel/check.c:239,752,764`, `src/kernel/eval.c:243,423` | `test/kernel/{foundations,eta-type,view,univalence}.lang` |
-| F12, F13 | Computational `Path` and `PathP` (replaces kit `Eq`) | CHECKED over Dedekind `I`, `/\`, `\/`, `@`, `refl`, `hcomp`/`hcompBack`, `transp`/`transpBack`; no interval reversal | `src/kernel/dim.c:155`, `src/kernel/check.c:307,567`, `src/kernel/kan.c:168,181,185` | `test/kernel/{paths,kan,twisted,view,action}.lang`, `test/kernel/kan.cases` |
-| F14 | Universes | CHECKED: noncumulative `Type 0` and `Type 1`, plus internal top (`2`) and external (`3`) classifiers; no `Type 2` term | `src/kernel/check.c:54,857,887`, `src/kernel/core.c:53` | `test/kernel/{universe-infer,univalence,univalence1}.lang`, `test/kernel/inference.cases` |
-| F15 | Indexed families | PARTIAL: guest `family` refused (`REFUSE_DATA`); checked builtins `Fin`, `Map`, `NonZero`, `AddFits`, `MulFits`; mode families start in S4 | `src/kernel/check.c:434,905`, `src/kernel/eval.c:198` | `test/kernel/{words,view,kan}.cases`, `probe/kit/families.lang` |
-| S2-Dir | Directed twisted cubes (`D 0..6`, `dmap`, `vertex`, `dtable`, `d0`, `d1`) | CHECKED by dimension-preserving graph maps; separate from `I`; no reversal, swap, diagonal or bad projection | `src/kernel/dim.c:15,176,194`, `src/kernel/check.c:150,473` | `test/kernel/maps.c`, `test/kernel/{mixed,twisted,substitute,glue}.lang`, `test/kernel/{maps,thinning}.cases` |
-| S2-Glue | `Equiv`, `Glue`, `via`, `glue`, `unglue`, `ua`, `along`, `uaBeta` | CHECKED at levels 0 and 1; `ua`, `along`, `uaBeta` are checked prelude definitions, not axioms | `src/kernel/check.c:690`, `src/kernel/kan.c:135,147,168`, `kernel/prelude.lang` | `test/kernel/{glue,ua,univalence,univalence1,action}.lang`, `test/kernel/{glue,univalence,d3}.cases` |
-| S2-HIT | Fixed HITs (`Coeq`, `Trunc`, `SetTrunc`) | CHECKED with dependent motives, boundary coherence and local truncation only; finite quotient former belongs to S5 | `src/kernel/hit.c:64,119,158` | `test/kernel/{coeq,prop,set}.lang`, `test/kernel/{coeq,prop,set}.cases` |
-| S2-R1 | Bounded total arithmetic and scalar machine | CHECKED and SCALAR: `natAdd`/`natMul` require `AddFits`/`MulFits`; `checkedAdd`/`Mul`/`Div`/`Mod` total; `natDiv`/`natMod` refused | `src/kernel/check.c:434`, `src/kernel/profile.c:13`, `src/kernel/machine.c:73,150` | `test/kernel/machine.c`, `test/kernel/{words,entries}.lang`, `test/kernel/{words,run,codec,refuse}.cases` |
+| F9 | Non-dependent Pi | CHECKED with eta; first-order scalar entries are SCALAR; higher-order entries refused | `src/kernel/check.c` (`lambda`, `product_type`), `src/kernel/profile.c` (`translate`) | `test/kernel/{foundations,entries,eta-cong}.lang`, `test/kernel/refuse.cases` |
+| F10 | Dependent Pi | CHECKED over guest types, `I` and `D n` (one directed block); dependent scalar entry layout refused | `src/kernel/check.c` (`lambda`, `product_type`), `src/kernel/core.c` (`enter_independent`, `independent_block`), `src/kernel/profile.c` (`translate`) | `test/kernel/{mixed,substitute,view,action,entries}.lang` |
+| F11 | Sigma | CHECKED with `pack`, `witness`, `payload` and eta | `src/kernel/check.c` (`product_type`, `operation`), `src/kernel/eval.c` (`step`, `compare`) | `test/kernel/{foundations,eta-type,view,univalence}.lang` |
+| F12, F13 | Computational `Path` and `PathP` (replaces kit `Eq`) | CHECKED over Dedekind `I`, `/\`, `\/`, `@`, `refl`, `hcomp`/`hcompBack`, `transp`/`transpBack`; no interval reversal | `src/kernel/dim.c` (`path_face`), `src/kernel/check.c` (`path_op`, `kan`), `src/kernel/kan.c` (`kan_step`) | `test/kernel/{paths,kan,twisted,view,action}.lang`, `test/kernel/kan.cases` |
+| F14 | Universes | CHECKED: noncumulative `Type 0` and `Type 1`, plus internal top (`2`) and external (`3`) classifiers; no `Type 2` term | `src/kernel/check.c` (`fibrant`, `elaborate`, `typed_mode`), `src/kernel/core.c` (`universe`) | `test/kernel/{universe-infer,univalence,univalence1}.lang`, `test/kernel/inference.cases` |
+| F15 | Indexed families | PARTIAL: guest `family` refused (`REFUSE_DATA`); checked builtins `Fin`, `Map`, `NonZero`, `AddFits`, `MulFits`; mode families start in S4 | `src/kernel/check.c` (`word`, `check_declaration`), `src/kernel/eval.c` (`step`) | `test/kernel/{words,view,kan}.cases`, `probe/kit/families.lang` |
+| S2-Dir | Directed twisted cubes (`D 0..6`, `dmap`, `vertex`, `dtable`, `d0`, `d1`) | CHECKED by dimension-preserving graph maps; separate from `I`; no reversal, swap, diagonal or bad projection | `src/kernel/dim.c` (`dir_valid`, `pull_dir`, `cover_pull`), `src/kernel/check.c` (`direction`, `face_term`) | `test/kernel/maps.c`, `test/kernel/{mixed,twisted,substitute,glue}.lang`, `test/kernel/{maps,thinning}.cases` |
+| S2-Glue | `Equiv`, `Glue`, `via`, `glue`, `unglue`, `ua`, `along`, `uaBeta` | CHECKED at levels 0 and 1; `ua`, `along`, `uaBeta` are checked prelude definitions, not axioms | `src/kernel/check.c` (`operation`), `src/kernel/kan.c` (`equiv_type`, `glue_equal`, `kan_step`), `kernel/prelude.lang` | `test/kernel/{glue,ua,univalence,univalence1,action}.lang`, `test/kernel/{glue,univalence,d3}.cases` |
+| S2-HIT | Fixed HITs (`Coeq`, `Trunc`, `SetTrunc`) | CHECKED with dependent motives, boundary coherence and local truncation only; finite quotient former belongs to S5 | `src/kernel/hit.c` (`hit`, `hit_step`, `hit_equal`) | `test/kernel/{coeq,prop,set}.lang`, `test/kernel/{coeq,prop,set}.cases` |
+| S2-R1 | Bounded total arithmetic and scalar machine | CHECKED and SCALAR: `natAdd`/`natMul` require `AddFits`/`MulFits`; `checkedAdd`/`Mul`/`Div`/`Mod` total; `natDiv`/`natMod` refused | `src/kernel/check.c` (`word`), `src/kernel/profile.c` (`scalar`), `src/kernel/machine.c` (`inspect_plan`, `machine_run`) | `test/kernel/machine.c`, `test/kernel/{words,entries}.lang`, `test/kernel/{words,run,codec,refuse}.cases` |
 
-Guest refusal rules in `src/kernel/check.c:898-929`: `REFUSE_DATA`
-(`family`), `REFUSE_AXIOM` (`axiom`), `REFUSE_REC` (`def rec`, self
-and forward references) and `REFUSE_NAME` (duplicate or builtin names).
+Guest refusal rules in `src/kernel/check.c` (`fresh_name`, `spine`,
+`check_declaration`, `program`): `REFUSE_DATA` (`family`),
+`REFUSE_AXIOM` (`axiom`), `REFUSE_REC` (`def rec`, self and forward
+references) and `REFUSE_NAME` (duplicate or builtin names).
 
 ## S1 comparison kit (build/kit/build/langc)
 

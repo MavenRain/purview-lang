@@ -1,0 +1,21 @@
+-- Keep the map opaque while checking the two faces. In particular,
+-- do not normalize the full mathematical enumeration to compare them.
+def mapRoot : (h : Mode) -> (f : State_h h -> Root h) -> (m n : State_h h) ->
+  Path (State_h h) m n -> Path (Root h) (f m) (f n) :=
+  fun h f m n p (i : I) => f (p @ i)
+
+-- The domain witnesses restrict both endpoints. The total extension
+-- used along the path supplies no interpretation of an incomplete view.
+def rootCong : (decode : Decoder) -> (codec : Codec decode) ->
+  (store : StorageRoot) -> (fold : Folds) -> (h : Mode) ->
+  (m n : State_h h) -> (dm : RootDomain h m) -> (dn : RootDomain h n) ->
+  Path (State_h h) m n -> Path (Root h)
+    (root_h decode codec store fold h m dm) (root_h decode codec store fold h n dn) :=
+  fun decode codec store fold h m n dm dn =>
+    mapRoot h (fun x => rootOfRows fold h
+      (iter_h decode h (publish decode codec store h x))) m n
+
+def emptyRoots : (fold : Folds) ->
+  Path (Prod (Root MerkleDB) (Root Ethereum))
+    (pair (rootOfRows fold MerkleDB nil) (rootOfRows fold Ethereum nil))
+    (pair none (some (tagged Ethereum keccak80))) := fun fold => refl

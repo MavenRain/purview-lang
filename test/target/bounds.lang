@@ -1,0 +1,62 @@
+-- Each reference to a closed scalar expands, including both sides.
+def price := 19
+def plusProof : AddFits price 23 := fits
+def withEvidence := natAdd price 23 plusProof
+def level1 := natSub price price
+def level2 := natSub level1 level1
+def level3 := natSub level2 level2
+def level4 := natSub level3 level3
+def level5 := natSub level4 level4
+def level6 := natSub level5 level5
+def level7 := natSub level6 level6
+def limit : Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Option Nat :=
+  fun a b c d e f g h => some level7
+def firstOver := natSub level7 0
+def wide : Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Option Nat :=
+  fun a b c d e f g h =>
+    flagIf (natLe (natSub a b) (natSub c d))
+      (checkedMul e f) (checkedMod g h)
+def firstWide := fun (a b c d e f g h : Nat) (i : Flag) => flagIf i a h
+def mix : Fin 1 -> Unit -> Flag -> Fin 18446744073709551615 -> Nat :=
+  fun firstIndex marker pick lastIndex =>
+    flagIf pick (finValue lastIndex) (finValue firstIndex)
+def noneNat : Option Nat := none
+def yes := flagYes
+def no := flagNo
+def star := unit
+def lastWord := 18446744073709551615
+def endpoint : Path Nat price 19 := refl
+def pathResult := endpoint @ i1
+def carried : Nat -> Nat := fun x => transp (fun i => Nat) bot x
+def residual : Nat := hcomp Nat emptySys 42
+def unselected : Flag -> Nat := fun b => flagIf flagYes withEvidence residual
+def observations : Path (Prod (Option Nat) (Prod Nat (Prod Nat Nat)))
+  (pair (limit 1 2 3 4 5 6 7 8)
+    (pair firstOver (pair pathResult (carried withEvidence))))
+  (pair (some 0) (pair 0 (pair 19 42))) := refl
+def choices : Path (Prod (Option Nat) (Prod (Option Nat) (Option Nat)))
+  (pair (wide 1 2 3 4 lastWord 1 5 0)
+    (pair (wide 2 1 3 4 lastWord 0 5 0)
+      (wide 2 1 3 4 lastWord 0 5 3)))
+  (pair (some lastWord) (pair none (some 2))) := refl
+-- Encoding a word as a signed Wasm immediate must keep every bit.
+def wordBits : Flag -> Flag -> Flag -> Nat :=
+  fun high sign next =>
+    flagIf high
+      (flagIf sign (flagIf next 9223372036854775808 9223372036854775807)
+                   (flagIf next 4611686018427387904 4611686018427387903))
+      (flagIf sign (flagIf next 18446744073709551552 18446744073709551551)
+                   (flagIf next 64 63))
+def immediateCases : Path
+  (Prod (Prod (Prod Nat Nat) (Prod Nat Nat)) (Prod (Prod Nat Nat) (Prod Nat Nat)))
+  (pair
+    (pair
+      (pair (wordBits flagNo flagNo flagNo) (wordBits flagNo flagNo flagYes))
+      (pair (wordBits flagNo flagYes flagNo) (wordBits flagNo flagYes flagYes)))
+    (pair
+      (pair (wordBits flagYes flagNo flagNo) (wordBits flagYes flagNo flagYes))
+      (pair (wordBits flagYes flagYes flagNo) (wordBits flagYes flagYes flagYes))))
+  (pair
+    (pair (pair 63 64) (pair 18446744073709551551 18446744073709551552))
+    (pair (pair 4611686018427387903 4611686018427387904)
+          (pair 9223372036854775807 9223372036854775808))) := refl

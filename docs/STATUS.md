@@ -1,17 +1,42 @@
 # purview-lang status
 
-S5 adds [cells, histories and finite observations](CELLS.md) to the
-S2 kernel, [S3 program database](TRANSACTIONS.md) and
-[S4 views and patches](VIEWS.md). The checked prelude
+S7 checks [publication, roots and differences](ROOTS.md) and runs
+[bounded byte entries](BYTE-TARGETS.md). It builds on the S2 kernel,
+[S3 program database](TRANSACTIONS.md), [S4 views and patches](VIEWS.md),
+[S5 cells, histories and finite observations](CELLS.md) and
+[S6 scalar IR and checked Wasm](TARGETS.md). The checked prelude
 (`kernel/prelude.lang`) has 11 definitions. Load the library explicitly.
 For example, run `make build build/history.lang` followed by
 `build/langc check build/history.lang`. Use separate fresh databases
-for `views`, `cells`, `history` and `indexed`.
+for `views`, `cells`, `history`, `indexed`, `roots` and `trie`.
+The last two load `build/roots.lang` and `build/s7/radix.lang`.
 The S1 sample kit remains available unchanged under `build/kit/build/langc`
 (`make kit`) as a separate comparison baseline. Start with the
 [current commands](../README.md#try-purview-lang).
 
 ## What works
+
+- **Publication.** Logical Ethereum accounts omit their storage root.
+  The executable validates canonical RLP, derives the missing field
+  from slot suffixes and computes account and MerkleDB commitments.
+  The library checks forgetting, idempotence and root congruence
+  under [explicit hypotheses](ROOTS.md#logical-cells-and-rows).
+- **Differences.** Both modes have pointwise reconstruction, minimality,
+  rebase and complete range replacement. The laws distinguish a
+  redundant put from a real change and a missing change from a
+  missing pair. Page convergence assumes agreement with one target.
+- **Byte entries.** `make check-s7` exercises all 17 selectors, including
+  SHA-256, Keccak-256 and the row computations. The TinyCC compiler
+  binds the fixed-selector operation to one byte instruction and a
+  pinned, decoded Wasm program. The checked launcher preflights that
+  program on the exact input and compares the entire reply.
+
+- **Checked Wasm (`src/target/`).** `ir` and `abi` show the checked
+  identity, layout and budget at the two stages. `build` emits one
+  import-free Wasm module. `check-wasm` validates it against fresh
+  source. `run-ir` and `run-wasm` check resources and return the same
+  canonical answers as `eval-hex`. `make check-target` includes
+  independent validation and execution with WABT and Wasmtime.
 
 - **Cells and duals.** The kernel checks `Free`, `leaf`, `fork`
   and `freeInd`. The library checks dependent signatures with
@@ -48,8 +73,8 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   Parsing a typed key's bytes recovers it. Account observations erase
   the supplied root. Slot observations retain their payload.
 - **Dependent cases.** `caseInd` checks dependent branches for
-  `Flag`, `Option` and `Sum`. The current `s5-v4` rules refuse S3
-  and S4 stores with `DB_VERSION`. Keep the originals intact and
+  `Flag`, `Option` and `Sum`. The current `s7-v5` rules refuse all
+  earlier stores with `DB_VERSION`. Keep the originals intact and
   recheck source in a fresh store.
 
 - **Checked programs (`src/db/`).** `add` and `update` publish immutable
@@ -83,8 +108,7 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   instructions, 1 frame, scalar `Nat`/`Flag`/`Unit`/`Fin N` inputs and
   optional `Option Nat` output), run an independent range and plan check,
   validate canonical encodings before entry, and refuse uncertified
-  constructs, traps and unsupported targets (`build`, `js`, `evm`, `ir`,
-  `abi`).
+  constructs and arithmetic that could trap.
 - **S3 conversion evidence (`src/kernel/evidence.c`).** Captures in-memory
   elaborated trees, raw unreduced conversion premises, local scopes, face
   restrictions, unfolded references with old values, speculative fallbacks
@@ -102,17 +126,21 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   process with the pinned SQLite build. A live file can have journals.
   Use `export` before copying it. [Limits and the replay argument](TRANSACTIONS.md)
   describe bounded refusal, the hand proof and its assumptions.
-- **No enabled compilation targets in S5.** `build/langc` refuses Wasm,
-  JS and EVM emission (`REFUSE_TARGET`). Wasm emission in `src/wasm.c`
-  belongs only to the S1 comparison kit (`make kit`), which still allows
-  arithmetic traps. Checked Wasm lowering with its launcher belongs to S6,
-  JS ES module to S9, and EVM bytecode to S10.
+- **Target limits.** Each executable uses one fixed page. Read the
+  [scalar obligations](TARGETS.md#certificate-and-caller-obligations)
+  and [byte obligations](BYTE-TARGETS.md#native-stack-and-host-contract).
+  The scalar body is straight-line. The byte program admits bounded
+  loops and a checked acyclic graph of direct calls.
+  `js` and `evm` remain disabled with `REFUSE_TARGET` until their
+  checks pass in S9 and S10. `src/wasm.c` belongs only to the S1 kit,
+  which still allows arithmetic traps.
 - **Scalar evaluator scope.** The S2 evaluator covers straight-line scalar
   entries only. Compound entry layouts, runtime loops/folds, closures and
   residual Kan, HIT or free induction expressions are refused before
   execution. A word budget alone does not bound the work of an
   arbitrary label function. `invert` and `presenceEntry` have scalar
-  certificates. `oneAdvance` gets `REFUSE_DEMAND`.
+  certificates and checked Wasm implementations. `oneAdvance` gets
+  `REFUSE_DEMAND`.
 - **Loader vs caller preconditions.** In C (`machine_run`), the caller
   must supply valid, disjoint, aligned buffers matching the reported byte
   capacity, step budget and frame count. In the CLI (`eval`, `eval-hex`),
@@ -120,8 +148,11 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   hex input, bad tags and out-of-range `Fin` indices before execution.
 - **Model limits.** The mathematical traversal is too large to run.
   S4 gives no physical traversal or storage correspondence proof.
-  Account decoding is a parameter. Publication, storage roots and
-  authenticated transitions remain in S7 and S8.
+  Account decoding is a parameter in the proofs. S7 includes a
+  concrete decoder and finite comparisons. It assumes a complete
+  state when computing a full root. Equivalence of the bounded code
+  and mathematical folds remains a hand argument with finite checks.
+  Authentication, held snapshots and commit transitions remain in S8.
 - **Open slices and proof gaps.** S5 covers the stated container scheme.
   There is no arbitrary recursive HIT declaration or general
   productivity inference. Full `Hist` can be infinite. Finite views

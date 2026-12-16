@@ -1,0 +1,15 @@
+-- Specialize the shared theorem at the actual indexed value family.
+def reconstruct_h : ByteRefl -> ByteReflect ->
+  (h : Mode) -> (b t : State_h h) ->
+  Path (State_h h) (apply_h h (delta_h h b t) b) t :=
+  fun ref sound h => reconstruct (K_h h) (V_h h) (decisions_h ref sound h)
+
+def changedRows : ByteRefl -> ByteReflect ->
+  (decode : Decoder) -> (codec : Codec decode) -> (store : StorageRoot) ->
+  (h : Mode) -> (b t : State_h h) ->
+  Path (State Bytes)
+    (apply Bytes (publishedDelta decode codec store h b t)
+      (publishedView decode codec store h b)) (publishedView decode codec store h t) :=
+  fun ref sound decode codec store h b t =>
+    reconstruct K (fun k => Bytes) (fun k => byteCells ref sound)
+      (publishedView decode codec store h b) (publishedView decode codec store h t)

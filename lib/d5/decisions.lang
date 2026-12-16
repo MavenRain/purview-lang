@@ -1,0 +1,59 @@
+-- Construct the decisions, including both option branches and the
+-- proofs carried by digest and slot bytes.
+def compareCell : (A : Type 0) -> (A -> A -> Flag) -> Cell A -> Cell A -> Flag :=
+  fun A eq x y => option (option flagYes (fun b => flagNo) y)
+    (fun a => option flagNo (eq a) y) x
+def reflectNone : (A : Type 0) -> (y : Cell A) ->
+  Yes (option flagYes (fun b => flagNo) y) -> Path (Cell A) none y :=
+  fun A y => caseInd (Cell A) (fun c => Yes (option flagYes (fun b => flagNo) c) ->
+    Path (Cell A) none c) (fun eq => refl)
+    (fun b => impossible (Path (Cell A) none (some b))) y
+def reflectSome : (A : Type 0) -> (eq : A -> A -> Flag) -> Decides A eq ->
+  (a : A) -> (y : Cell A) -> Yes (option flagNo (eq a) y) -> Path (Cell A) (some a) y :=
+  fun A eq d a y => caseInd (Cell A)
+    (fun c => Yes (option flagNo (eq a) c) -> Path (Cell A) (some a) c)
+    (impossible (Path (Cell A) (some a) none))
+    (fun b e (i : I) => some (second d a b e @ i)) y
+def decideCell : (A : Type 0) -> (eq : A -> A -> Flag) -> Decides A eq ->
+  Decides (Cell A) (compareCell A eq) :=
+  fun A eq d => pair
+    (fun x => caseInd (Cell A) (fun c => Yes (compareCell A eq c c)) refl (first d) x)
+    (fun x => caseInd (Cell A) (fun c => (y : Cell A) ->
+      Yes (compareCell A eq c y) -> Path (Cell A) c y)
+      (reflectNone A) (reflectSome A eq d) x)
+
+def compareProd : (A B : Type 0) -> (A -> A -> Flag) -> (B -> B -> Flag) ->
+  Prod A B -> Prod A B -> Flag :=
+  fun A B p q x y => flagIf (p (first x) (first y)) (q (second x) (second y)) flagNo
+def decideProd : (A B : Type 0) -> (p : A -> A -> Flag) -> (q : B -> B -> Flag) ->
+  Decides A p -> Decides B q -> Decides (Prod A B) (compareProd A B p q) :=
+  fun A B p q a b => pair
+    (fun x (i : I) => flagIf (first a (first x) @ i) (first b (second x) @ i) flagNo)
+    (fun x y e (i : I) => pair
+      (second a (first x) (first y)
+        (first (bothYes (p (first x) (first y)) (q (second x) (second y)) e)) @ i)
+      (second b (second x) (second y)
+        (second (bothYes (p (first x) (first y)) (q (second x) (second y)) e)) @ i))
+
+def CheckedBytes : (Bytes -> Flag) -> Type 0 := fun p => Sigma (xs : Bytes) (Yes (p xs))
+def checkedEqual : (p : Bytes -> Flag) -> CheckedBytes p -> CheckedBytes p -> Flag :=
+  fun p x y => bytesEq (witness x) (witness y)
+def recoverBytes : (p : Bytes -> Flag) -> CheckedBytes p -> Bytes -> CheckedBytes p :=
+  fun p fallback xs => option fallback (fun x => x) (refine Bytes p xs)
+def recoverChecked : (p : Bytes -> Flag) -> (fallback x : CheckedBytes p) ->
+  Path (CheckedBytes p) (recoverBytes p fallback (witness x)) x :=
+  fun p fallback x (i : I) => option fallback (fun z => z)
+    (chosen (CheckedBytes p) (p (witness x)) (fun e => pack (witness x) e) (payload x) @ i)
+def decideChecked : (p : Bytes -> Flag) -> Decides Bytes bytesEq ->
+  Decides (CheckedBytes p) (checkedEqual p) :=
+  fun p d => pair (fun x => first d (witness x))
+    (fun x y e => chain (CheckedBytes p) x (recoverBytes p x (witness y)) y
+      (chain (CheckedBytes p) x (recoverBytes p x (witness x)) (recoverBytes p x (witness y))
+        (backwards (CheckedBytes p) (recoverBytes p x (witness x)) x (recoverChecked p x x))
+        (fun i => recoverBytes p x (second d (witness x) (witness y) e @ i)))
+      (recoverChecked p x y))
+def decideBytes : ByteRefl -> ByteReflect -> Decides Bytes bytesEq :=
+  fun ref sound => pair (fun x i => first (equalPrefix ref x @ i)) (bytesReflect sound)
+def byteCells : ByteRefl -> ByteReflect -> Equality (Cell Bytes) :=
+  fun ref sound => pack (compareCell Bytes bytesEq)
+    (decideCell Bytes bytesEq (decideBytes ref sound))

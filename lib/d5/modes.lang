@@ -1,0 +1,38 @@
+def compareAccount : Account -> Account -> Flag :=
+  compareProd Bytes (Prod Bytes Digest) bytesEq
+    (compareProd Bytes Digest bytesEq (checkedEqual is32))
+def compareEth : (k : EthKey) -> EthValue k -> EthValue k -> Flag :=
+  fun k => caseInd EthKey (fun x => EthValue x -> EthValue x -> Flag)
+    (fun a => compareAccount) (fun w => checkedEqual nonempty) k
+def compareValue : (h : Mode) -> (k : K_h h) -> V_h h k -> V_h h k -> Flag :=
+  fun h => caseInd Mode (fun t => (k : K_h t) -> V_h t k -> V_h t k -> Flag)
+    (fun k => bytesEq) compareEth h
+
+def decideEth : Decides Bytes bytesEq -> (k : EthKey) ->
+  Decides (EthValue k) (compareEth k) :=
+  fun d k => caseInd EthKey (fun x => Decides (EthValue x) (compareEth x))
+    (fun a => decideProd Bytes (Prod Bytes Digest) bytesEq
+      (compareProd Bytes Digest bytesEq (checkedEqual is32)) d
+      (decideProd Bytes Digest bytesEq (checkedEqual is32) d (decideChecked is32 d)))
+    (fun w => decideChecked nonempty d) k
+def decideValue : Decides Bytes bytesEq -> (h : Mode) -> (k : K_h h) ->
+  Decides (V_h h k) (compareValue h k) :=
+  fun d h => caseInd Mode (fun t => (k : K_h t) -> Decides (V_h t k) (compareValue t k))
+    (fun k => d) (decideEth d) h
+def decisions_h : ByteRefl -> ByteReflect -> (h : Mode) -> Decisions (K_h h) (V_h h) :=
+  fun ref sound h k => pack (compareCell (V_h h k) (compareValue h k))
+    (decideCell (V_h h k) (compareValue h k) (decideValue (decideBytes ref sound) h k))
+
+-- Compute with the tests. The byte premises only enter the proofs.
+def delta_h : (h : Mode) -> State_h h -> State_h h -> Patch_h h :=
+  fun h b t k => effective (V_h h k)
+    (compareCell (V_h h k) (compareValue h k) (b k) (t k)) (t k)
+def rebase_h : (h : Mode) -> State_h h -> State_h h -> State_h h -> State_h h :=
+  fun h b t => apply_h h (delta_h h b t)
+def publishedView : (decode : Decoder) -> Codec decode -> StorageRoot ->
+  (h : Mode) -> State_h h -> State Bytes :=
+  fun decode codec store h m => rawView decode h (publish decode codec store h m)
+def publishedDelta : (decode : Decoder) -> Codec decode -> StorageRoot ->
+  (h : Mode) -> State_h h -> State_h h -> Patch Bytes :=
+  fun decode codec store h b t =>
+    delta_h MerkleDB (publishedView decode codec store h b) (publishedView decode codec store h t)

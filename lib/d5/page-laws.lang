@@ -1,0 +1,85 @@
+-- Interpret published bytes at a typed key. The key correspondence
+-- and the local agreement at this key are both explicit.
+def readBack : (decode : Decoder) -> (codec : Codec decode) -> (store : StorageRoot) ->
+  (h : Mode) -> (m : State_h h) -> Well h m -> (k : K_h h) -> (u : K) ->
+  Path Bytes (witness u) (keyBytes h k) ->
+  Path (Cell (V_h h k))
+    (readLogical decode h k (publishedView decode codec store h m u)) (m k) :=
+  fun decode codec store h m good k u keyMatch =>
+    readThrough decode h k u keyMatch (publish decode codec store h m)
+      (m k) (at_h h (forget decode h (publish decode codec store h m)) m
+        (erasePublish decode codec store h m good) k)
+
+def publishedPage : ByteRefl -> ByteReflect ->
+  (decode : Decoder) -> (codec : Codec decode) -> (store : StorageRoot) ->
+  (h : Mode) -> (b t c : State_h h) -> Well h b -> Well h t ->
+  (r : K_h h -> Flag) -> Agree (K_h h) (V_h h) r c b ->
+  (k : K_h h) -> (u : K) -> Path Bytes (witness u) (keyBytes h k) ->
+  Path (Cell (V_h h k))
+    (act (V_h h k) (flagIf (r k)
+      (interpretEdit (V_h h k) (readLogical decode h k)
+        (publishedDelta decode codec store h b t u)) (keep (V_h h k))) (c k))
+    (cut (K_h h) (V_h h) r c t k) :=
+  fun ref sound decode codec store h b t c wb wt r agree k u keyMatch =>
+    maskAt (V_h h k) (r k)
+      (interpretEdit (V_h h k) (readLogical decode h k)
+        (publishedDelta decode codec store h b t u)) (b k) (t k) (c k) (agree k)
+      (transferEdit (V_h h k) (readLogical decode h k)
+        (publishedDelta decode codec store h b t u)
+        (publishedView decode codec store h b u) (publishedView decode codec store h t u)
+        (b k) (t k) (readBack decode codec store h b wb k u keyMatch)
+        (readBack decode codec store h t wt k u keyMatch)
+        (fun i => (changedRows ref sound decode codec store h b t @ i) u))
+
+-- Prefix both a word and its bound by blocks of equal length.
+def fitsBlock : (ys zs : Bytes) -> Yes (within ys zs) ->
+  (fuel xs : Bytes) -> Yes (lengthIs fuel xs) ->
+  Yes (within (catList Byte xs ys) (catList Byte fuel zs)) :=
+  fun ys zs ok fuel => listInd Byte
+    (fun f => (xs : Bytes) -> Yes (lengthIs f xs) ->
+      Yes (within (catList Byte xs ys) (catList Byte f zs)))
+    (fun xs => listInd Byte
+      (fun x => Yes (lengthIs nil x) -> Yes (within (catList Byte x ys) zs))
+      (fun exact => ok)
+      (fun b rest ih bad => impossible (Yes (within (cons b (catList Byte rest ys)) zs)) bad) xs)
+    (fun a fs ih xs => listInd Byte
+      (fun x => Yes (lengthIs (cons a fs) x) ->
+        Yes (within (catList Byte x ys) (cons a (catList Byte fs zs))))
+      (fun bad => impossible (Yes (within ys (cons a (catList Byte fs zs)))) bad)
+      (fun b rest unused exact => ih rest exact) xs) fuel
+
+-- A typed key supplies its own lookup in the byte-indexed change list.
+def keyInDomain : (h : Mode) -> (k : K_h h) -> Yes (validKey (keyBytes h k)) :=
+  fun h => caseInd Mode (fun t => (k : K_h t) -> Yes (validKey (keyBytes t k)))
+    (fun k => payload k)
+    (fun k => caseInd EthKey (fun j => Yes (validKey (ethBytes j)))
+      (fun a => chain Flag (validKey (witness a)) (validKey (catList Byte (witness a) nil)) flagYes
+        (fun i => validKey (appendNil (witness a) @ i))
+        (fitsBlock nil (dropBytes bound32 bound1024) refl bound32 (witness a) (payload a)))
+      (fun w => fitsBlock (witness (second w)) (dropBytes bound32 bound1024)
+        (chain Flag (within (witness (second w)) (dropBytes bound32 bound1024))
+          (within (catList Byte (witness (second w)) nil) (dropBytes bound32 bound1024)) flagYes
+          (fun i => within (appendNil (witness (second w)) @ i) (dropBytes bound32 bound1024))
+          (fitsBlock nil (dropBytes bound32 (dropBytes bound32 bound1024)) refl
+            bound32 (witness (second w)) (payload (second w))))
+        bound32 (witness (first w)) (payload (first w))) k) h
+
+def installChanges : ByteRefl -> ByteReflect ->
+  (decode : Decoder) -> (codec : Codec decode) -> (store : StorageRoot) ->
+  (h : Mode) -> (b t c : State_h h) -> Well h b -> Well h t ->
+  (r : K_h h -> Flag) -> Agree (K_h h) (V_h h) r c b ->
+  Path (State_h h)
+    (apply_h h (mask (K_h h) (V_h h) r (fun k =>
+      interpretEdit (V_h h k) (readLogical decode h k)
+        (publishedDelta decode codec store h b t (pack (keyBytes h k) (keyInDomain h k))))) c)
+    (cut (K_h h) (V_h h) r c t) :=
+  fun ref sound decode codec store h b t c wb wt r agree (i : I) k =>
+    (fun (point : Agree (K_h h) (V_h h) r c b ->
+      (j : K_h h) -> (u : K) -> Path Bytes (witness u) (keyBytes h j) ->
+      Path (Cell (V_h h j))
+        (act (V_h h j) (flagIf (r j)
+          (interpretEdit (V_h h j) (readLogical decode h j)
+            (publishedDelta decode codec store h b t u)) (keep (V_h h j))) (c j))
+        (cut (K_h h) (V_h h) r c t j)) =>
+      point agree k (pack (keyBytes h k) (keyInDomain h k)) refl @ i)
+      (publishedPage ref sound decode codec store h b t c wb wt r)

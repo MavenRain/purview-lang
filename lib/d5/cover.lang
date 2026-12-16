@@ -1,0 +1,37 @@
+-- Different pages may have unrelated exteriors. Each carries the
+-- agreement needed for this target and no claim outside its region.
+def Page : (J : Type 0) -> (F : J -> Type 0) -> Cells J F -> Type 0 :=
+  fun J F t => Sigma (r : J -> Flag) (Sigma (x : Cells J F) (Agree J F r x t))
+def covered : (J : Type 0) -> (F : J -> Type 0) -> (t : Cells J F) ->
+  List (Page J F t) -> J -> Flag :=
+  fun J F t xs => listInd (Page J F t) (fun ys => J -> Flag) (fun k => flagNo)
+    (fun x tail ih => regionUnion J (witness x) ih) xs
+def install : (J : Type 0) -> (F : J -> Type 0) -> (t : Cells J F) ->
+  List (Page J F t) -> Cells J F -> Cells J F :=
+  fun J F t xs => listInd (Page J F t) (fun ys => Cells J F -> Cells J F)
+    (fun b => b)
+    (fun x tail ih b => ih (cut J F (witness x) b (witness (payload x)))) xs
+
+def replaceAt : (A : Type 0) -> (r : Flag) -> (b x t : A) ->
+  (Yes r -> Path A x t) -> Path A (flagIf r x b) (flagIf r t b) :=
+  fun A r b x t => caseInd Flag
+    (fun f => (Yes f -> Path A x t) -> Path A (flagIf f x b) (flagIf f t b))
+    (fun agree => agree refl) (fun agree => refl) r
+def replacePage : (J : Type 0) -> (F : J -> Type 0) -> (t : Cells J F) ->
+  (x : Page J F t) -> (b : Cells J F) ->
+  Path (Cells J F) (cut J F (witness x) b (witness (payload x)))
+    (cut J F (witness x) b t) :=
+  fun J F t x b (i : I) k => replaceAt (Cell (F k)) (witness x k)
+    (b k) (witness (payload x) k) (t k) (payload (payload x) k) @ i
+def coverStep : (J : Type 0) -> (F : J -> Type 0) -> (t : Cells J F) ->
+  (x : Page J F t) -> (tail : List (Page J F t)) -> (b : Cells J F) ->
+  ((c : Cells J F) -> Path (Cells J F)
+    (install J F t tail c) (cut J F (covered J F t tail) c t)) ->
+  Path (Cells J F) (install J F t (cons x tail) b)
+    (cut J F (covered J F t (cons x tail)) b t) :=
+  fun J F t x tail b ih =>
+    chain (Cells J F) (install J F t (cons x tail) b)
+      (cut J F (covered J F t tail) (cut J F (witness x) b t) t)
+      (cut J F (covered J F t (cons x tail)) b t)
+      (fun i => ih (replacePage J F t x b @ i) @ i)
+      (cover J F (witness x) (covered J F t tail) b t)

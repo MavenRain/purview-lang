@@ -36,7 +36,15 @@ static const Example examples[]={
   {"indexed","build/indexed.lang","def recoverEdit :","test/db/s5/recover.lang",
    "test/db/s5/empty.lang","TYPE_REFL","test/db/s5/put.lang","TYPE_REFL",
    {"actionComputes_h","normalTrunc_h","roundtrip_h","watchAction_h",
-    "reflect_h","reflectAt","recoverAct","recoverApply","preserve","reflect","action_h","rowsLookup"}}
+    "reflect_h","reflectAt","recoverAct","recoverApply","preserve","reflect","action_h","rowsLookup"}},
+  {"roots","build/roots.lang","def effective :","test/db/s7/same.lang",
+   "test/db/s7/root.lang","TYPE_REFL","test/db/s7/keep.lang","TYPE_REFL",
+   {"erasePublish","publishAgain","rootCong","emptyCommitment","reconstruct","minimal",
+    "unchanged","changed","cover","fromSource","convergeAll","changedRows"}},
+  {"trie","build/s7/radix.lang","def sameNib :","test/db/s7/same-nib.lang",
+   "test/db/s7/digits.lang","TYPE_REFL","test/db/s7/always.lang","TYPE_REFL",
+   {"erasePublish","publishAgain","rootCong","emptyRoots","rowsLookup","action_h",
+    "readInserted","preserveBranch","canonicalCong","digitsExample","shortPath","internalValue"}}
 };
 static const Example *example;
 

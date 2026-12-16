@@ -1,0 +1,12 @@
+add|0|generation=1|build/langc --db $DB --tx start add test/db/s7/hash.lang --proof fixedRoot
+ref|0|rowHash hash=|build/langc --db $DB query references fixedRoot
+caller|0|fixedRoot hash=|build/langc --db $DB query callers rowHash
+proof|0|rule=TYPE_REFL|build/langc --db $DB query evidence fixedRoot
+bad-hash|1|TYPE_REFL|build/langc --db $DB --tx bad update test/db/s7/hashing.lang
+no-receipt|1|DB_UNKNOWN|build/langc --db $DB query transaction bad
+bad-input|1|TYPE_REFL|build/langc --db $DB --tx mode update test/db/s7/mode.lang
+no-receipt2|1|DB_UNKNOWN|build/langc --db $DB query transaction mode
+stable|0|generation=1|build/langc --db $DB query details fixedRoot
+sound|0|ordinary=1 dependent=0 rebindings=1|build/langc --db $DB --tx sound update test/db/s7/repeat.lang
+receipt|0|generation=2|build/langc --db $DB query transaction sound
+verify|0|generation=2|build/langc --db $DB verify

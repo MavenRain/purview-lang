@@ -1,0 +1,2 @@
+def effective : (A : Type 0) -> Flag -> Cell A -> Edit A :=
+  fun A same t => flagIf same (keep A) (set A (flagIf flagYes t t))

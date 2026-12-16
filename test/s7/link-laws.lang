@@ -1,0 +1,15 @@
+-- Connect selected closed computations to guest preimages. Only the
+-- final digests on the right use byteRun and never a tree operation.
+def merkleLink : Path (Option Bytes) (byteRun 5 merkleWire)
+  (some (cons 1 (cons 1 (hashBytes 0 merkleImage)))) := refl
+def storageLink : Path (Option Bytes) (byteRun 13 slotWire) (some singleSlotDigest) :=
+  chain (Option Bytes) (byteRun 13 slotWire) (some slotVector) (some singleSlotDigest)
+    refl (changeDigest (fun bytes => some bytes) slotVector singleSlotDigest slotMatches)
+def ethereumLink : Path (Option Bytes) (byteRun 5 accountWire)
+  (finishAccount singleSlotDigest) :=
+  chain (Option Bytes) (byteRun 5 accountWire)
+    (accountReply accountVector) (finishAccount singleSlotDigest)
+    refl (chain (Option Bytes) (accountReply accountVector)
+      (finishAccount slotVector) (finishAccount singleSlotDigest)
+      (changeDigest accountReply accountVector (accountWith slotVector) refl)
+      (changeDigest finishAccount slotVector singleSlotDigest slotMatches))

@@ -23,7 +23,7 @@ build/langc check build/s4/bad-fusion.lang
 ```
 
 The two checks before evaluation print `ok`. The evidence summary
-starts with `kernel=s5-v4 transparent=all name=fusion`. The scalar results are
+starts with `kernel=s7-v5 transparent=all name=fusion`. The scalar results are
 `ok 0` and `ok 1`. The last check must fail with `TYPE_REFL`.
 The [Makefile](../Makefile) joins the files in `VIEWS` in dependency
 order. The combined file is an ordinary submission. Append definitions
@@ -228,8 +228,12 @@ then `parseBytes`, `logicalQuery` and `payloadQuery` for all typed keys.
 each value family. `entries_h` keeps the logical key and value paired.
 `iter_h` and `iter_from_h` expose full byte keys and payload bytes.
 `valuesLookup` and `rowsLookup` lift the D1 results separately.
-Connecting a logical map to published account bytes requires the
-canonical publication law in S7. The S3 program database models
+[S7 publication](ROOTS.md#logical-cells-and-rows) connects a logical
+map to published account bytes. The general paths require a codec
+law on canonical account fields. S7's bounded implementation checks
+the stored account format and derives roots from the supplied slots.
+Correcting a legacy account can change its byte observation.
+The S3 program database models
 R7 and R8 only. S4 introduces no authenticated world transitions.
 
 S5 shares eleven definitions through [base.lang](../lib/base.lang).

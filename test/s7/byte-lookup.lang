@@ -1,0 +1,5 @@
+-- Byte selection for the encoding reference is exhaustive. The final
+-- observation checks the total extension just outside the byte domain.
+def byteTable : Path (Prod Bytes Byte)
+  (pair (mapList Byte Byte (fun b => asByte (finValue b)) alphabet) (asByte 256))
+  (pair alphabet 0) := refl

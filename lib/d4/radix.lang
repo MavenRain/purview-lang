@@ -1,0 +1,38 @@
+-- An uncompressed finite tree. A leaf is a missing edge. A fork
+-- carries the optional value at its prefix and 16 possible children.
+def Nibble : Type 0 := Fin 16
+def Nibbles : Type 0 := List Nibble
+def sameNib : Nibble -> Nibble -> Flag := fun i j => natEq (finValue i) (finValue j)
+def NibRefl : Type 0 := (i : Nibble) -> Yes (sameNib i i)
+def nib : Nat -> Nibble :=
+  fun n => flagIf (natLe n 7)
+    (flagIf (natLe n 3)
+      (flagIf (natLe n 1) (flagIf (natEq n 0) 0 1) (flagIf (natEq n 2) 2 3))
+      (flagIf (natLe n 5) (flagIf (natEq n 4) 4 5) (flagIf (natEq n 6) 6 7)))
+    (flagIf (natLe n 11)
+      (flagIf (natLe n 9) (flagIf (natEq n 8) 8 9) (flagIf (natEq n 10) 10 11))
+      (flagIf (natLe n 13) (flagIf (natEq n 12) 12 13) (flagIf (natEq n 14) 14 15)))
+def nibbles : Bytes -> Nibbles :=
+  fun data => listInd Byte (fun xs => Nibbles) nil
+    (fun x xs tail => cons (option 0 nib (checkedDiv (finValue x) 16))
+      (cons (option 0 nib (checkedMod (finValue x) 16)) tail)) data
+
+def Radix : Type 0 := Free (Cell Bytes) (fun v => Nibble) Unit
+def vacant : Radix := leaf Radix unit
+def valueAt : Radix -> Cell Bytes :=
+  fun r => freeInd Radix (fun t => Cell Bytes) (fun u => none) (fun v f ih => v) r
+def below : Radix -> Nibble -> Radix :=
+  fun r => freeInd Radix (fun t => Nibble -> Radix) (fun u i => vacant) (fun v f ih => f) r
+def activeBranch : Radix -> Flag :=
+  fun r => freeInd Radix (fun t => Flag) (fun u => flagNo) (fun v f ih => flagYes) r
+def readAt : Nibbles -> Radix -> Cell Bytes :=
+  fun path => listInd Nibble (fun ks => Radix -> Cell Bytes) valueAt
+    (fun k ks ih t => ih (below t k)) path
+def insertAt : Nibbles -> Bytes -> Radix -> Radix :=
+  fun path => listInd Nibble (fun ks => Bytes -> Radix -> Radix)
+    (fun v t => fork Radix (some v) (below t))
+    (fun k ks ih v t => fork Radix (valueAt t)
+      (fun j => flagIf (sameNib k j) (ih v (below t k)) (below t j))) path
+def makeRadix : Rows Bytes -> Radix :=
+  fun rows => listInd (Entry Bytes) (fun xs => Radix) vacant
+    (fun x xs t => insertAt (nibbles (witness (first x))) (second x) t) rows

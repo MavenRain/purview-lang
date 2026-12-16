@@ -1,0 +1,4 @@
+def inverse : Path (Root MerkleDB)
+  (rootOfRows flatFolds MerkleDB (cons (pair keyA red) nil))
+  (rootOfRows flatFolds MerkleDB (cons (pair keyA blue) nil)) ->
+  Path (Cell Bytes) (oldRed keyA) (currentBlue keyA) := fun p => refl

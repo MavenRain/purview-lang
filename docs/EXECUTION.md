@@ -5,6 +5,23 @@ an off-chain verifier. Study an EVM verifier separately. R6 requires
 post-quantum soundness and zero knowledge without lattice assumptions.
 S1 selects a route. It supplies no proof system or security claim.
 
+[S6](TARGETS.md) fixes one versioned IR and one executable refinement
+for scalar entries. Its identity, sizes, instruction stream, budget and
+complete encoded input and output give concrete fields for the future
+relation. S6 checks correspondence by a hand argument and finite tests.
+The custom section is public metadata. It gives neither evidence of
+execution nor a hiding commitment. The circuit, proof system, quantum
+security and privacy arguments remain S11 work.
+
+[S7](BYTE-TARGETS.md) adds a byte instruction and separate checked
+Wasm program. A future execution proof must constrain the work
+inside that instruction, including padding, both hash functions,
+trie encodings, range decisions and error results. Bind the exact
+selector and layout to the current rules. The preflight comparison
+is a local admission check. It supplies no proof to a remote party.
+Keep data commitments, program identity and the proof transcript
+in separate domains.
+
 ## Statement and relation
 
 Fix canonical, versioned encodings and a verification profile. Bind the

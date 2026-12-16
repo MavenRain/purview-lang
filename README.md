@@ -7,7 +7,25 @@ can the client delete? The [design](design/DESIGN.md) lets the client
 replace that certified prefix and keep the remaining keys until the
 next page arrives.
 
-**S5 cells and histories.** [The new proofs](docs/CELLS.md) identify
+**S7 publication, roots and differences.** [The library](docs/ROOTS.md)
+checks that forgetting a publication recovers the logical state,
+under explicit codec and validity hypotheses. It proves which edits
+survive a rebase and how to install complete pages. In the example
+above, an omitted key through `ab` is deleted. A later key stays.
+An omitted change leaves the old value in place. [Byte entries](docs/BYTE-TARGETS.md)
+compute bounded SHA-256, Keccak-256 and the two modes' operations
+in the evaluator, IR and checked Wasm. The caller still has to establish
+which range the page proves.
+
+**S6 checked Wasm.** [Build and run a scalar entry](docs/TARGETS.md)
+from freshly checked source. The compiler binds a first-order program
+and its input and answer layouts to the entry. It checks bounds for
+steps, frames, stack slots and live bytes in both the IR and Wasm.
+The launcher validates the whole Wasm file, reserves one page and a
+fixed stack, and calls the export. Overflow in checked addition returns
+`none`. A stale file or malformed input is refused before entry.
+
+**S5 cells and histories.** [The proofs](docs/CELLS.md) identify
 batches that act alike on every starting map and move the action from
 history classes to patches. This works for general inhabited sets
 and for the [two logical modes](docs/CELLS.md#histories-for-each-mode).
@@ -26,7 +44,7 @@ putting `ab` keeps `ab` and `b`. Reversing the operations keeps only `b`.
 definitions, inferred types and checking evidence in one portable
 database. An edit either publishes one checked generation or leaves
 the previous generation visible. Use `query` to inspect types, callers,
-proof obligations and dependencies. The `s5-v4` kernel refuses older
+proof obligations and dependencies. The `s7-v5` kernel refuses older
 stores with `DB_VERSION`. Keep the original store and recheck source
 into a fresh path.
 
@@ -36,8 +54,8 @@ directed twisted cubes, separate Dedekind equality paths, `hcomp`,
 `transp`, `Glue`, checked univalence at `Type 0` and `Type 1`, fixed
 higher inductive types (`Coeq`, `Trunc`, `SetTrunc`) and a bounded
 scalar evaluator with R1 refusals.
-Target code emission (`build`, `js`, `evm`) is refused until S6, S9
-and S10. The S1 Wasm kit remains available separately via `make kit`
+`js` and `evm` still give `REFUSE_TARGET`.
+The S1 Wasm kit remains available separately via `make kit`
 as a comparison baseline. Authenticated publication, physical traversal
 and execution proofs remain future work.
 
@@ -55,9 +73,11 @@ lattice assumptions.
 | Edit checked definitions together | `build/langc --db PATH` | Update a price and replay every proof and index conversion that depends on it. |
 | Check view and patch laws | `make check-views` | Check both directions of commutation, prefix deletion and the equivalence of a normalized batch and the direct interpreter. |
 | Check cells, bounded observations or history equality | `make check-cells` | Compare keep and delete on a blank map, then after a preceding put. |
+| Compare scalar entries across the evaluator, IR and Wasm | `make check-target` | Check all inputs of `invert` and `presenceEntry` and all byte pairs for `byteEq` and `byteLe`. |
 | Compare against the S1 Wasm sample kit | `make kit` | Run the unchanged S1 differential suite under `build/kit/`. |
 | Check the independent finite models | [S1 probes](probe/CAPABILITY.md) | Compare directed graphs, Dedekind forms, histories and update replays. |
-| Reason about authenticated pages | The design today, purview-lang once S7 and S8 ship | Check whether a verified page still holds after rebase. |
+| Compute roots, rebase or replace a complete range | `make check-s7` | Replace a prefix through `ab` and keep `b`. |
+| Authenticate a page | [Design](design/DESIGN.md), planned for S8 | Establish which keys a proof covers before installing them. |
 | Automate files, processes or HTTP | errand-lang | Run a check and summarize its diagnostics. |
 
 ## Try purview-lang
@@ -77,15 +97,31 @@ build/langc certify test/kernel/entries.lang plus
 build/langc eval test/kernel/entries.lang plus 19 23
 build/langc eval test/kernel/entries.lang plus 18446744073709551615 1
 build/langc evidence test/kernel/support.lang tagged
+build/langc abi build/history.lang presenceEntry
+build/langc build build/history.lang presenceEntry -o build/presence.wasm
+build/langc run-wasm build/history.lang presenceEntry build/presence.wasm 0x010001
+make build/roots.lang build/s7/radix.lang
+build/langc check build/roots.lang
+build/langc check build/s7/radix.lang
+build/langc abi lib/d4/entries.lang rootRows
 make check
 ```
 
 `plus 19 23` prints `ok some 42`, and `plus 18446744073709551615 1`
 prints `ok none` without trapping. `byteEq 0 255` prints `ok 0`.
 `presenceEntry 1 0 1` deletes a present value and prints `ok 0`.
+The Wasm example returns `0x0000`, a successful false flag. Choose a
+fresh output file each time. `-o` never overwrites a file.
+
+Building `langc` also builds and checks a fixed Wasm module for
+the byte operations. Use the pinned Clang and `wasm-ld` in [PIN](PIN).
+For `make check-target`, `make check-s7`, `make check` and the sanitizer gate, provide
+`wasm-validate` from WABT and the Wasmtime C API. Set
+`WASMTIME_PREFIX` if its `include` and `lib` directories are outside
+`/opt/homebrew`. The compiler itself uses the built-in checked interpreter.
 `make check` runs Clang warning checks, the S2 kernel suite (210 CLI
 cases), the S3 database tests, the S4 library tests (58 CLI cases),
-the S5 tests, each library bundle through the database and the
+the S5 tests, six database bundles, both target suites and the
 isolated S1 comparison kit. Allow time for the database to check
 the edited sources again in independent stores.
 
@@ -116,6 +152,8 @@ to move the database, then verify the copy at its destination.
 - [AGENTS.md](AGENTS.md) separates current commands from planned ones.
 - [Views and patches](docs/VIEWS.md) explains the checked laws, byte assumptions and mode boundaries.
 - [Cells and histories](docs/CELLS.md) explains the free trees, productive duals and finite observers.
+- [Publication, roots and differences](docs/ROOTS.md) covers the mathematical operations, data formats, hypotheses and limits.
+- [Byte entries](docs/BYTE-TARGETS.md) gives the checked target format, resource charges and host contract.
 - [Transactions](docs/TRANSACTIONS.md) explains the record format, replay argument and portability limits.
 - [The plan](docs/PLAN.md) lists requirements, slices and S1 decisions.
 - [The design](design/DESIGN.md) defines the core types and operations.

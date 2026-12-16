@@ -1,0 +1,30 @@
+-- Pointwise reconstruction and minimality at arbitrary dependent keys.
+def reconstruct : (J : Type 0) -> (F : J -> Type 0) ->
+  (d : Decisions J F) -> (b t : Cells J F) ->
+  Path (Cells J F) (overlay J F (delta J F d b t) b) t :=
+  fun J F d b t (i : I) k => reconstructCell (F k) (d k) (b k) (t k) @ i
+
+def minimal : (J : Type 0) -> (F : J -> Type 0) ->
+  (b t : Cells J F) -> (p : Writes J F) ->
+  Path (Cells J F) (overlay J F p b) t -> (k : J) ->
+  (Path (Cell (F k)) (b k) (t k) -> Yes flagNo) ->
+  Path (Edit (F k)) (p k) (set (F k) (t k)) :=
+  fun J F b t p e k => forceWrite (F k) (b k) (t k) (p k) (fun i => (e @ i) k)
+
+def unchanged : (J : Type 0) -> (F : J -> Type 0) ->
+  (d : Decisions J F) -> (b t c : Cells J F) -> (k : J) ->
+  Path (Cell (F k)) (b k) (t k) ->
+  Path (Prod (Edit (F k)) (Cell (F k)))
+    (pair (delta J F d b t k) (rebase J F d b t c k))
+    (pair (keep (F k)) (c k)) :=
+  fun J F d b t c k eq => inheritCell (F k) (d k) (b k) (t k) (c k) eq
+
+def changed : (J : Type 0) -> (F : J -> Type 0) ->
+  (d : Decisions J F) -> (b t c : Cells J F) -> (k : J) ->
+  (Path (Cell (F k)) (b k) (t k) -> Yes flagNo) ->
+  Path (Prod (Edit (F k)) (Cell (F k)))
+    (pair (delta J F d b t k) (rebase J F d b t c k))
+    (pair (set (F k) (t k)) (t k)) :=
+  fun J F d b t c k ne (i : I) =>
+    observeWrite (F k) (minimal J F b t (delta J F d b t)
+      (reconstruct J F d b t) k ne @ i) (c k)

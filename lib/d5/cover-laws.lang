@@ -1,0 +1,25 @@
+-- Each representative agrees with the common target on its own region.
+def finiteCover : (J : Type 0) -> (F : J -> Type 0) ->
+  (t : Cells J F) -> (xs : List (Page J F t)) -> (b : Cells J F) ->
+  Path (Cells J F) (install J F t xs b) (cut J F (covered J F t xs) b t) :=
+  fun J F t xs => listInd (Page J F t)
+    (fun ys => (b : Cells J F) ->
+      Path (Cells J F) (install J F t ys b) (cut J F (covered J F t ys) b t))
+    (fun b => refl)
+    (fun x tail ih b => coverStep J F t x tail b ih) xs
+
+def converge : (J : Type 0) -> (F : J -> Type 0) ->
+  (t : Cells J F) -> (xs : List (Page J F t)) -> (b : Cells J F) -> (r : J -> Flag) ->
+  ((k : J) -> Yes (r k) -> Yes (covered J F t xs k)) ->
+  Agree J F r (install J F t xs b) t :=
+  fun J F t xs b r full k inR =>
+    chain (Cell (F k)) (install J F t xs b k) (cut J F (covered J F t xs) b t k) (t k)
+      (fun i => (finiteCover J F t xs b @ i) k)
+      (insideCut J F (covered J F t xs) b t k (full k inR))
+
+def convergeAll : (J : Type 0) -> (F : J -> Type 0) ->
+  (t : Cells J F) -> (xs : List (Page J F t)) -> (b : Cells J F) ->
+  ((k : J) -> Yes (covered J F t xs k)) ->
+  Path (Cells J F) (install J F t xs b) t :=
+  fun J F t xs b full => cellsExt J F (install J F t xs b) t
+    (fun k => converge J F t xs b (fun j => flagYes) (fun j p => full j) k refl)

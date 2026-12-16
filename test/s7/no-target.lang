@@ -1,0 +1,4 @@
+def twoTargets : Path (Cell Bytes)
+  (cut K (fun k => Bytes) certified
+    (cut K (fun k => Bytes) certified oldRed onePairPage) currentBlue keyA)
+  (cut K (fun k => Bytes) (regionUnion K certified certified) oldRed onePairPage keyA) := refl

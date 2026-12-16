@@ -1,0 +1,59 @@
+-- D4. Use unsigned minimal integers for the two account scalars.
+-- Empty is zero. Digests already have the exact length in their types.
+def scalarBytes : Bytes -> Bytes -> Flag :=
+  fun bound xs => flagIf (within xs bound)
+    (inspectBytes flagYes (fun b tail => negate (byteEq b 0)) xs) flagNo
+def nonceLimit : Bytes := twice (twice (twice (fun xs => cons 0 xs))) nil
+def canonicalAccount : Account -> Flag :=
+  fun x => flagIf (scalarBytes nonceLimit (first x))
+    (scalarBytes bound32 (first (second x))) flagNo
+def accountOK : Cell Account -> Flag :=
+  fun x => option flagYes canonicalAccount x
+def Well : (h : Mode) -> State_h h -> Type 0 :=
+  fun h => caseInd Mode (fun t => State_h t -> Type 0)
+    (fun m => Unit) (fun m => (a : Digest) -> Yes (accountOK (m (accountKey a)))) h
+
+def restoreRoot : Account -> Digest -> Fields :=
+  fun x d => fields (first x) (first (second x)) d (second (second x))
+def Codec : Decoder -> Type 0 :=
+  fun decode => Sigma (encode : Fields -> NonemptyBytes)
+    ((x : Account) -> Yes (canonicalAccount x) -> (d : Digest) ->
+      Path (Option Fields) (decode (witness (encode (restoreRoot x d))))
+        (some (restoreRoot x d)))
+def StorageRoot : Type 0 := (Digest -> Cell Slot) -> Digest
+def encoded : (decode : Decoder) -> Codec decode -> Digest ->
+  (x : Account) -> Yes (canonicalAccount x) -> AccountPayload decode :=
+  fun decode codec d x ok =>
+    pack (witness codec (restoreRoot x d)) (pack (restoreRoot x d) (payload codec x ok d))
+
+-- The total extension gives none to a malformed logical account.
+-- All publication laws that recover the input require Well.
+def onValid : (A : Type 0) -> (b : Flag) -> (Yes b -> A) -> Option A :=
+  fun A b => caseInd Flag (fun f => (Yes f -> A) -> Option A)
+    (fun good => some (good refl)) (fun bad => none) b
+def publishAccount : (decode : Decoder) -> Codec decode -> Digest ->
+  Cell Account -> Cell (AccountPayload decode) :=
+  fun decode codec d cell => option none
+    (fun x => onValid (AccountPayload decode) (canonicalAccount x) (encoded decode codec d x)) cell
+def publishEthereum : (decode : Decoder) -> Codec decode -> StorageRoot ->
+  State_h Ethereum -> Rows_h decode Ethereum :=
+  fun decode codec store m k => caseInd EthKey (fun j => Cell (EthPayload decode j))
+    (fun a => publishAccount decode codec (store (slots m a)) (m (accountKey a)))
+    (fun w => m (inr w)) k
+def publish : (decode : Decoder) -> Codec decode -> StorageRoot ->
+  (h : Mode) -> State_h h -> Rows_h decode h :=
+  fun decode codec store h =>
+    caseInd Mode (fun t => State_h t -> Rows_h decode t)
+      (fun m => m) (publishEthereum decode codec store) h
+
+def forgetAccount : (decode : Decoder) -> Cell (AccountPayload decode) -> Cell Account :=
+  fun decode c => option none (fun p => some (eraseRoot (witness (payload p)))) c
+def forgetEthereum : (decode : Decoder) -> Rows_h decode Ethereum -> State_h Ethereum :=
+  fun decode rows k => caseInd EthKey (fun j => Cell (EthValue j))
+    (fun a => forgetAccount decode (rows (accountKey a))) (fun w => rows (inr w)) k
+def forget : (decode : Decoder) -> (h : Mode) -> Rows_h decode h -> State_h h :=
+  fun decode h => caseInd Mode (fun t => Rows_h decode t -> State_h t)
+    (fun rows => rows) (forgetEthereum decode) h
+def canonicalize : (decode : Decoder) -> Codec decode -> StorageRoot ->
+  (h : Mode) -> Rows_h decode h -> Rows_h decode h :=
+  fun decode codec store h rows => publish decode codec store h (forget decode h rows)

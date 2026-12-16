@@ -3,5 +3,9 @@ cc --version: Apple clang version 21.0.0 (clang-2100.0.123.102)
 node --version: v23.10.0
 wasm-validate --version: 1.0.39
 wasm-objdump --version: 1.0.39
+S6 and S7 independent comparisons only, Wasmtime C API 48.0.1 (7bac2c277).
+S7 byte module, Homebrew LLVM clang 22.1.8 and wasm-ld 22.1.8.
+WASM_CC defaults to /opt/homebrew/opt/llvm@22/bin/clang. WASM_LD defaults to wasm-ld.
+The build checks the module digest. See docs/BYTE-TARGETS.md.
 Use the tools on PATH. The S0 gate passed on 2026-12-13.
 See docs/VALIDATION.md for the checks and docs/host/README.md for the kit.

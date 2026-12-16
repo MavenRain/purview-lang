@@ -1,10 +1,13 @@
-# Working on purview-lang at S5
+# Working on purview-lang at S7
 
 `build/langc` combines the S2 kernel and scalar evaluator with the
 S3 checked program database. [S4](docs/VIEWS.md) lives in `lib/*.lang`.
 [S5](docs/CELLS.md) adds `lib/cells`, `lib/finite` and `lib/d3`.
-TinyCC builds the compiler from `src/kernel/`,
-`src/db/` and `kernel/prelude.lang`. The S1 sample kit
+[S6](docs/TARGETS.md) adds the first-order IR, Wasm and the checked
+launcher in `src/target/`. [S7](docs/ROOTS.md) adds `lib/d4`, `lib/d5`
+and [byte operations](docs/BYTE-TARGETS.md). TinyCC builds the compiler
+with `src/kernel/`, `src/bytes/`, `src/db/` and `kernel/prelude.lang`.
+The byte module also needs the pinned Wasm tools in [PIN](PIN). The S1 sample kit
 remains isolated under `build/kit/build/langc` (`make kit`). Use the
 [README table](README.md#when-to-use-purview-lang) to decide when this
 checkout helps. Keep [the design](design/DESIGN.md) byte for byte.
@@ -18,13 +21,13 @@ compiler on your search path may belong to a different language. See
 
 | Command | Expected result |
 |---|---|
-| `make build` | Check the pinned SQLite sources with `gzip` and `shasum`, embed the prelude and build `build/langc`. |
+| `make build` | Check the pinned SQLite sources with `gzip` and `shasum`, build and digest-check `build/bytes.wasm` with pinned Clang and `wasm-ld`, embed the prelude and byte library, and build `build/langc`. |
 | `build/langc check test/kernel/action.lang` | The checker verifies D3 `actionComputes` and `d3Computes` and prints `ok`. |
 | `build/langc evidence test/kernel/support.lang tagged` | Prints the in-memory S3 conversion dependency summary for `tagged`. |
 | `build/langc certify test/kernel/entries.lang plus` | Prints the `scalar-v1` step, frame and byte certificate for `plus`. |
 | `build/langc eval test/kernel/entries.lang plus 19 23` | Validates inputs and prints `ok some 42` (`18446744073709551615 1` prints `ok none`). |
 | `build/langc eval-hex test/kernel/entries.lang plus 0x00000000000000130000000000000017` | Validates canonical hex bytes and prints `0x0001000000000000002a`. |
-| `make check-kernel` | Runs `maps`, `machine`, `evidence` and all 210 CLI cases (69 accepted, 141 refused). |
+| `make check-kernel` | Runs `maps`, `machine`, `evidence` and all 210 CLI cases (72 accepted, 138 refused). |
 | `make check-db` | Runs wire vectors, replay, store, transactions, integrity, rename, isolation, the S2 corpus and database CLI cases. |
 | `make build/views.lang` | Joins the library in dependency order. Check it with `build/langc check build/views.lang`. |
 | `make check-views` | Checks the S4 laws and examples, including 23 accepted cases and 35 exact refusals. |
@@ -33,22 +36,36 @@ compiler on your search path may belong to a different language. See
 | `build/langc evidence build/history.lang actionComputes` | Shows conversion evidence for the moving action on the full history quotient. |
 | `build/langc evidence build/indexed.lang actionComputes_h` | Checks the mode-indexed moving action and shows its evidence. |
 | `build/langc eval build/history.lang presenceEntry 1 0 1` | Applies a deletion to a present cell and prints `ok 0`. |
-| `make check-cells` | Checks signatures, free trees, productive duals, finite observations and D3 (51 accepts, 133 exact refusals). |
+| `make check-cells` | Checks signatures, free trees, productive duals, finite observations and D3 (54 accepts, 130 exact refusals). |
 | `make check-cells-db` | Checks the S5 database CLI (10 accepts, 2 exact refusals) and compares replay with fresh checks for all three bundles. |
-| `make check-sanitize SAN_DIR=PATH` | Runs the kernel, library and database suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
+| `build/langc ir FILE ENTRY [-o NEW]` | Describe the checked program or write its canonical IR. |
+| `build/langc abi FILE ENTRY` | Describe the input, result, Wasm entry and target budget. |
+| `build/langc build FILE ENTRY [-o NEW]` | Print module hex or create a binary file at a fresh path. |
+| `build/langc check-wasm FILE ENTRY MODULE` | Validate and bind the whole module to the selected entry. |
+| `build/langc run-ir FILE ENTRY IR 0xHEX` or `build/langc run-wasm FILE ENTRY MODULE 0xHEX` | Check reservations and print the encoded answer. Optionally append `--limits STEPS FRAMES STACK BYTES`. |
+| `make check-target` | Run body, resource, CLI, WABT and Wasmtime comparisons. |
+| `make build/roots.lang build/s7/radix.lang` | Assemble the D4 and D5 laws and the separate trie, encoding and digest checks. Check the files separately. |
+| `build/langc abi lib/d4/entries.lang rootRows` | Show the bounded byte ABI and Wasm budget for rows. |
+| `make check-hash-reference` | Run the SHA-256 and Keccak-256 reference comparison without linking the production code. |
+| `make check-s7` | Check laws, refusals, independent models, byte IR, Wasm and exact reservation boundaries. |
+| `make check-s7-db-cli check-roots-db` | Exercise byte records and the database CLI, then compare edits in two fresh stores with fresh submissions. |
+| `make check-sanitize SAN_DIR=PATH` | Run the kernel, library, database and target suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
 | `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
-| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `kit` and `check-dashes`. Run before handoff. |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-roots-db`, `kit` and `check-dashes`. Run before handoff. |
 
-`build/langc` enforces R1 refusals and refuses target emission
-(`build`, `js`, `evm`, `ir`, `abi` exit 1 with `REFUSE_TARGET`) until
-S6, S9 and S10. The isolated S1 kit (`make kit`) still permits traps
+Use [the S6 caller contract](docs/TARGETS.md#certificate-and-caller-obligations)
+and [S7 byte contract](docs/BYTE-TARGETS.md) for target changes.
+Keep `js` and `evm` at `REFUSE_TARGET` until
+their own checks pass. Tests need WABT and the Wasmtime C API. Set
+`WASMTIME_PREFIX`, or `WASMTIME_CFLAGS` and `WASMTIME_LIBS` for a
+nonstandard installation. The isolated S1 kit (`make kit`) still permits traps
 and compares matching traps as a baseline only. Report failures with
 the exact input, expected result and observed result.
 
 ## Program database
 
-The `s5-v4` rules profile adds `Free`, `leaf`, `fork` and `freeInd`
-after S4's `caseInd`. Older databases fail with `DB_VERSION`. Keep
+The `s7-v5` rules profile adds `byteRun` after S5's `freeInd`.
+Older databases fail with `DB_VERSION`. Keep
 an old database intact and recheck its sources into a new path.
 Use a fresh database per library bundle. They share definitions and
 the 512 slots include the prelude. Program transactions implement
@@ -100,7 +117,7 @@ The following work belongs to later slices in [the plan](docs/PLAN.md).
 
 | Slice | Planned work |
 |---|---|
-| S6 to S10 | Common IR, checked Wasm launcher and export, roots, rebase, finite-map verifier, completed commands, then JS ES module and EVM bytecode comparisons. |
+| S8 to S10 | Finite-map verifier and completed commands, then JS ES module and EVM bytecode comparisons. |
 | S11 | Post-quantum STARK/FRI execution proofs against the common machine and separate soundness and privacy arguments. |
 | S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |
 | S13 | Discovery, funding metadata and synthetic USD 0.01 page-check fixtures. |

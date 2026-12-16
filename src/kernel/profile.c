@@ -2,8 +2,7 @@
    an unchosen branch, proof or call cannot bypass the admission rules. */
 #include <stdio.h>
 #include <string.h>
-#include "kernel/kernel.h"
-#include "kernel/machine.h"
+#include "kernel/profile.h"
 
 typedef struct {
   Plan plan;
@@ -111,7 +110,7 @@ static Plan *translate(Kernel *k, Judgement j) {
   return p;
 }
 
-static uint64_t decimal(Kernel *k, const char *s) {
+uint64_t scalar_decimal(Kernel *k, const char *s) {
   if (!*s || (s[0] == '0' && s[1])) refuse(k,"REFUSE_ENCODING","noncanonical number");
   uint64_t n = 0;
   for (unsigned i = 0; s[i]; i++) {
@@ -132,7 +131,7 @@ static void arguments(Kernel *k, const Plan *p, int argc, char **argv, uint8_t *
       if (strcmp(argv[i],"unit")) refuse(k,"REFUSE_ENCODING","expected unit");
       continue;
     }
-    uint64_t n = decimal(k,argv[i]);
+    uint64_t n = scalar_decimal(k,argv[i]);
     if (kind == M_BOOL) {
       if (n > 1) refuse(k,"REFUSE_TAG","flag tag must be 0 or 1");
       *buf++ = (uint8_t)n;
@@ -149,7 +148,7 @@ static unsigned digit(Kernel *k, char c) {
   return 0;
 }
 
-static void hexadecimal(Kernel *k, const char *s, uint8_t *buf, unsigned len) {
+void scalar_hex(Kernel *k, const char *s, uint8_t *buf, unsigned len) {
   if (s[0] != '0' || s[1] != 'x') refuse(k,"REFUSE_ENCODING","expected a 0x prefix");
   s += 2;
   for (unsigned i = 0; i < len; i++) {
@@ -160,11 +159,15 @@ static void hexadecimal(Kernel *k, const char *s, uint8_t *buf, unsigned len) {
   if (*s) refuse(k,"REFUSE_ENCODING","surplus input");
 }
 
+void print_hex(const uint8_t *bytes, size_t n) {
+  fputs("0x",stdout);
+  for (size_t i = 0; i < n; i++) printf("%02x",(unsigned)bytes[i]);
+  putchar('\n');
+}
+
 static void display(const Plan *p, const Frame *f, int hex) {
   if (hex) {
-    fputs("0x",stdout);
-    for (unsigned i = 0; i < f->written; i++) printf("%02x",(unsigned)f->output[i]);
-    putchar('\n');
+    print_hex(f->output,f->written);
     return;
   }
   Value v = f->reg[p->count-1];
@@ -173,13 +176,20 @@ static void display(const Plan *p, const Frame *f, int hex) {
   else printf("ok %s%llu\n",v.some ? "some " : "",(unsigned long long)v.n);
 }
 
-void profile(Kernel *k, Judgement entry, const char *cmd, int argc, char **argv) {
+const Plan *scalar_plan(Kernel *k, Judgement entry, Certificate *cert) {
+  Event *saved = k->trace;
   Plan *p = translate(k,entry);
-  Certificate cert;
-  const char *e = inspect_plan(p,&cert);
+  k->trace = saved;
+  const char *e = inspect_plan(p,cert);
   if (e) refuse(k,e,"scalar verification failed");
-  record(k,EV_PROFILE,entry.ty,entry.x,NULL,cert.instructions)->rule = "scalar-v1";
+  record(k,EV_PROFILE,entry.ty,entry.x,NULL,cert->instructions)->rule = "scalar-v1";
   k->admitted = p;
+  return p;
+}
+
+void profile(Kernel *k, Judgement entry, const char *cmd, int argc, char **argv) {
+  Certificate cert;
+  const Plan *p = scalar_plan(k,entry,&cert);
   if (!strcmp(cmd,"certify")) {
     if (argc) refuse(k,"REFUSE_ARGS","certify expects one entry name");
     printf("scalar-v1 inputs=%u instructions=%u frames=1 frame_bytes=%zu "
@@ -192,10 +202,10 @@ void profile(Kernel *k, Judgement entry, const char *cmd, int argc, char **argv)
   uint8_t buf[M_BYTES] = {0};
   if (hex) {
     if (argc != 1) refuse(k,"REFUSE_ARGS","expected one hex string");
-    hexadecimal(k,argv[0],buf,cert.input_bytes);
+    scalar_hex(k,argv[0],buf,cert.input_bytes);
   } else arguments(k,p,argc,argv,buf);
   Frame *f = allocate(k,sizeof *f);
-  e = machine_run(p,f,sizeof *f,1,M_STEPS,buf,cert.input_bytes);
+  const char *e = machine_run(p,f,sizeof *f,1,M_STEPS,buf,cert.input_bytes);
   if (e) refuse(k,e,"entry refused by the scalar loader");
   display(p,f,hex);
 }

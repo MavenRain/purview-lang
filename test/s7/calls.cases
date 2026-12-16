@@ -1,0 +1,29 @@
+kernel|0|=ok|build/langc check test/s7/primitives.lang
+program|0|=ok|build/langc check lib/d4/entries.lang
+identity|0|kernel=s7-v5 transparent=all name=reduceBoth|build/langc evidence test/s7/primitives.lang reduceBoth
+sha-empty|0|=0x00010000000000000020e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|build/langc eval-hex lib/d4/entries.lang sha256 0x0000000000000000
+keccak-abc|0|=0x000100000000000000204e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45|build/langc eval-hex lib/d4/entries.lang keccak256 0x0000000000000003616263
+merkle-empty|0|=0x000100000000000000020100|build/langc eval-hex lib/d4/entries.lang rootRows 0x0000000000000009010000000000000000
+ethereum-empty|0|=0x00010000000000000022000156e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421|build/langc eval-hex lib/d4/entries.lang rootRows 0x0000000000000009000000000000000000
+bad-mode|0|=0x0000|build/langc eval-hex lib/d4/entries.lang rootRows 0x0000000000000009020000000000000000
+bad-content|0|=0x0000|build/langc eval-hex lib/d4/entries.lang publishRows 0x0000000000000000
+cert|0|bytes-v1|build/langc certify lib/d4/entries.lang rootRows
+ir|0|pvir-v2|build/langc ir lib/d4/entries.lang rebaseRows
+abi|0|wasm-bytes-v1|build/langc abi lib/d4/entries.lang replaceRows
+eval|0|=ok some 0x0100|build/langc eval lib/d4/entries.lang rootRows 0x010000000000000000
+index|1|REFUSE_INDEX|build/langc check test/s7/bad-index.lang
+byte|1|REFUSE_INDEX|build/langc check test/s7/bad-byte.lang
+wrong|1|TYPE_REFL|build/langc check test/s7/bad-law.lang
+neutral|1|TYPE_REFL|build/langc check test/s7/bad-neutral.lang
+type|1|TYPE_MISMATCH|build/langc check test/s7/bad-bytes.lang
+selector|1|REFUSE_DEMAND|build/langc build test/s7/bad-selector.lang select
+selector-eval|1|REFUSE_DEMAND|build/langc eval test/s7/bad-selector.lang select 0 0x
+cert-extra|1|certify expects one entry name|build/langc certify lib/d4/entries.lang sha256 extra
+body|1|REFUSE_DEMAND|build/langc ir test/s7/bad-body.lang extra
+source|1|TYPE_REFL|build/langc build test/s7/bad-discharge.lang digest
+len-short|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang sha256 0x0000000000000001
+len-big|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang sha256 0xffffffffffffffff
+surplus|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang sha256 0x000000000000000061
+caps|1|REFUSE_ENCODING|build/langc eval-hex lib/d4/entries.lang keccak256 0x0000000000000001FF
+js|1|REFUSE_TARGET|build/langc js lib/d4/entries.lang rootRows
+evm|1|REFUSE_TARGET|build/langc evm lib/d4/entries.lang rootRows

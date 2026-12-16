@@ -1,0 +1,82 @@
+-- Reinterpret validated bytes. For account cells we decode the four
+-- fields then drop the root. Failure is unreachable on published rows.
+def readLogical : Decoder -> (h : Mode) -> (k : K_h h) -> Cell Bytes -> Cell (V_h h k) :=
+  fun decode h => caseInd Mode
+    (fun t => (k : K_h t) -> Cell Bytes -> Cell (V_h t k))
+    (fun k c => c)
+    (fun k => caseInd EthKey (fun j => Cell Bytes -> Cell (EthValue j))
+      (fun a c => option none
+        (fun bs => option none (fun f => some (eraseRoot f)) (decode bs)) c)
+      (fun w c => option none (refine Bytes nonempty) c) k) h
+
+def observedCell : (decode : Decoder) -> (h : Mode) -> (k : K_h h) ->
+  Cell (Payload_h decode h k) -> Cell Bytes :=
+  fun decode h k c => option none (fun p => some (payloadBytes decode h k p)) c
+
+def accountRead : (decode : Decoder) -> (a : Digest) -> (c : Cell (AccountPayload decode)) ->
+  Path (Cell Account)
+    (readLogical decode Ethereum (accountKey a) (observedCell decode Ethereum (accountKey a) c))
+    (forgetAccount decode c) :=
+  fun decode a c => caseInd (Cell (AccountPayload decode)) (fun v => Path (Cell Account)
+    (readLogical decode Ethereum (accountKey a) (observedCell decode Ethereum (accountKey a) v))
+    (forgetAccount decode v)) refl
+    (fun p (i : I) => option none (fun f => some (eraseRoot f)) (payload (payload p) @ i)) c
+
+def slotRead : (w : Prod Digest Digest) -> (decode : Decoder) -> (c : Cell Slot) ->
+  Path (Cell Slot)
+    (readLogical decode Ethereum (inr w) (observedCell decode Ethereum (inr w) c)) c :=
+  fun w decode c => caseInd (Cell Slot) (fun v => Path (Cell Slot)
+    (readLogical decode Ethereum (inr w) (observedCell decode Ethereum (inr w) v)) v)
+    refl (fun v => chosen Slot (nonempty (witness v))
+      (fun ok => pack (witness v) ok) (payload v)) c
+
+def observeForget : (decode : Decoder) -> (h : Mode) -> (k : K_h h) ->
+  (m : Rows_h decode h) -> Path (Cell (V_h h k))
+    (readLogical decode h k (observedCell decode h k (m k))) (forget decode h m k) :=
+  fun decode h => caseInd Mode (fun t => (k : K_h t) -> (m : Rows_h decode t) ->
+    Path (Cell (V_h t k))
+      (readLogical decode t k (observedCell decode t k (m k))) (forget decode t m k))
+    (fun k m => caseInd (Cell Bytes)
+      (fun c => Path (Cell Bytes) (observedCell decode MerkleDB k c) c)
+      refl (fun v => refl) (m k))
+    (fun k => caseInd EthKey (fun j => (m : Rows_h decode Ethereum) ->
+      Path (Cell (EthValue j))
+        (readLogical decode Ethereum j (observedCell decode Ethereum j (m j)))
+        (forget decode Ethereum m j))
+      (fun a m => accountRead decode a (m (accountKey a)))
+      (fun w m => slotRead w decode (m (inr w))) k) h
+
+def readThrough : (decode : Decoder) -> (h : Mode) -> (k : K_h h) -> (u : K) ->
+  Path Bytes (witness u) (keyBytes h k) -> (m : Rows_h decode h) ->
+  (v : Cell (V_h h k)) -> Path (Cell (V_h h k)) (forget decode h m k) v ->
+  Path (Cell (V_h h k)) (readLogical decode h k (rawView decode h m u)) v :=
+  fun decode h k u keyMatch m v law => chain (Cell (V_h h k))
+    (readLogical decode h k (rawView decode h m u)) (forget decode h m k) v
+    (chain (Cell (V_h h k))
+      (readLogical decode h k (rawView decode h m u))
+      (readLogical decode h k (observedCell decode h k (m k)))
+      (forget decode h m k)
+      (fun i => readLogical decode h k
+        (chain (Cell Bytes) (rawView decode h m u) (queryRows decode h m (keyBytes h k))
+          (observedCell decode h k (m k))
+          (fun j => queryRows decode h m (keyMatch @ j)) (payloadQuery decode h m k) @ i))
+      (observeForget decode h k m)) law
+
+def interpretEdit : (A : Type 0) -> (Cell Bytes -> Cell A) -> Edit Bytes -> Edit A :=
+  fun A f e => option (keep A) (fun c => set A (f c)) e
+def interpretAction : (A : Type 0) -> (f : Cell Bytes -> Cell A) -> (e : Edit Bytes) ->
+  (v : Cell Bytes) -> Path (Cell A) (act A (interpretEdit A f e) (f v)) (f (act Bytes e v)) :=
+  fun A f e v => caseInd (Edit Bytes)
+    (fun p => Path (Cell A) (act A (interpretEdit A f p) (f v)) (f (act Bytes p v)))
+    refl (fun x => refl) e
+
+def transferEdit : (A : Type 0) -> (f : Cell Bytes -> Cell A) -> (e : Edit Bytes) ->
+  (x y : Cell Bytes) -> (b t : Cell A) -> Path (Cell A) (f x) b -> Path (Cell A) (f y) t ->
+  Path (Cell Bytes) (act Bytes e x) y -> Path (Cell A) (act A (interpretEdit A f e) b) t :=
+  fun A f e x y b t bx ty step => chain (Cell A)
+    (act A (interpretEdit A f e) b) (f y) t
+    (chain (Cell A) (act A (interpretEdit A f e) b) (f (act Bytes e x)) (f y)
+      (chain (Cell A) (act A (interpretEdit A f e) b) (act A (interpretEdit A f e) (f x))
+        (f (act Bytes e x))
+        (fun i => act A (interpretEdit A f e) (backwards (Cell A) (f x) b bx @ i))
+        (interpretAction A f e x)) (fun i => f (step @ i))) ty

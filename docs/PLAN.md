@@ -8,6 +8,8 @@ in-memory S3 conversion evidence and bounded scalar R1 refusals into
 checked publication in `src/db/`. S4 checks [views and patches](VIEWS.md).
 S5 checks [cell signatures, duals and finite observers](CELLS.md)
 including D3 histories and the moving action.
+S6 implements [the scalar IR, checked Wasm launcher and export](TARGETS.md).
+S7 checks [D4 and D5](ROOTS.md) and adds [byte entries](BYTE-TARGETS.md).
 The [specification](../SPEC.md) distinguishes required
 behavior from proposed implementation details, and
 [validation](VALIDATION.md) records the measured evidence.
@@ -123,7 +125,7 @@ still need separate execution certificates for residual computations.
 The kit sample can trap on integer overflow. R1 is a requirement for
 the language. A successful sample build gives no evidence for R1.
 
-The proposed checker admits an executable only when it can establish
+The checker may admit an executable only when it can establish
 all of the following for every allowed input.
 
 1. Each function terminates. Check structural recursion or a decreasing
@@ -202,8 +204,10 @@ Keep these distinctions in examples and proofs.
 - S4 introduces the mode-indexed families alongside the general proofs
   in [the guest library](VIEWS.md). Keep the byte equality and alphabet
   premises explicit. Account decoding is a parameter here.
-  In S7 supply checked SHA-256 and Keccak-256 primitives, reference
-  definitions and shared vectors.
+  S7 supplies bounded SHA-256 and Keccak-256 primitives, independent
+  reference code and shared vectors. Check the codec law when
+  instantiating a mathematical model. The executable validates
+  accounts and requires complete slot sets for a full root.
 - Keep visibility, completed writes, held snapshots and commit rights
   separate. S8 covers the model and an executable verifier on finite
   maps. Keep the wire format and persistence abstract. Preserve the
@@ -253,6 +257,21 @@ Test mixed file modes and interruption on each supported platform.
 
 ## 7. Targets (R5)
 
+S6 implements T1 for the straight-line scalar fragment. `build/langc`
+rechecks source and binds the IR to the existing definition and type
+hashes and rules profile. The launcher checks the exact module, its
+decoded function, the complete input, the allowance and buffer sizes.
+The host supplies the [resource guarantees](TARGETS.md).
+`make check-target` exercises all scalar opcodes, checked failures,
+the two S5 entries, limits and invalid files with independent Wasm
+validation and execution. A bound on reader depth alone gives no work
+certificate. T2 and T3 remain disabled.
+
+S7 extends T1 with an exact byte operation, a pinned Wasm implementation
+and a distinct certificate. `make check-s7` includes independent byte
+and state models and comparisons across source, IR and both Wasm engines.
+See [the launch and memory rules](BYTE-TARGETS.md#decoder-and-launch).
+
 Lower checked definitions to a common first-order intermediate
 representation (IR). Preserve any path or transport that affects a
 result. Erase evidence only after proving that the remaining program
@@ -261,7 +280,7 @@ the extra work of each target.
 
 | Order | Artifact | Proposed checks |
 |---|---|---|
-| T1 | Wasm executable | Use a checked launcher and exported entry. Validate the module and input before narrowing. Reserve memory and stack. Exclude reachable traps, bad indirect calls and partial imports. |
+| T1 | Wasm executable | Check the complete module and input before narrowing. Reserve one page, fixed locals and stack. Run the single function export without imports or growth. The scalar profile has no calls. The byte profile checks all direct calls and excludes recursion. |
 | T2 | JS ES module | Export functions from a self-contained `.mjs`. Bound buffers and indices, avoid recursion on the host stack and check conversions and exceptions at the input boundary. |
 | T3 | EVM bytecode | Specify the fork, deployment and call inputs. Check code size, valid stack use, memory expansion, all exits and gas for deployment and execution. State how callers can enforce the bound. |
 
@@ -364,12 +383,12 @@ paid listings and fundraising campaigns are separate decisions.
 |---|---|
 | S0 | Scaffold with `tcc-wasm`, preserve the design, publish this plan and the two guides, and pass the sample gate. |
 | S1 | Record the twelve decisions, specification, host results, model checks and open obligations. |
-| S2 | Ported the kernel (`src/kernel/`, `kernel/prelude.lang`, `build/langc`) with directed graph maps, Dedekind paths, mixed substitution, Glue, checked `ua`/univalence, `hcomp`, `transp`, fixed HITs (`Coeq`, `Trunc`, `SetTrunc`), S3 evidence hooks and bounded scalar R1 refusals. Target emission remains refused. See [INTERVALS.md](INTERVALS.md) and [VALIDATION.md](VALIDATION.md). |
+| S2 | Ported the kernel (`src/kernel/`, `kernel/prelude.lang`, `build/langc`) with directed graph maps, Dedekind paths, mixed substitution, Glue, checked `ua`/univalence, `hcomp`, `transp`, fixed HITs (`Coeq`, `Trunc`, `SetTrunc`), S3 evidence hooks and bounded scalar R1 refusals. S2 refused target emission. See [INTERVALS.md](INTERVALS.md) and [VALIDATION.md](VALIDATION.md). |
 | S3 | Implemented [portable program records and transactions](TRANSACTIONS.md), replay without ordinary dependent checks, closure checks for changed types, queries, rename, rollback, recovery, verification and export. See [validation](VALIDATION.md). |
 | S4 | Implemented [views and patches](VIEWS.md) for design sections 1 and 2, including general proofs, sparse traversal conditions, mode-indexed Ethereum observations and S3 replay against a fresh check. See [validation](VALIDATION.md). |
 | S5 | Implemented [cells, duals and the finite former](CELLS.md). Checked design section 3 over general values and in both modes, including the moving action and observation. Checked the two-sided context action and exact finite classes. See [validation](VALIDATION.md). |
-| S6 | Check the common IR, bounds and first Wasm executable with its launcher against the evaluator. |
-| S7 | Add design sections 4 and 5. Check both modes, roots, differences, rebase and range replacement. |
+| S6 | Implemented [common IR v1 and Wasm v1](TARGETS.md) for bounded scalar entries. Compared the checked launcher and export with source reduction, the evaluator and Wasmtime. See [validation](VALIDATION.md). |
+| S7 | Implemented [publication, roots, differences, rebase and complete range replacement](ROOTS.md) for both modes. Checked [bounded byte entries](BYTE-TARGETS.md) on the evaluator, IR and Wasm. |
 | S8 | Model design sections 6 to 8 and check a finite-map verifier, world transitions and page stability. Keep the wire and persistence abstract. Track unproved correspondence claims. |
 | S9 | Compare the JS ES module with the evaluator and Wasm. |
 | S10 | Compare EVM bytecode with the same cases and check its gas and stack bounds. |

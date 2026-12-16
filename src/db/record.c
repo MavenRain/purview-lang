@@ -53,7 +53,8 @@ static const Rule rules[] = {
   {FREE_TREE,3,"Free C (B:C->Type) X:max(C,B,X)<=1"},
   {LEAF,2,"leaf T x:T (T=Free C B X,x:X)"},
   {FORK,3,"fork T c f:T (T=Free C B X,c:C,f:B c->T)"},
-  {FREE_IND,5,"freeInd T P l n t:P t (leaf x=>l x,fork c f=>n c f (ind.f))"}
+  {FREE_IND,5,"freeInd T P l n t:P t (leaf x=>l x,fork c f=>n c f (ind.f))"},
+  {BYTE_RUN,2,"byteRun:Fin17->Bytes->Option Bytes (Bytes=List Fin256; rows-v1; SHA256 Keccak256 forget publish canonical root delta changes rebase replace apply mask logical storage exterior prefix lookup; caps 8192/9216/16/2048/1024)"}
 };
 
 void set_word(unsigned char *p, uint64_t v, int width) {

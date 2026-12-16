@@ -8,8 +8,14 @@ TARGET = src/wasm.c
 SRC = src/main.c $(FRONT) $(TARGET)
 FRONT_TOOL = test/fronttool.c $(filter-out src/front/front.c src/front/lower.c,$(FRONT))
 HEADERS = $(wildcard src/*.h src/front/*.h)
-KERNEL = src/front/base.c src/front/lexer.c src/front/parser.c $(wildcard src/kernel/*.c)
-KH = $(wildcard src/kernel/*.h) $(HEADERS)
+BYTES = src/bytes/hash.c src/bytes/tree.c src/bytes/data.c
+WASM_CC ?= /opt/homebrew/opt/llvm@22/bin/clang
+WASM_LD ?= wasm-ld
+WASM_FLAGS = --target=wasm32 -mcpu=mvp -Oz -std=c99 -ffreestanding -fno-builtin \
+             -fno-vectorize -fno-slp-vectorize -fno-unroll-loops -fno-jump-tables -Wall -Wextra -Werror
+WASM_OBJECTS = $(patsubst src/bytes/%.c,build/wasm/%.o,src/bytes/run.c src/bytes/export.c $(BYTES))
+KERNEL = src/front/base.c src/front/lexer.c src/front/parser.c $(wildcard src/kernel/*.c) $(BYTES)
+KH = $(wildcard src/kernel/*.h src/bytes/*.h) $(HEADERS)
 CORE = $(filter-out src/kernel/main.c,$(KERNEL))
 RECORDS = src/db/fr.c src/db/poseidon2.c src/db/record.c
 PROOFS = $(RECORDS) src/db/proof.c src/db/replay.c
@@ -18,6 +24,19 @@ DATABASE = $(STORE) src/db/program.c src/db/snapshot.c src/db/candidate.c src/db
 SQLITE_FLAGS = -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DISABLE_INTRINSIC
 DBFLAGS = -DPURVIEW_KERNEL -Ibuild/sqlite
 DBH = $(wildcard src/db/*.h)
+IR_WASM = src/target/ir.c src/target/binary.c src/target/verify.c src/target/launch.c
+BYTE_TARGET = src/target/byte-ir.c src/target/byte-entry.c src/target/byte-decode.c \
+              src/target/byte-exec.c src/target/byte-wasm.c
+T1 = $(IR_WASM) src/target/entry.c src/target/command.c $(BYTE_TARGET)
+T1H = $(wildcard src/target/*.h) build/bytes.inc
+T1_CASES = test/target/commands.cases
+S7_DATA = test/s7/cases.c test/s7/reference.c test/s7/model.c test/s7/radix.c
+S7_CASES = $(wildcard test/s7/*.cases)
+S7_EXAMPLES = build/s7/examples.lang $(patsubst test/%,build/%,$(wildcard test/s7/no-*.lang))
+S7_FILES = build/roots.lang build/s7/radix.lang build/s7/byte-lookup.lang $(S7_EXAMPLES)
+WASMTIME_PREFIX ?= /opt/homebrew
+WASMTIME_CFLAGS ?= -isystem $(WASMTIME_PREFIX)/include
+WASMTIME_LIBS ?= -L$(WASMTIME_PREFIX)/lib -lwasmtime
 CASES = $(wildcard test/kernel/*.cases)
 KEYS = lib/view.lang lib/base.lang lib/keys.lang lib/coverage.lang
 VIEWS = $(KEYS) lib/entries.lang lib/order.lang \
@@ -45,6 +64,12 @@ INDEXED = build/views.lang lib/finite/sets.lang \
           lib/finite/quotient.lang lib/finite/change.lang \
           $(addprefix lib/d3/,history-h.lang moving-h.lang watch.lang watch-h.lang)
 S5_CASES = $(wildcard test/s5/*.cases)
+PUBLICATION = build/views.lang $(addprefix lib/d4/,publish.lang erase.lang publish-laws.lang \
+              root.lang root-laws.lang)
+CHANGES = build/publication.lang lib/finite/sets.lang \
+          $(addprefix lib/d5/,difference.lang difference-laws.lang cut.lang cut-laws.lang \
+            cover.lang cover-laws.lang decisions.lang modes.lang mode-laws.lang \
+            page.lang page-laws.lang)
 S5_SOURCES = $(wildcard test/s5/cells/*.lang test/s5/history/*.lang test/s5/indexed/*.lang)
 S5_FILES = build/cells.lang build/history.lang build/indexed.lang $(patsubst test/%,build/%,$(S5_SOURCES))
 SAN_DIR ?= build/sanitize
@@ -52,14 +77,78 @@ SAN = $(CC) $(CFLAGS) -O1 -fsanitize=address,undefined -fno-sanitize-recover=all
 
 .PHONY: build check check-kernel check-clang check-sanitize check-dashes kit kit-run clean check-db check-db-cli
 .PHONY: check-records check-replay check-store check-transactions check-isolation check-rename check-corpus check-integrity
+.DELETE_ON_ERROR:
 
 build: build/langc
+
+# Cross-compile only the fixed primitive library. TinyCC builds the
+# compiler, loader and execution machine. No compiler runs at export.
+build/wasm/%.o: src/bytes/%.c $(wildcard src/bytes/*.h) Makefile
+	mkdir -p build/wasm
+	$(WASM_CC) $(WASM_FLAGS) -c $< -o $@
+
+build/bytes.wasm: $(WASM_OBJECTS) Makefile
+	$(WASM_LD) --strip-all --compress-relocations --no-entry --export=run --export-memory \
+	  --stack-first -z stack-size=40960 --initial-memory=65536 --max-memory=65536 -o $@.tmp $(WASM_OBJECTS)
+	mv $@.tmp $@
+
+build/bytes.inc: build/bytes.wasm test/s7/template.sha256 gen/embed.c
+	shasum -a 256 -c test/s7/template.sha256
+	$(TCC) -run gen/embed.c $< $@
 
 # Purview checks one source in dependency order. A database can also
 # add the individual files in this order. No implicit domain imports.
 build/views.lang: $(VIEWS) Makefile
 	mkdir -p build
 	cat $(VIEWS) > $@
+
+build/publication.lang: $(PUBLICATION) Makefile
+	cat $(PUBLICATION) > $@
+
+build/changes.lang: $(CHANGES) Makefile
+	cat $(CHANGES) > $@
+
+build/roots.lang: build/changes.lang lib/d4/entries.lang lib/d4/vectors.lang
+	cat $^ > $@
+
+build/trie.lang: build/publication.lang lib/d4/radix.lang lib/d4/compress.lang lib/d4/trie-laws.lang
+	cat $^ > $@
+
+build/encoding.lang: build/trie.lang lib/d4/encoding.lang
+	cat $^ > $@
+
+build/s7/encoding.lang build/s7/byte-lookup.lang: build/s7/%.lang: build/encoding.lang test/s7/%.lang
+	mkdir -p build/s7
+	cat $^ > $@
+
+build/s7/radix.lang: build/s7/encoding.lang test/s7/radix.lang test/s7/link-data.lang test/s7/link-laws.lang
+	mkdir -p build/s7
+	cat $^ > $@
+
+$(S7_EXAMPLES): build/s7/%.lang: build/changes.lang test/s7/fixtures.lang test/s7/%.lang
+	mkdir -p build/s7
+	cat $^ > $@
+
+.PHONY: check-roots-db check-s7 check-s7-db-cli check-hash-reference
+check-s7-db-cli: build/records build/langc build/kernel-cli
+	build/records
+	build/kernel-cli build/langc --database test/db/s7/cli.cases
+
+check-roots-db: build/records build/views build/roots.lang build/s7/radix.lang
+	build/records
+	build/views roots
+	build/views trie
+
+check-hash-reference: build/s7-reference
+	build/s7-reference
+
+check-s7: check-hash-reference build/bytes.wasm build/langc build/kernel-cli $(S7_FILES) build/target-client build/s7-native build/s7-decode build/s7-compare
+	wasm-validate build/bytes.wasm
+	build/kernel-cli build/langc $(S7_CASES)
+	build/s7-native
+	build/s7-decode
+	build/target-client build/langc --bytes
+	build/s7-compare
 
 build/s4/%.lang: build/views.lang test/s4/%.lang
 	mkdir -p build/s4
@@ -129,8 +218,43 @@ build/prelude.c: kernel/prelude.lang gen/embed.c
 	mkdir -p build
 	$(TCC) -run gen/embed.c $< $@
 
-build/langc: $(KERNEL) $(KH) $(DATABASE) $(DBH) build/prelude.c build/sqlite3.o Makefile
-	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(DATABASE) build/prelude.c
+build/langc: $(KERNEL) $(KH) $(DATABASE) $(DBH) $(T1) $(T1H) build/prelude.c build/sqlite3.o Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(DATABASE) $(T1) build/prelude.c
+
+# No Wasmtime dependency in the compiler or the isolated kit.
+build/target-limits build/target-decoder: build/target-%: test/target/%.c $(IR_WASM) $(T1H) $(KH) $(DBH) src/kernel/machine.c Makefile
+	mkdir -p build
+	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< $(IR_WASM) src/kernel/machine.c
+
+build/target-client: test/target/client.c Makefile
+	mkdir -p build
+	$(TCC) $(CFLAGS) -o $@ $<
+
+build/s7-reference: test/s7/native.c test/s7/checks.h $(S7_DATA) Makefile
+	mkdir -p build
+	$(TCC) $(CFLAGS) -DREFERENCE_ONLY -o $@ $< $(S7_DATA)
+
+build/s7-native: test/s7/native.c test/s7/checks.h $(S7_DATA) $(BYTES) $(KH) Makefile
+	mkdir -p build
+	$(TCC) $(CFLAGS) -o $@ $< $(S7_DATA) $(BYTES)
+
+build/s7-decode: test/s7/decode.c test/s7/checks.h $(KH) $(T1H) src/target/byte-decode.c Makefile
+	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< src/target/byte-decode.c
+
+build/s7-compare: test/s7/compare.c test/s7/checks.h $(S7_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $@ $< $(S7_DATA) $(CORE) $(BYTE_TARGET) \
+	  src/target/ir.c src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
+
+build/target-compare: test/target/compare.c $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $@ $< $(CORE) $(IR_WASM) src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
+
+.PHONY: check-target
+check-target: build/langc build/kernel-cli build/target-decoder build/target-limits build/target-client build/target-compare build/views.lang build/cells.lang build/history.lang
+	build/target-decoder
+	build/target-limits
+	build/kernel-cli build/langc $(T1_CASES)
+	build/target-client build/langc
+	build/target-compare
 
 build/maps: test/kernel/maps.c src/kernel/dim.c src/kernel/dim.h probe/directed.c probe/lattice.c probe/models.h
 	mkdir -p build
@@ -212,8 +336,10 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS)
 	mkdir -p build
 	$(TCC) $(CFLAGS) -o build/fronttool $(FRONT_TOOL)
 
-check-clang: build/domain.c build/prelude.c build/sqlite3.o
+check-clang: build/domain.c build/prelude.c build/sqlite3.o build/bytes.inc
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(KERNEL) $(DATABASE) build/prelude.c test/kernel/*.c test/db/*.c
+	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) $(T1) test/target/*.c test/s7/*.c
+	$(CC) $(CLANG_FLAGS) -DREFERENCE_ONLY test/s7/native.c $(S7_DATA)
 	$(CC) $(CLANG_FLAGS) $(SRC) build/domain.c
 	$(CC) $(CLANG_FLAGS) $(FRONT_TOOL)
 
@@ -261,9 +387,10 @@ check-dashes:
 	if [ "$$status" -eq 0 ]; then echo "FAIL: an em-dash or en-dash is in the repository"; exit 1; \
 	elif [ "$$status" -ne 1 ]; then exit "$$status"; fi
 
-check: check-clang check-kernel check-db check-views check-views-db check-cells check-cells-db kit check-dashes
+check: check-clang check-kernel check-db check-s7-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-roots-db kit check-dashes
 
 SAN_CORE = $(patsubst %.c,$(SAN_DIR)/%.o,$(CORE))
+SAN_T1 = $(patsubst %.c,$(SAN_DIR)/%.o,$(T1))
 SAN_DB = $(patsubst %.c,$(SAN_DIR)/%.o,$(DATABASE) build/prelude.c) $(SAN_DIR)/sqlite3.o
 SAN_TESTS = $(addprefix $(SAN_DIR)/,records replay store $(DB_ALL))
 
@@ -271,16 +398,24 @@ $(SAN_DIR)/sqlite3.o: build/sqlite3.o
 	mkdir -p $(SAN_DIR)
 	$(SAN) -w $(SQLITE_FLAGS) -c build/sqlite/sqlite3.c -o $@
 
-$(SAN_CORE) $(filter-out $(SAN_DIR)/sqlite3.o,$(SAN_DB)): $(SAN_DIR)/%.o: %.c $(KH) $(DBH) build/sqlite/sqlite3.h Makefile
+$(SAN_CORE) $(SAN_T1) $(filter-out $(SAN_DIR)/sqlite3.o,$(SAN_DB)): $(SAN_DIR)/%.o: %.c $(KH) $(DBH) $(T1H) build/sqlite/sqlite3.h Makefile
 	mkdir -p $(@D)
 	$(SAN) $(DBFLAGS) -c $< -o $@
 
 $(SAN_TESTS): $(SAN_DIR)/%: test/db/%.c test/db/temp.h $(SAN_CORE) $(SAN_DB)
 	$(SAN) $(DBFLAGS) -o $@ $< $(SAN_CORE) $(SAN_DB)
 
-check-sanitize: $(SAN_TESTS) build/views.lang $(VIEW_FILES) $(S5_FILES)
+check-sanitize: $(SAN_TESTS) $(SAN_T1) build/views.lang $(VIEW_FILES) $(S5_FILES) $(S7_FILES)
 	mkdir -p $(SAN_DIR)
-	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/langc src/kernel/main.c $(SAN_CORE) $(SAN_DB)
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/langc src/kernel/main.c $(SAN_CORE) $(SAN_DB) $(SAN_T1)
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-decoder test/target/decoder.c $(IR_WASM) src/kernel/machine.c
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-limits test/target/limits.c $(IR_WASM) src/kernel/machine.c
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-client test/target/client.c
+	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $(SAN_DIR)/target-compare test/target/compare.c $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
+	$(SAN) -DREFERENCE_ONLY -o $(SAN_DIR)/s7-reference test/s7/native.c $(S7_DATA)
+	$(SAN) -o $(SAN_DIR)/s7-native test/s7/native.c $(S7_DATA) $(BYTES)
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/s7-decode test/s7/decode.c src/target/byte-decode.c
+	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $(SAN_DIR)/s7-compare test/s7/compare.c $(S7_DATA) $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
 	$(SAN) -DPURVIEW_KERNEL -o $(SAN_DIR)/evidence test/kernel/evidence.c $(SAN_CORE)
 	$(SAN) -o $(SAN_DIR)/machine test/kernel/machine.c src/kernel/machine.c
 	$(SAN) -o $(SAN_DIR)/maps test/kernel/maps.c src/kernel/dim.c
@@ -291,6 +426,18 @@ check-sanitize: $(SAN_TESTS) build/views.lang $(VIEW_FILES) $(S5_FILES)
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(CASES)
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(VIEW_CASES)
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(S5_CASES)
+	$(SAN_DIR)/target-decoder
+	$(SAN_DIR)/target-limits
+	$(SAN_DIR)/cli $(SAN_DIR)/langc $(T1_CASES)
+	$(SAN_DIR)/target-client $(SAN_DIR)/langc
+	$(SAN_DIR)/target-compare
+	$(SAN_DIR)/cli $(SAN_DIR)/langc $(S7_CASES)
+	wasm-validate build/bytes.wasm
+	$(SAN_DIR)/s7-reference
+	$(SAN_DIR)/s7-native
+	$(SAN_DIR)/s7-decode
+	$(SAN_DIR)/target-client $(SAN_DIR)/langc --bytes
+	$(SAN_DIR)/s7-compare
 	$(SAN_DIR)/records
 	$(SAN_DIR)/replay
 	$(SAN_DIR)/store
@@ -302,9 +449,12 @@ check-sanitize: $(SAN_TESTS) build/views.lang $(VIEW_FILES) $(S5_FILES)
 	$(SAN_DIR)/views
 	$(SAN_DIR)/cli $(SAN_DIR)/langc --database test/db/cli.cases
 	$(SAN_DIR)/cli $(SAN_DIR)/langc --database test/db/s5/cli.cases
+	$(SAN_DIR)/cli $(SAN_DIR)/langc --database test/db/s7/cli.cases
 	$(SAN_DIR)/views cells
 	$(SAN_DIR)/views history
 	$(SAN_DIR)/views indexed
+	$(SAN_DIR)/views roots
+	$(SAN_DIR)/views trie
 
 clean:
 	rm -rf build

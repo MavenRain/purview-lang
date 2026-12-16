@@ -1,0 +1,6 @@
+-- Same answer and scalar code as withEvidence in bounds.lang.
+-- Writing the type of the dependency changes its checked identity.
+def price : Nat := 19
+def plusProof : AddFits price 23 := fits
+def withEvidence := natAdd price 23 plusProof
+def retypedLaw : Path Nat withEvidence 42 := refl

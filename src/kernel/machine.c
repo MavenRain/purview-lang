@@ -97,54 +97,63 @@ const char *inspect_plan(const Plan *p, Certificate *cert) {
 /* The loop starts after validation. Every instruction writes one register
    and refers only to the reserved input or earlier registers. */
 static void execute(const Plan *p, Frame *f) {
+  /* Use scalar writes so the TinyCC loop needs no implicit calls to
+     library routines to initialize or copy aggregate values. */
   for (unsigned i = 0; i < p->count; i++) {
-    Step s = p->code[i];
-    Value v = {0,0};
-    switch (s.op) {
-    case M_ARG: v.n = f->arg[s.x]; break;
-    case M_NUM: case M_FLAG: case M_INDEX_LIT: v.n = s.imm; break;
+    const Step *s = &p->code[i];
+    uint64_t n = 0;
+    unsigned some = 0;
+    switch (s->op) {
+    case M_ARG: n = f->arg[s->x]; break;
+    case M_NUM: case M_FLAG: case M_INDEX_LIT: n = s->imm; break;
     case M_STAR: case M_NONE: break;
-    case M_VALUE: v.n = f->reg[s.x].n; break;
-    case M_SOME: v.n = f->reg[s.x].n; v.some = 1; break;
-    case M_IF: v = f->reg[f->reg[s.x].n ? s.y : s.z]; break;
+    case M_VALUE: n = f->reg[s->x].n; break;
+    case M_SOME: n = f->reg[s->x].n; some = 1; break;
+    case M_IF: {
+      const Value *arm = &f->reg[f->reg[s->x].n ? s->y : s->z];
+      n = arm->n;
+      some = arm->some;
+      break;
+    }
     case M_ADD: case M_MUL: case M_SUB: case M_LE: case M_EQ:
     case M_TRY_ADD: case M_TRY_MUL: case M_DIV: case M_MOD: {
-      uint64_t a = f->reg[s.x].n, b = f->reg[s.y].n;
-      switch (s.op) {
-      case M_LE: v.n = a <= b; break;
-      case M_EQ: v.n = a == b; break;
-      case M_SUB: v.n = a < b ? 0 : a-b; break;
-      case M_ADD: v.n = a + b; break;
-      case M_MUL: v.n = a * b; break;
+      uint64_t a = f->reg[s->x].n, b = f->reg[s->y].n;
+      switch (s->op) {
+      case M_LE: n = a <= b; break;
+      case M_EQ: n = a == b; break;
+      case M_SUB: n = a < b ? 0 : a-b; break;
+      case M_ADD: n = a + b; break;
+      case M_MUL: n = a * b; break;
       case M_TRY_ADD:
-        if (a <= UINT64_MAX-b) v = (Value){a+b,1};
+        if (a <= UINT64_MAX-b) { n = a+b; some = 1; }
         break;
       case M_TRY_MUL:
-        if (!b || a <= UINT64_MAX/b) v = (Value){a*b,1};
+        if (!b || a <= UINT64_MAX/b) { n = a*b; some = 1; }
         break;
-      case M_DIV: if (b) v = (Value){a/b,1}; break;
-      case M_MOD: if (b) v = (Value){a%b,1}; break;
+      case M_DIV: if (b) { n = a/b; some = 1; } break;
+      case M_MOD: if (b) { n = a%b; some = 1; } break;
       }
       break;
     }
     }
-    f->reg[i] = v;
+    f->reg[i].n = n;
+    f->reg[i].some = some;
   }
   /* The success envelope, followed by one complete result. */
-  Value v = f->reg[p->count-1];
+  const Value *v = &f->reg[p->count-1];
   f->written = 1;
   f->output[0] = 0;
   if (p->result.kind == M_UNIT) return;
   if (p->result.kind == M_BOOL) {
-    f->output[f->written++] = (uint8_t)v.n;
+    f->output[f->written++] = (uint8_t)v->n;
     return;
   }
   if (p->result.kind == M_MAYBE) {
-    f->output[f->written++] = (uint8_t)v.some;
-    if (!v.some) return;
+    f->output[f->written++] = (uint8_t)v->some;
+    if (!v->some) return;
   }
   for (unsigned i = 8; i; i--)
-    f->output[f->written++] = (uint8_t)(v.n >> (8*(i-1)));
+    f->output[f->written++] = (uint8_t)(v->n >> (8*(i-1)));
 }
 
 const char *machine_run(const Plan *p, Frame *f, size_t capacity,

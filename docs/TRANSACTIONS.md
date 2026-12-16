@@ -22,7 +22,7 @@ eight bytes. A frame is a byte length followed by exactly those bytes.
 
 The common header is `70 75 72 76 69 65 77 00 01`, one kind byte and
 the 32-byte rule-set digest. The digest covers the NUL-terminated string
-`purview/rules/1/s5-v4/transparent-all/d6/i32/u01/word64` and every
+`purview/rules/1/s7-v5/transparent-all/d6/i32/u01/word64` and every
 ID, framed ASCII signature and one-byte arity in order. Negative arities
 use the low byte and select the special forms below. This manifest uses
 IDs directly, so computing descriptor hashes has no circular dependency.
@@ -57,13 +57,14 @@ IDs directly, so computing descriptor hashes has no circular dependency.
   bodies are resolved syntax, with no reduction pass before hashing.
 
 [The wire tests](../test/db/records.c) pin the permutation, manifest,
-descriptors and exact bytes for `Nat` and `def price := 19` in all three profiles.
+descriptors and exact bytes for `Nat` and `def price := 19` in all four profiles.
 
 | Rules | Manifest | Definition hash for `def price := 19` |
 |---|---|---|
 | S3, `s2-v1` | `0aa0db2b6ac772b9b8ae57140064d2231111bdd512b23d28e2e5516338b936a5` | `100a54949ecd6f7dada2152c00b381522d94638bc889cf6ba3003d2dab57cf13` |
 | S4, `s4-v2` | `185aaafd9baedec84c358f392ff0359c9f5d9fc9bf52403ee78f168b4e39fec0` | `2cfd1c2550522c67305b639a97f8987d492a660e144bd3a75dbc816d462c39dd` |
 | S5, `s5-v4` | `1e5f33ea8eaf2101036b9e86d419be85de67e3dad1a1a4687b741c7da84a0928` | `0229427bfa4bd51900e761c5454dc55d73e3d5bd62d30c6bc731eef196889a63` |
+| S7, `s7-v5` | `2bafe3588760b923c4c49903292ada68cb384605628a025fbac981b958c590a8` | `1f6c583fae326c6eb73a6442f802d5bc9005651ea448e36e989bdbe0b18975ee` |
 
 S4 appends `caseInd` after `listInd`. Tag 90 has five children in
 order, the domain, motive, left branch, right branch and scrutinee.
@@ -88,6 +89,24 @@ heads agree. The wire tests pin each descriptor, definition digest,
 length, tag and prefix. They also change arities, lengths, descriptors
 and scopes, check renaming and reject these frames under S4.
 The [library constructions](CELLS.md) have no extra tags.
+
+S6 used S5 records. S7 appends `byteRun` with wire tag 95, two
+children in order (selector, input) and no numeric payload. Its
+271-byte descriptor has hash
+`1b4a999e54b9e902b6edcd0e0df070165d41acc00bb295d33d23951ad4ee40aa`.
+For `def digest := byteRun 0 nil` the type record has 194 bytes and
+the definition record has 578, with a 110-byte body and three
+annotations. The wire test builds both expected frames from fixed
+offsets and descriptor hashes and checks every truncated prefix.
+The descriptor fixes selector order, row profile and bounds. A change
+to its meaning requires a new profile even if its arity stays the same.
+The [replay tests](../test/db/replay.c) compare eight more edits with
+fresh checking. Concrete reductions and comparisons of stuck calls
+can depend on the selector or input. Keep the original conversion
+premise and replay it in scope under the proposed definitions.
+A `none` result is data. A resource refusal fails that check.
+The [target identities](BYTE-TARGETS.md#source-and-records) include
+the same rules digest. A store receipt grants no right over a D4 state.
 
 The frame version, application ID, SQLite schema 1 and `pvtrace1` stay
 fixed. The new rule digest changes the record and prelude identities

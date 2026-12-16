@@ -2,6 +2,7 @@
    A tool limit always leaves through refuse, including inside conversion. */
 #include <string.h>
 #include "kernel/kernel.h"
+#include "bytes/bytes.h"
 
 const char *tag_name(int tag) {
   static const char *const names[TAG_COUNT] = {
@@ -16,7 +17,7 @@ const char *tag_name(int tag) {
     "Glue","via","glue","unglue",
     "Coeq","classOf","link","coeqInd","Trunc","inc","squash","truncInd",
     "SetTrunc","setInc","squash2","setInd","List","nil","cons","listInd","caseInd",
-    "Free","leaf","fork","freeInd"
+    "Free","leaf","fork","freeInd","byteRun"
   };
   return names[tag];
 }
@@ -189,6 +190,36 @@ static N *beta(Kernel *k, N *x) {
   return result;
 }
 
+/* Force only a concrete selector and list. In particular, failure to
+   see a constructor on a neutral argument is never evidence of none. */
+static N *byte_run(Kernel *k,N *x) {
+  N *idx=whnf(k,x->a[0]);
+  if (idx->tag!=FIN_LIT) return x;
+  if (idx->val>=PV_OPERATIONS) refuse(k,"REFUSE_INDEX","invalid byte operation");
+  N *tail=whnf(k,x->a[1]);
+  if (tail->tag!=CONS && tail->tag!=NIL) return x;
+  uint8_t *p=allocate(k,PV_INPUT);
+  unsigned n=0;
+  while (tail->tag==CONS) {
+    if (n==PV_INPUT) return node(k,NONE,0);
+    N *b=whnf(k,tail->a[0]);
+    if (b->tag!=FIN_LIT) return x;
+    if (b->val>255) refuse(k,"REFUSE_INDEX","invalid byte");
+    p[n++]=(uint8_t)b->val;
+    tail=whnf(k,tail->a[1]);
+  }
+  if (tail->tag!=NIL) return x;
+  unsigned fuel=4096+16*n;
+  if (k->fuel<fuel) refuse(k,"CHECK_BUDGET","byte reduction limit");
+  k->fuel-=fuel;
+  uint8_t *out=allocate(k,PV_OUTPUT);
+  unsigned len=pv_bytes((unsigned)idx->val,p,n,out);
+  if (len==PV_NONE) return node(k,NONE,0);
+  N *answer=node(k,NIL,0);
+  while (len) answer=node(k,CONS,2,literal(k,FIN_LIT,out[--len]),answer);
+  return node(k,SOME,1,answer);
+}
+
 static N *step(Kernel *k, N *x) {
   N *a;
   switch (x->tag) {
@@ -196,6 +227,7 @@ static N *step(Kernel *k, N *x) {
   case HCOMP: case TRANSP: return kan_step(k,x);
   case COEQ_IND: case TRUNC_IND: case SET_IND: return hit_step(k,x);
   case MAP: return arrow(k,x->a[0],node(k,OPTION,1,x->a[1]));
+  case BYTE_RUN: return byte_run(k,x);
   case CASE_IND: {
     N *t = whnf(k,x->a[0]);
     a = whnf(k,x->a[4]);
@@ -452,9 +484,36 @@ static int compare(Kernel *k, N *ty, N *a, N *b) {
     return same(k,ty && ty->tag == OPTION ? ty->a[0] : NULL,a->a[0],b->a[0]);
   if (a->tag == INL || a->tag == INR)
     return same(k,ty && ty->tag == SUM ? ty->a[a->tag == INR] : NULL,a->a[0],b->a[0]);
-  if (a->tag == CONS)
-    return same(k,ty && ty->tag == LIST ? ty->a[0] : NULL,a->a[0],b->a[0]) &&
-           same(k,ty,a->a[1],b->a[1]);
+  if (a->tag == CONS) {
+    N *elem = ty && ty->tag == LIST ? ty->a[0] : NULL;
+    for (;;) {
+      if (!same(k,elem,a->a[0],b->a[0])) return 0;
+      a = a->a[1];
+      b = b->a[1];
+      if (a == b || same_structure(k,a,b)) return 1;
+      if (a->tag == APP && b->tag == APP) {
+        N *x = named_head(a), *y = named_head(b);
+        int left = 2 * MAX_ARGS;
+        if (x && y && x->val == y->val) {
+          Event *saved = k->trace;
+          if (same_alias(k,a,b,&left)) return 1;
+          mark_speculative(k,saved);
+        }
+      }
+      N *a1 = a, *b1 = b;
+      a = whnf(k,a);
+      b = whnf(k,b);
+      if (a == b || ((a != a1 || b != b1) && same_structure(k,a,b))) return 1;
+      if (a->tag != CONS || b->tag != CONS || a->count != 2 || b->count != 2 ||
+          a->val != b->val)
+        return same(k,ty,a,b);
+      if (!k->fuel) refuse(k,"CHECK_BUDGET","work limit while checking the term");
+      k->fuel--;
+    }
+  }
+  if (a->tag == BYTE_RUN)
+    return same(k,node(k,FIN,1,literal(k,NUM,PV_OPERATIONS)),a->a[0],b->a[0]) &&
+           same(k,node(k,LIST,1,node(k,FIN,1,literal(k,NUM,256))),a->a[1],b->a[1]);
   if (a->tag == IF)
     return same(k,NULL,a->a[3],b->a[3]) && same(k,node(k,FLAG,0),a->a[0],b->a[0]) &&
            same(k,a->a[3],a->a[1],b->a[1]) && same(k,a->a[3],a->a[2],b->a[2]);

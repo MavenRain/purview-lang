@@ -1,0 +1,62 @@
+def B : Type 0 := List (Fin 256)
+def sample : B := cons 97 (cons 98 (cons 99 nil))
+def digestHead : Option B -> Option (Fin 256) :=
+  fun r => option none (fun xs => listInd (Fin 256) (fun ys => Option (Fin 256))
+    none (fun b tail ih => some b) xs) r
+def reduceBoth : Path (Prod (Option (Fin 256)) (Option (Fin 256)))
+  (pair (digestHead (byteRun 0 sample)) (digestHead (byteRun 1 sample)))
+  (pair (some 186) (some 78)) := refl
+def eightZero : B -> B :=
+  fun t => cons 0 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0 t)))))))
+def merkleEmpty : B := cons 1 (eightZero nil)
+def ethereumEmpty : B := cons 0 (eightZero nil)
+def rootCases : Path (Prod (Option B) (Prod (Option B) (Option B)))
+  (pair (byteRun 5 merkleEmpty) (pair (byteRun 5 (cons 2 (eightZero nil))) (byteRun 5 nil)))
+  (pair (some (cons 1 (cons 0 nil))) (pair none none)) := refl
+def ethereumCase : Path (Option B) (byteRun 5 ethereumEmpty)
+  (option none (fun d => some (cons 0 (cons 1 d))) (byteRun 1 (cons 128 nil))) := refl
+
+def onePair : B := cons 1 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0
+  (cons 0 (cons 1 (eightZero (eightZero nil))))))))))
+def preserveEmptyValue : Path (Prod (Option B) (Option B))
+  (pair (byteRun 2 onePair) (byteRun 4 onePair)) (pair (some onePair) (some onePair)) := refl
+def neutralBytes : (i : Fin 17) -> (x y : B) -> Path B x y ->
+  Path (Option B) (byteRun i x) (byteRun i y) :=
+  fun i x y p (j : I) => byteRun i (p @ j)
+
+def doubleBlock : (B -> B) -> B -> B := fun f t => f (f t)
+def block256 : B -> B :=
+  doubleBlock (doubleBlock (doubleBlock (doubleBlock (doubleBlock eightZero))))
+def fullPacket : B -> B :=
+  doubleBlock (doubleBlock (doubleBlock (doubleBlock (doubleBlock block256))))
+def octet : Type 0 := Fin 256
+def block8 : octet -> octet -> octet -> octet -> octet -> octet -> octet -> octet -> B -> B :=
+  fun a b c d e f g h t => cons a (cons b (cons c (cons d
+    (cons e (cons f (cons g (cons h t)))))))
+def zeroSha : B :=
+  block8 159 29 203 195 92 53 13 96
+  (block8 39 249 139 224 245 200 180 59
+  (block8 66 202 82 183 96 68 89 192
+  (block8 196 43 227 170 136 145 61 71 nil)))
+def zeroKeccak : B :=
+  block8 24 192 175 161 184 197 253 11
+  (block8 137 99 191 163 191 21 180 226
+  (block8 193 141 237 46 18 155 202 39
+  (block8 131 221 210 217 146 24 50 179 nil)))
+
+-- A known extra constructor suffices even for an unknown head and tail.
+def hashLimits : (b : Fin 256) -> (tail : B) ->
+  Path (Prod (Prod (Option B) (Option B)) (Prod (Option B) (Option B)))
+    (pair (pair (byteRun 0 (fullPacket nil)) (byteRun 1 (fullPacket nil)))
+      (pair (byteRun 0 (fullPacket (cons b tail))) (byteRun 1 (fullPacket (cons b tail)))))
+    (pair (pair (some zeroSha) (some zeroKeccak)) (pair none none)) :=
+  fun b tail => refl
+
+-- Outputs deeper than MAX_DEPTH (384) convert cleanly on concrete CONS spines.
+def deepPacket : B :=
+  cons 1 (block8 0 0 0 0 0 0 0 1
+    (block8 0 0 0 0 0 0 0 1 (cons 0
+      (block8 0 0 0 0 0 0 2 0 (block256 (block256 nil))))))
+def deepOutput : Path (Prod (Option B) (Option B))
+  (pair (byteRun 4 deepPacket) (byteRun 2 deepPacket))
+  (pair (some deepPacket) (some deepPacket)) := refl

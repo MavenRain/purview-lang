@@ -116,8 +116,10 @@ function calls it, other work, allocation or stack use.
 The [scalar profile](STATUS.md#what-works) remains in force. [tickEntry](../lib/cells/tick-entry.lang)
 equates a one-step dual query and a free request with `invert`.
 [Presence](../lib/d3/presence-entry.lang) has a scalar implementation
-and a proof for every combination of input bits. The evaluator can
-certify and run these implementations. Trying to certify the general
+and a proof for every combination of input bits. The evaluator and
+[S6 Wasm launcher](TARGETS.md) can run these scalar implementations.
+The comparison includes both inputs of `invert` and all eight of
+`presenceEntry`. Trying to certify the general
 term `oneAdvance` returns `REFUSE_DEMAND`. No residual tree, recursive
 walk or unconstrained observation gains executable status from a law.
 
@@ -321,6 +323,12 @@ in the chosen mode.
   check the moving action at a free coordinate and at both endpoints.
   This construction only uses logical maps. It gives no account
   encoder, authenticated root or permission to publish.
+
+[S7](ROOTS.md) reuses the cell decision and observation approach.
+Logical agreement determines inheritance on rebase. A slot change
+can also change published account bytes, so the patch describing
+published changes can have an additional write. The D5 laws work
+pointwise for dependent cells without a finite-observer assumption.
 
 ## What the watches see
 

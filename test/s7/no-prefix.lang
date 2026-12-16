@@ -1,0 +1,2 @@
+def tooFar : Path (Cell Bytes) (afterCut keyB)
+  (cut K (fun k => Bytes) request oldRed onePairPage keyB) := refl

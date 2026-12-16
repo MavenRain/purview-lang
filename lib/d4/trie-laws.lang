@@ -1,0 +1,29 @@
+-- One law at arbitrary keys, values and starting trees. The only
+-- byte-index premise here concerns reflexivity on the 16 digits.
+def readInserted : NibRefl -> (ks : Nibbles) -> (v : Bytes) -> (t : Radix) ->
+  Path (Cell Bytes) (readAt ks (insertAt ks v t)) (some v) :=
+  fun ref ks => listInd Nibble (fun path => (v : Bytes) -> (t : Radix) ->
+    Path (Cell Bytes) (readAt path (insertAt path v t)) (some v))
+    (fun v t => refl)
+    (fun k path ih v t => chain (Cell Bytes)
+      (readAt (cons k path) (insertAt (cons k path) v t))
+      (readAt path (insertAt path v (below t k))) (some v)
+      (fun i => readAt path (flagIf (ref k @ i)
+        (insertAt path v (below t k)) (below t k))) (ih v (below t k))) ks
+
+-- Adding a suffix at one edge leaves any different branch untouched.
+def preserveBranch : (k j : Nibble) -> Path Flag (sameNib k j) flagNo ->
+  (ks : Nibbles) -> (v : Bytes) -> (t : Radix) ->
+  Path (Prod (Cell Bytes) Radix)
+    (pair (valueAt (insertAt (cons k ks) v t)) (below (insertAt (cons k ks) v t) j))
+    (pair (valueAt t) (below t j)) :=
+  fun k j different ks v t (i : I) => pair (valueAt t)
+    (flagIf (different @ i) (insertAt ks v (below t k)) (below t j))
+
+def canonicalCong : (decode : Decoder) -> (codec : Codec decode) ->
+  (store : StorageRoot) -> (a b : RootEncoder) -> (h : Mode) ->
+  (m n : State_h h) -> (dm : RootDomain h m) -> (dn : RootDomain h n) ->
+  Path (State_h h) m n -> Path (Root h)
+    (root_h decode codec store (canonicalFolds a b) h m dm)
+    (root_h decode codec store (canonicalFolds a b) h n dn) :=
+  fun decode codec store a b => rootCong decode codec store (canonicalFolds a b)

@@ -243,6 +243,10 @@ int main(void) {
   no_change("UPDATE meta SET rules=zeroblob(32)","DB_VERSION");
   no_change("UPDATE meta SET rules=X'0aa0db2b6ac772b9b8ae57140064d2231111bdd512b23d28e2e5516338b936a5'",
             "DB_VERSION");
+  no_change("UPDATE meta SET rules=X'185aaafd9baedec84c358f392ff0359c9f5d9fc9bf52403ee78f168b4e39fec0'",
+            "DB_VERSION");
+  no_change("UPDATE meta SET rules=X'1e5f33ea8eaf2101036b9e86d419be85de67e3dad1a1a4687b741c7da84a0928'",
+            "DB_VERSION");
   no_change("UPDATE meta SET prelude=zeroblob(32)","DB_VERSION");
   no_change("PRAGMA ignore_check_constraints=ON; UPDATE meta SET schema_id=4294967297","DB_VERSION");
   no_change("UPDATE history SET root=zeroblob(32)","DB_INTEGRITY");

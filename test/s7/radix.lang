@@ -1,0 +1,13 @@
+def digitsExample : Path Nibbles (nibbles (cons 0 (cons 162 (cons 255 nil))))
+  (cons 0 (cons 0 (cons 10 (cons 2 (cons 15 (cons 15 nil)))))) := refl
+
+def shortBranch : Radix :=
+  insertAt (cons 6 (cons 1 (cons 10 (cons 2 nil)))) (cons 80 nil)
+    (insertAt (cons 6 (cons 1 (cons 10 (cons 15 nil)))) (cons 81 nil) vacant)
+def valuedBranch : Radix := insertAt (cons 6 (cons 1 nil)) nil shortBranch
+def shortPath : Path (Option Labelled)
+  (topLabel (contractTrie shortBranch)) (some (pair (cons 6 (cons 1 (cons 10 nil))) none)) := refl
+def internalValue : Path (Prod (Option Labelled) (Cell Bytes))
+  (pair (topLabel (contractTrie valuedBranch))
+    (readAt (cons 6 (cons 1 (cons 10 (cons 2 nil)))) valuedBranch))
+  (pair (some (pair (cons 6 (cons 1 nil)) (some nil))) (some (cons 80 nil))) := refl

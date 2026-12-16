@@ -2,6 +2,7 @@
    textual substitution. Only the checker constructs core applications. */
 #include <string.h>
 #include "kernel/kernel.h"
+#include "bytes/bytes.h"
 
 typedef const Term T;
 typedef struct { const char *name; int tag, arity; } Builtin;
@@ -28,6 +29,7 @@ static const Builtin ops[] = {
   {"List",LIST,1},{"nil",NIL,0},{"cons",CONS,2},{"listInd",LIST_IND,5},
   {"caseInd",CASE_IND,5},
   {"Free",FREE_TREE,3},{"leaf",LEAF,2},{"fork",FORK,3},{"freeInd",FREE_IND,5},
+  {"byteRun",BYTE_RUN,2},
   {"AddFits",FIT_ADD,2},{"MulFits",FIT_MUL,2},{"fits",FIT,0},
   {"natAdd",ADD,3},{"natMul",MUL,3},{"natSub",SUB,2},{"natEq",EQ,2},
   {"natLe",LE,2},{"natDiv",UNSAFE_DIV,2},{"natMod",UNSAFE_DIV,2},
@@ -732,6 +734,13 @@ static Judgement operation(Kernel *k, const Builtin *b, T **a, N *want) {
   case LIST_IND: return list_ind(k,a);
   case CASE_IND: return case_ind(k,a);
   case FREE_TREE: case LEAF: case FORK: case FREE_IND: return free_op(k,op,a);
+  case BYTE_RUN: {
+    N *idx = node(k,FIN,1,literal(k,NUM,PV_OPERATIONS));
+    N *bytes = node(k,LIST,1,node(k,FIN,1,literal(k,NUM,256)));
+    N *op_index = check(k,a[0],idx);
+    N *input = check(k,a[1],bytes);
+    return (Judgement){node(k,BYTE_RUN,2,op_index,input),node(k,OPTION,1,bytes)};
+  }
   case NIL: case CONS: {
     if (!want) refuse(k,"TYPE_INFER","give the list element type");
     need(k,want->tag == LIST,"expected a list");

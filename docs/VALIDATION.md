@@ -8,6 +8,407 @@ All guarded runs use `probe/guard.py` and verify guard verdict `exit`
 separately from the child exit status. A caught trap, timeout, memory
 kill or finite sample never counts as a proof.
 
+## S7 publication, roots and changes
+
+Use [PIN](../PIN), a private temporary directory `$D` outside the
+checkout and a new sanitizer directory. TinyCC builds the checker,
+compiler and launchers. Clang and LLD 22.1.8 build just the freestanding
+Wasm library. Its [digest](../test/s7/template.sha256) is a prerequisite
+for embedding. WABT 1.0.39 and the Wasmtime C API 48.0.1 validate and
+run the modules independently of the in-tree reader and interpreter.
+
+Run the commands separately. The full gate includes the first three
+focused checks. The wall limits allow for six separate program
+database runs on a shared host. They never change an entry certificate,
+checker limit or CLI alarm. For a clean check, export the staged index
+to a new empty tree with `git checkout-index --all --prefix=ABSOLUTE_DIRECTORY/`.
+Compare its file checksums and run the build and full gate there too.
+
+```text
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 2048 --timeout 600 -- make build
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 3072 --timeout 3600 -- make check-target
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 3072 --timeout 3600 -- make check-s7 check-s7-db-cli
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 64800 -- make check
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 43200 -- make check-sanitize SAN_DIR=$D/san
+```
+
+### What counts as evidence
+
+- [The guest laws](ROOTS.md#what-the-checker-proves) include erasure
+  after publication, idempotence and congruence, read after radix
+  insertion, difference reconstruction, minimality, both rebase
+  cases, cut inside and outside, union, mask and finite cover.
+  `installChanges` interprets published changes at every typed key.
+  Its state path assumes validity and source agreement inside the
+  region. `keyInDomain` supplies the write bound for both modes.
+- Keep the byte premises, alphabet coverage, codec law, correctness
+  of the chosen folds, well-formed account fields, state completeness
+  and agreement with a common target where used. No proof obtains
+  binding from root equality. No merge authenticates a page.
+- [The tree argument](ROOTS.md#reference-trees-and-byte-rules) relates
+  radix contraction to sorted partitions. The [execution argument](BYTE-TARGETS.md)
+  counts operations, bytes and stack and explains the checked preflight.
+  These are hand arguments. General agreement of the C byte operation
+  with the guest definitions, machine simulation, physical storage
+  correspondence, authentication and execution proofs remain open.
+- The source paths include reduction of closed calls against reference
+  preimages, the empty commitments, both byte thresholds, all 256
+  lookup cases and the 8,192-byte hash boundary. An additional cons
+  must reduce to none even with a variable head and tail at that point.
+  A wrong observation, a missing premise and a different neutral call
+  have dedicated refusal tests. See [the cases](../test/s7).
+
+### Finite evidence for both modes
+
+| Check | Expected observations |
+|---|---|
+| S7 kernel CLI | 35 accepted, 23 refused with exact diagnostics |
+| S7 database CLI | 8 accepted and 4 refused |
+| `make check-hash-reference` | 21 independent external digest cases in a separate link without production objects |
+| Native data cases | 619 some, 217 none, 19 outside the profile |
+| Independent MerkleDB model | 38,637 comparisons |
+| Independent Ethereum model | 2,869 some, 2 none |
+| Wasm body reader | 344 refusals and 17 matching and mismatching selector pairs |
+| CLI file round trips | 8 comparisons, 3 WABT validations, 24 successful calls and 22 exact refusals |
+| All 17 byte modules | 836 data cases plus both models, 10,479 artifact and admission refusals, 85 bad export inputs |
+
+The [independent hashes](../test/s7/reference.c) derive SHA constants
+from prime roots and use coordinates and a round bit generator for
+Keccak. [The trie oracle](../test/s7/radix.c) builds an uncompressed
+tree. The [fixed cases](../test/s7/cases.c) include the empty string,
+`abc`, padding boundaries, 31 and 32 bytes of value and encoded
+child, odd and even paths, a value on an internal vertex, the
+1,024-byte key, a lone storage child, supplied exterior digests,
+partial storage, stale account fields and nonminimal RLP. One case
+combines 16 material and 16 opaque paths. Another expands a full
+8,192-byte request to 8,600 bytes by restoring twelve storage roots.
+
+The [MerkleDB product](../test/s7/model.c) takes all 27 states on
+three keys with absent, present empty and one-byte values, every
+ordered endpoint pair, all current maps for rebase and all six
+nonempty intervals. Ethereum takes three account cells and three
+slot cells, all 729 triples for rebase and all three nonempty
+intervals. For change installation it visits each receiver agreeing
+with the base inside the interval. A slot without its account still
+has logical meaning. The two such states give none for a complete
+Ethereum root.
+
+[The driver](../test/s7/compare.c) checks each of the 42,344 data
+and model answers by kernel reduction, evaluator, serialized and
+decoded IR, checked Wasm and Wasmtime. It compares the complete
+encoded answer including the option tag. There are 219 data-level
+none results. Admission refusals are counted separately. It tests
+exact and one-short allowances, absent budgets, truncated or changed
+files, overlapping buffers, bad framing and lengths. Direct calls to
+the builder and validator with zero scratch space or one byte too
+little must refuse without changing the reported budget. The raw export
+is called with five invalid inputs per operation. It must return zero
+without writing a result. A valid packet that yields none writes
+`00 00`. The [file client](../test/target/client.c) also changes a
+selector while retaining a WABT-valid module. The launcher rejects it.
+
+### Compatibility checks
+
+The [wire table](TRANSACTIONS.md#record-identity) keeps the three
+earlier profiles and appends the fourth, `s7-v5`. Preserve the
+S5 and S6 rules digest and the S6 price IR as historical vectors.
+The checker records the new type and comparison premises. The
+byte-call frame test verifies 194 type bytes, 578 definition bytes,
+child order and truncations. The [replay comparisons](../test/db/replay.c)
+retain 34 examples and 20 tree comparisons and add eight comparisons
+for byte operations. Integrity now rejects 19 damaged snapshots,
+including old rule digests. Both count and byte crossings must still
+roll back. A separate S6 database and its export returned `DB_VERSION`
+with unchanged file checksums. The S6 price artifacts returned
+`REFUSE_IR` and `REFUSE_MODULE`.
+
+`rootRows` in the small entry file and in the full roots bundle has
+the same definition hash
+`02ee864aff075fa7ba73e77bbedbf24d755257e61799a9bbf93806debbde8e56`.
+The 162-byte IR and 11,289-byte module have SHA-256 checksums
+`c6b82ae356fce00e5a32b9c19e3b3fb34e9e98793e3c09a97b48a7c20298fe7c`
+and `0e7475e38315c3974bb721862080d1510a9fa3c116ca7f7bb829f423ea73bb19`.
+These file checksums are independent of the program hash.
+
+Keep the S2 kernel 72/138, database 13/5, S4 23/35, S5 54/130,
+S5 database 10/2 and S6 target 15/28 CLI counts (accepts/refusals).
+Retain the 31-file, 248-definition corpus with 3,699 replays and
+the bounded trace test. The scalar suite still requires 61 decoder
+checks, 1,767 binding and resource checks, 29 file comparisons and
+31 modules with 136,057 answers including 486 none, 93 refused
+inputs and 31 negative export lengths. Its client adds a refusal
+for the historical IR. The isolated S1 kit compares 813 cases.
+Both profiles require `REFUSE_TARGET` for `js` and `evm`.
+
+### S7 program database checks
+
+Give each bundle its own fresh store with the same 11 prelude entries.
+These are the expected counts in [the driver](../test/db/views.c).
+Definitions exclude the prelude. Proofs are results on add. Rebound
+counts dependents whose evidence was rebound on the valid edit. The
+last two columns count replayed comparisons.
+
+| Program | Definitions | Proofs | Rebound | Update | Verify |
+|---|---:|---:|---:|---:|---:|
+| views | 358 | 129 | 31 | 1,811 | 11,914 |
+| cells | 314 | 126 | 11 | 386 | 12,421 |
+| history | 438 | 177 | 8 | 240 | 16,771 |
+| indexed | 480 | 191 | 21 | 1,031 | 17,143 |
+| roots | 501 | 182 | 15 | 1,105 | 17,933 |
+| trie | 500 | 156 | 19 | 602 | 16,009 |
+
+For each program, require two refused updates, no corresponding
+receipts, unchanged generation and tracked definition after each,
+then one sound edit with a receipt and zero ordinary dependent
+rechecks. Verify the result and compare every definition to a
+fresh submission. The two S7 trials change the empty digest and
+the difference decision in roots, and digit expansion and the
+branch test in trie. Their controls preserve the original answers.
+The roots program fills all 512 slots. Keep the same checker limits
+and use separate bundles for later proofs.
+
+### S7 measurements on the candidate
+
+On December 15, 2026 the guarded `make check-clang check-s7 check-target`
+took 238.783 s with 3,072 MiB and 3,600 s allowed. The guard reported
+214.1 MiB sampled and 212.2 MiB for the child, verdict `exit` and
+status zero. This included the 68 direct scratch-capacity refusals.
+After adding those checks the generated `rootRows` files still matched
+the two checksums above. The arm64 disassembly confirmed the native
+frame sizes in [the byte profile](BYTE-TARGETS.md#native-stack-and-host-contract).
+The validation frame includes a further 16 KiB during loading.
+Use the S7 handoff for the full gate, sanitizer and clean export logs
+and their separate limits, peaks and elapsed times.
+
+## S6 checked IR and Wasm
+
+This section describes the S6 compiler. The S1 to S5 sections
+preserve the results at those milestones, including target commands
+that were disabled before S6.
+
+Use the tools in [PIN](../PIN), including WABT and the Wasmtime C API
+for independent tests. The TinyCC compiler and launcher have no run-time
+dependency on either. Use a fresh absolute directory `$D` outside the
+checkout. Run each command separately with the [guard](../probe/guard.py).
+Record the verdict, child exit, elapsed seconds and both memory peaks.
+
+```text
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 36000 -- make check
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 4096 --timeout 36000 -- make check-sanitize SAN_DIR=$D/san
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 2048 --timeout 1800 -- make check-target
+```
+
+The wall limits allow for shared hosts and four fresh database runs.
+They do not change any entry certificate, compiler limit or CLI alarm.
+For a clean build, export the index to an empty directory with
+`git checkout-index --all --prefix=ABSOLUTE_DIRECTORY/`. Check the
+tracked path hashes and repeat `make check` there.
+
+### Proofs, assumptions and hand argument
+
+- The kernel checks the existing S5 paths for `invert` and
+  `presenceEntry`. The [target fixture](../test/target/bounds.lang)
+  adds three compound paths. They cover reduction at and beyond the
+  instruction limit, path application and transport, checked branches
+  and the bits of eight constants near signed encoding boundaries.
+  They state facts about Purview terms. In particular, calculating
+  `firstOver` in a proof does not admit a 257-instruction executable.
+- The [correspondence argument](TARGETS.md#correspondence-and-safety-argument)
+  is by hand. It assumes checked source judgements and the stated
+  machine and host semantics. It treats layout erasure, fit evidence,
+  indices, all arithmetic cases, the two arms of a branch, payload
+  observability, byte order, stack effects, guarded exits and bounds.
+  The compiler refuses unsupported residual paths, transports and
+  readers. This preserves the general library laws.
+- The [caller](TARGETS.md#certificate-and-caller-obligations) must
+  provide backing storage, disjoint buffers, a sufficient native stack
+  and uninterrupted execution. Source checking, building, loading and
+  formatting take place outside the admitted call. Wasmtime provides
+  an independent comparison, with no claim about arbitrary JIT resource
+  use. No S11 execution proof or general compiler correctness theorem
+  follows from these checks.
+
+### Finite comparisons
+
+[The comparison driver](../test/target/compare.c) applies checked
+source terms and reconstructs input and answer bytes from their types.
+It compares those bytes with the original scalar evaluator, the
+decoded IR, the launcher and Wasmtime. The first two machine executions
+share the scalar loop. The source reduction and the external Wasm engine
+are independent of that loop. The external engine validates every
+module, checks imports, exports and the fixed memory, then calls `run`.
+
+| Coverage | Result |
+|---|---|
+| Executables | 31 modules, all 18 scalar opcodes |
+| Complete encoded answers | 136057 equal, including 486 successful `none` outcomes |
+| Small domains | Both `invert` inputs, all eight `presenceEntry` inputs and all 65536 pairs each for `byteEq` and `byteLe` |
+| Malformed arguments | 93 matched refusals, plus a negative raw export length for every module |
+| Target CLI table | 15 accepted and 28 refused |
+| File and CLI checks | 29 three-way comparisons, 10 WABT validations, 98 successful calls and 60 expected failures |
+| Separate body analysis | 61 checks of types, control, lengths, addressing and divisor safety |
+| Resources and binding | 1767 checks, including every single-byte position and truncation of a 205-byte IR and 612-byte module |
+
+The arithmetic sample includes zero, one, 32-bit and 64-bit boundaries,
+fit and overflow, truncating subtraction, a zero divisor and nonzero
+quotient and remainder cases. The eight-word fixtures use repeated and
+rotated edge values. The largest fixture `limit` consumes eight words,
+expands to 256 instructions and allows ten bytes of answer. It gives
+3297 IR bytes and 7157 Wasm bytes, with 1798 Wasm instructions, 521
+locals and peak operand height four. In steps, frames, stack slots and
+bytes its IR certificate is `339 1 520 16458`. Wasm uses
+`68002 1 527 213066`.
+
+### Refusals and identity
+
+[The resource tests](../test/target/limits.c) exercise exact allowances,
+each shortfall, missing bounds, arithmetic overflow in the certificate,
+frame capacity, tags, lengths, indices and stale storage. The
+[body tests](../test/target/decoder.c) check the decoder apart from the
+full translation check. Balanced bodies accept eight live operands and
+8192 instructions, separately. The next sizes, nine and 8193, fail.
+The [CLI tests](../test/target/client.c) include
+63 and 64 name bytes, 512 and 513 source slots including the prelude,
+oversize files, stale code and a changed type. WABT accepts a module
+whose add was changed to subtract. Purview rejects it because the body
+no longer implements the bound entry. On malformed input the raw
+export returns zero without storing. The checked launcher refuses
+before calling it. The normal result of checked overflow or division
+by zero has length two and bytes `0000`.
+
+Only the previous `ir`, `abi` and `build` refusal rows for supported
+entries changed. This moves the kernel CLI from 69/141 to 72/138 and
+the S5 CLI from 51/133 to 54/130 (accepts/refusals). `js` and `evm`
+still give `REFUSE_TARGET`. The S1 kit is a separate comparison. Its
+813 cases do not enter any S6 count.
+
+### Native reservation check
+
+On the pinned AArch64 TinyCC build, `sizeof(IR)` was 6512 bytes,
+`sizeof(Frame)` was 4176 and `sizeof(WasmFrame)` was 200840. Compare
+the first two separately with 8192 and the last with 212992. The
+two frames leave more than the required 1024 bytes for the execution
+loop. Inspect the native code with
+
+```text
+xcrun llvm-objdump --disassemble-symbols=_run_export,_execute --no-show-raw-insn build/langc
+```
+
+Each prologue saves 224 bytes and adjusts the stack by another 64
+or 80 bytes respectively. Neither loop calls out. These measurements
+apply to this compiler, build and architecture. The surrounding loader,
+the driver's native stack and the instrumentation in a sanitizer build
+have separate costs.
+
+### Continuity with the reviewed S5 tree
+
+The S5 handoff recorded tree `6bd495a`. S6 started from the reviewed
+commit `3e797f5`. The latter already has 159 transaction
+commands and 17 damaged-snapshot refusals in place of 153 and 16.
+The record test keeps the S3, S4 and S5 wire vectors and the S5
+`s5-v4` rules digest. A separate 165-byte IR vector for `price`
+checks the existing hashes and the new layout and costs. The compiler
+does not open or convert old stores.
+
+The reviewed `allContexts` in `lib/finite/summary.lang` changes the
+fresh replay count for exactly one definition in each of two bundles.
+Replaying the checked proofs by name on both trees after the sound
+edit gives 43 requirements and seven references for that definition
+at handoff, then 29 and five after review. Thus cells and history each
+lose 16 comparisons on verification. The update counts and the counts
+for every other definition agree. The S5 table below already reflects
+the review. These are the two sets of observations, with S6 using
+the reviewed sources.
+
+| Program | User definitions | Proofs on add | Rebound | Update | Verify at S5 handoff | Verify after review and at S6 |
+|---|---:|---:|---:|---:|---:|---:|
+| views | 358 | 129 | 31 | 1811 | 11914 | 11914 |
+| cells | 314 | 126 | 11 | 386 | 12437 | 12421 |
+| history | 438 | 177 | 8 | 240 | 16787 | 16771 |
+| indexed | 480 | 191 | 21 | 1031 | 17143 | 17143 |
+
+Each program has a separate database with 11 prelude definitions and
+512 total slots. Two bad edits preserve the generation and root and
+leave no receipt. The sound edit checks the single edited declaration
+and rechecks zero ordinary dependents. A separate fresh check agrees
+on every active definition, type, flag and origin.
+
+### S6 measurements
+
+These runs used the host above on December 14 and 15, 2026, Pacific
+time. The candidate checkout came from the reviewed index, with only
+S6 changes.
+The two memory columns give peak MiB sampled by the guard and
+reported for the child. The sanitizer build used a fresh absolute
+`SAN_DIR` outside the checkout. AddressSanitizer and
+UndefinedBehaviorSanitizer reported no findings.
+
+| Command or check | MiB / s allowed | Wall s | Polled | Child | Exit / verdict |
+|---|---:|---:|---:|---:|---|
+| Reviewed S5 `make check` before repository edits | 4096 / 36000 | 14937.666 | 204.8 | 204.5 | 0 / exit |
+| S6 `make check` | 4096 / 36000 | 11504.815 | 232.7 | 230.8 | 0 / exit |
+| S6 `make check-target` | 2048 / 1800 | 63.249 | 175.0 | 174.5 | 0 / exit |
+| S6 `make check-sanitize` | 4096 / 36000 | 3358.160 | 712.8 | 697.6 | 0 / exit |
+| Candidate `make check-target check-clang` | 2048 / 1800 | 70.347 | 226.3 | 225.7 | 0 / exit |
+| Candidate `make check-sanitize` | 4096 / 36000 | 7371.389 | 689.4 | 693.0 | 0 / exit |
+| Independent S1 models | 1024 / 600 | 7.478 | 1.5 | 1.5 | 0 / exit |
+| SQLite 3.54.1 visibility | 1024 / 600 | 0.320 | 3.7 | 5.3 | 0 / exit |
+| SQLite with `MIXED_READER` | 1024 / 600 | 0.321 | 0.0 | 5.2 | 0 / exit |
+| S1 external hash vectors | 1024 / 180 | 0.465 | 1.4 | 1.4 | 0 / exit |
+
+The S6 compiler reported the same definition and type hashes as
+seven `query details` calls on four fresh databases built with the
+reviewed S5 compiler. I checked `invert` in cells and `presenceEntry`
+in history. In test/target I checked `price` and `withEvidence` in
+both fixtures and `limit` in bounds.lang. The two
+versions of `price` have equal types. Adding the annotation changes
+both its own definition hash and the hash of `withEvidence`. Both
+versions of `withEvidence` still return 42.
+
+The S6 rerun of the independent models and both visibility tests
+matched the earlier output line for line. I used separate paths for
+the log directory and binary after a path collision in the first
+rerun prevented compiling and launching the model.
+
+TinyCC and sanitized Clang emitted identical IR and Wasm files for
+`invert`, `presenceEntry` and `limit`. WABT confirmed function body
+sizes of 87, 135 and 3748 bytes. The evaluator, IR and Wasm commands
+gave these answers in both builds with the exact allowances.
+
+| Entry and arguments | IR allowance | Wasm allowance | Answer |
+|---|---|---|---|
+| `invert 0` | `9 1 9 16387` | `65599 1 15 212995` | `0x0001` |
+| `presenceEntry 1 0 1` | `13 1 11 16389` | `65635 1 17 212997` | `0x0000` |
+| `limit 0 1 2 3 4 5 6 7` | `339 1 520 16458` | `68002 1 527 213066` | `0x00010000000000000000` |
+
+For a second external execution check, give WABT a fresh module
+with its initial zero page. For example, after saving `invert.wasm`,
+use `wasm-interp invert.wasm --trace --run-export=run --argument=i32:1`.
+Inspect the `store8` addresses and bytes and the returned length.
+
+| File | Length | Stored bytes from 64 | Returned | Other lengths tested |
+|---|---:|---|---:|---|
+| `invert.wasm` | 1 | `0001` | 2 | 0, 2 |
+| `presenceEntry.wasm` | 3 | `0000` | 2 | 2, 4 |
+| `limit.wasm` | 64 | `00010000000000000000` | 10 | 63, 65 |
+
+All six other lengths returned zero without a store. These nine
+traces used WABT 1.0.39, with 1024 MiB and 180 s allowed per call.
+They took 0.023 to 0.030 s each. The largest sampled and child peaks
+were 0.7 and 2.3 MiB. Each guard reported `exit` with status zero.
+No trap occurred. Interpreter trace lines are specific to the tool
+and do not measure the steps in a Purview certificate.
+
+Two earlier attempts to run the reviewed baseline exited 2. The CLI
+harness returned `-1` without diagnostics for some children, first
+in the S5 database suite, then in the S3 suite. The harness uses that
+code for several errors, including a child signal. The cause was not
+identified. Both suites passed unchanged on the next full attempt.
+An extra run on the archived S5 tree reached the outer 14400 s timeout
+during history. I repeated history and ran indexed in fresh databases.
+Both matched the original handoff counts above. The separate kit and
+dash check passed. None of the incomplete runs counts as a pass.
+
 ## S5 cells, histories and finite observations
 
 The S5 runs on 2026-12-14 Pacific used macOS 26.4 on the host
@@ -594,9 +995,11 @@ Matching traps check the kit baseline only; they do not satisfy R1.
   informal/unmechanized obligations. S3 adds the [program database](#s3-program-database).
   S4 checks [views, patches and mode families](VIEWS.md). S5 checks
   [cell monads, duals, finite quotients and histories](CELLS.md).
-  Publication, roots and authenticated transitions (S7 and S8),
-  Wasm/JS/EVM targets (S6, S9, S10) and
-  post-quantum execution proofs (S11) remain open for their slices.
+  S6 adds a [hand argument and tests for scalar Wasm](TARGETS.md).
+  S7 adds [publication, roots and complete replacements](ROOTS.md)
+  and [byte execution](BYTE-TARGETS.md). Authenticated transitions (S8),
+  JS ES modules and EVM bytecode (S9 and S10) and non-lattice
+  post-quantum zero-knowledge execution proofs (S11) remain open.
 
 ## Design and request integrity
 

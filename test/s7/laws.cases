@@ -1,0 +1,7 @@
+general|0|=ok|build/langc check build/changes.lang
+integrated|0|=ok|build/langc check build/roots.lang
+bound-entry|0|wasm-bytes-v1 entry=rootRows hash=02ee864aff075fa7ba73e77bbedbf24d755257e61799a9bbf93806debbde8e56|build/langc abi build/roots.lang rootRows
+commitment|0|kernel=s7-v5 transparent=all name=emptyCommitment|build/langc evidence build/roots.lang emptyCommitment
+erase|0|kernel=s7-v5 transparent=all name=erasePublish|build/langc evidence build/roots.lang erasePublish
+minimal|0|kernel=s7-v5 transparent=all name=minimal|build/langc evidence build/roots.lang minimal
+convergence|0|kernel=s7-v5 transparent=all name=convergeAll|build/langc evidence build/roots.lang convergeAll

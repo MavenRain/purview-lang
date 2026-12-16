@@ -1,0 +1,1 @@
+def rowHash : B -> Option B := fun x => byteRun 5 (flagIf flagYes x nil)

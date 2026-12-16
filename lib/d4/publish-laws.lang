@@ -1,0 +1,33 @@
+-- The codec must decode the encoded fields, including the newly derived root.
+def erasePublish : (decode : Decoder) -> (codec : Codec decode) ->
+  (store : StorageRoot) -> (h : Mode) -> (m : State_h h) -> Well h m ->
+  Path (State_h h) (forget decode h (publish decode codec store h m)) m :=
+  fun decode codec store h => caseInd Mode
+    (fun t => (m : State_h t) -> Well t m ->
+      Path (State_h t) (forget decode t (publish decode codec store t m)) m)
+    (fun m ok => refl) (eraseEthereum decode codec store) h
+
+def publishAgain : (decode : Decoder) -> (codec : Codec decode) ->
+  (store : StorageRoot) -> (h : Mode) -> (rows : Rows_h decode h) ->
+  Well h (forget decode h rows) ->
+  Path (Rows_h decode h)
+    (canonicalize decode codec store h (canonicalize decode codec store h rows))
+    (canonicalize decode codec store h rows) :=
+  fun decode codec store h rows ok (i : I) =>
+    publish decode codec store h
+      (erasePublish decode codec store h (forget decode h rows) ok @ i)
+
+def publishedLookup : ByteRefl -> ByteReflect -> AlphabetCovers alphabet ->
+  (decode : Decoder) -> (codec : Codec decode) -> (store : StorageRoot) ->
+  (h : Mode) -> (rows : Rows_h decode h) ->
+  Path (Rows_h decode h) rows (canonicalize decode codec store h rows) ->
+  Path (State Bytes)
+    (lookup Bytes (iter_h decode h (canonicalize decode codec store h rows)))
+    (rawView decode h rows) :=
+  fun ref sound all decode codec store h rows canonical =>
+    chain (State Bytes)
+      (lookup Bytes (iter_h decode h (canonicalize decode codec store h rows)))
+      (rawView decode h (canonicalize decode codec store h rows)) (rawView decode h rows)
+      (rowsLookup ref sound all decode h (canonicalize decode codec store h rows))
+      (fun i => rawView decode h
+        (backwards (Rows_h decode h) rows (canonicalize decode codec store h rows) canonical @ i))

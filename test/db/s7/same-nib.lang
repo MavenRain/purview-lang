@@ -1,0 +1,2 @@
+def sameNib : Nibble -> Nibble -> Flag :=
+  fun i j => flagIf flagYes (natEq (finValue i) (finValue j)) flagNo

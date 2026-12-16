@@ -1,0 +1,4 @@
+def noLocalAgreement : Path (Cell Bytes)
+  (apply Bytes (mask K (fun k => Bytes) certified
+    (delta_h MerkleDB oldRed oldRed)) currentBlue keyA)
+  (cut K (fun k => Bytes) certified currentBlue oldRed keyA) := refl

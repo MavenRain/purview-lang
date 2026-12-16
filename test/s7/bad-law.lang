@@ -1,0 +1,1 @@
+def wrong : Path (Option (List (Fin 256))) (byteRun 0 nil) (byteRun 1 nil) := refl

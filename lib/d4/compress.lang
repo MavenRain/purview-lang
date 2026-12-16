@@ -1,0 +1,42 @@
+-- Contract exactly the unary, value-free vertices of a nonempty
+-- insertion tree. Keep the full prefix of each surviving vertex.
+def digitOrder : Nibbles :=
+  cons 0 (cons 1 (cons 2 (cons 3 (cons 4 (cons 5 (cons 6 (cons 7
+    (cons 8 (cons 9 (cons 10 (cons 11 (cons 12 (cons 13 (cons 14 (cons 15 nil)))))))))))))))
+def occupied : (Nibble -> Radix) -> Nibbles :=
+  fun f => listInd Nibble (fun ks => Nibbles) nil
+    (fun i tail ih => flagIf (activeBranch (f i)) (cons i ih) ih) digitOrder
+def onlyDigit : Nibbles -> Option Nibble :=
+  fun path => listInd Nibble (fun ks => Option Nibble) none (fun k tail ih =>
+    listInd Nibble (fun js => Option Nibble) (some k) (fun j js rest => none) tail) path
+def Labelled : Type 0 := Prod Nibbles (Cell Bytes)
+def Trie : Type 0 := Free Labelled (fun x => Nibble) Unit
+def topLabel : Trie -> Option Labelled :=
+  fun tree => freeInd Trie (fun t => Option Labelled) (fun u => none) (fun x f ih => some x) tree
+def reduceVertex : Labelled -> (Nibble -> Radix) -> (Nibble -> Trie) -> Trie :=
+  fun x raw children => option
+    (option (fork Trie x children) children (onlyDigit (occupied raw)))
+    (fun v => fork Trie x children) (second x)
+def FullPath : Type 0 := Nibbles -> Nibbles
+def contractTrie : Radix -> Trie :=
+  fun t => freeInd Radix (fun x => FullPath -> Trie)
+    (fun u path => leaf Trie unit)
+    (fun v f ih path => reduceVertex (pair (path nil) v) f
+      (fun i => ih i (fun tail => path (cons i tail)))) t (fun ks => ks)
+def canonicalTree : Rows Bytes -> Trie := fun xs => contractTrie (makeRadix xs)
+
+-- The encoder sees all present children by index. An Ethereum parent
+-- needs each complete RLP, including small children. The incoming path
+-- determines the suffix encoded by the child. MerkleDB uses full paths.
+def EncodeAt : Type 0 := Nibbles -> Bytes
+def NodeEncoder : Type 0 := Labelled -> (Nibble -> Option EncodeAt) -> EncodeAt
+def RootEncoder : Type 0 := Prod NodeEncoder (Bytes -> Digest)
+def encodeTree : NodeEncoder -> Trie -> Option EncodeAt :=
+  fun enc tree => freeInd Trie (fun t => Option EncodeAt) (fun u => none)
+    (fun x children ih => some (enc x ih)) tree
+def foldCanonical : RootEncoder -> FoldRows :=
+  fun enc x tail => second enc
+    (option nil (fun bytes => bytes nil)
+      (encodeTree (first enc) (canonicalTree (cons x tail))))
+def canonicalFolds : RootEncoder -> RootEncoder -> Folds :=
+  fun merkle mpt => pair (foldCanonical merkle) (foldCanonical mpt)

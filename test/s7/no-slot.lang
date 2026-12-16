@@ -1,0 +1,1 @@
+def emptySlot : Slot := pack nil refl

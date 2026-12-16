@@ -1,0 +1,8 @@
+positive|0|=ok|build/langc check build/s7/examples.lang
+extent|1|TYPE_REFL|build/langc check build/s7/no-prefix.lang
+local|1|TYPE_REFL|build/langc check build/s7/no-agreement.lang
+common|1|TYPE_REFL|build/langc check build/s7/no-target.lang
+binding|1|TYPE_REFL|build/langc check build/s7/no-inverse.lang
+canonical|1|TYPE_REFL|build/langc check build/s7/no-well.lang
+slot|1|TYPE_REFL|build/langc check build/s7/no-slot.lang
+missing|1|TYPE_REFL|build/langc check build/s7/no-cover.lang

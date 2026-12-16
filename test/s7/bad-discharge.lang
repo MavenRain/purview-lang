@@ -1,0 +1,2 @@
+def falseLaw : Path Flag flagYes flagNo := refl
+def digest : List (Fin 256) -> Option (List (Fin 256)) := fun x => byteRun 0 x

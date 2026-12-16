@@ -1,0 +1,24 @@
+def Agree : (J : Type 0) -> (F : J -> Type 0) ->
+  (J -> Flag) -> Cells J F -> Cells J F -> Type 0 :=
+  fun J F r x y => (k : J) -> Yes (r k) -> Path (Cell (F k)) (x k) (y k)
+def cut : (J : Type 0) -> (F : J -> Type 0) ->
+  (J -> Flag) -> Cells J F -> Cells J F -> Cells J F :=
+  fun J F r b t k => flagIf (r k) (t k) (b k)
+def mask : (J : Type 0) -> (F : J -> Type 0) ->
+  (J -> Flag) -> Writes J F -> Writes J F :=
+  fun J F r p k => flagIf (r k) (p k) (keep (F k))
+def regionUnion : (J : Type 0) -> (J -> Flag) -> (J -> Flag) -> J -> Flag :=
+  fun J r s k => orElse (s k) (r k)
+def joinAt : (A : Type 0) -> (r s : Flag) -> (b t : A) ->
+  Path A (flagIf s t (flagIf r t b)) (flagIf (orElse s r) t b) :=
+  fun A r s b t => caseInd Flag
+    (fun f => Path A (flagIf f t (flagIf r t b)) (flagIf (orElse f r) t b)) refl refl s
+def maskAt : (A : Type 0) -> (r : Flag) -> (p : Edit A) -> (b t c : Cell A) ->
+  (Yes r -> Path (Cell A) c b) -> Path (Cell A) (act A p b) t ->
+  Path (Cell A) (act A (flagIf r p (keep A)) c) (flagIf r t c) :=
+  fun A r p b t c => caseInd Flag (fun f =>
+    (Yes f -> Path (Cell A) c b) -> Path (Cell A) (act A p b) t ->
+    Path (Cell A) (act A (flagIf f p (keep A)) c) (flagIf f t c))
+    (fun same done => chain (Cell A) (act A p c) (act A p b) t
+      (fun i => act A p (same refl @ i)) done)
+    (fun same done => refl) r

@@ -1,0 +1,46 @@
+-- These equations observe the bytes before hashing. Even a constant
+-- hash witnesses where a digest must occur, without assuming binding.
+def short31 : Bytes := listInd Byte (fun xs => Bytes) nil (fun b xs ih => xs) bound32
+def twoThresholds : (hash : ByteHash) ->
+  Path (Prod (Prod Bytes Bytes) (Prod Bytes Bytes))
+    (pair (pair (merkleData hash short31) (merkleData hash bound32))
+      (pair (childLink hash short31) (childLink hash bound32)))
+    (pair (pair short31 (witness (hash bound32)))
+      (pair short31 (cons 160 (witness (hash bound32))))) := fun hash => refl
+
+def bitLengths : Path (Prod Bytes (Prod Bytes Bytes))
+  (pair (bitCount (cons 1 digitOrder))
+    (pair (bitCount (catList Nibble digitOrder digitOrder)) (pathSize 8192)))
+  (pair (cons 68 nil) (pair (cons 128 (cons 1 nil)) (cons 128 (cons 64 nil)))) := refl
+
+def noLinks : Nibble -> Option EncodeAt := fun i => none
+def prefixImage : (hash : ByteHash) -> Path Bytes
+  (merkleNode hash (pair (cons 6 (cons 1 (cons 10 nil))) (some nil)) noLinks nil)
+  (cons 0 (cons 1 (cons 0 (cons 12 (cons 97 (cons 160 nil)))))) := fun hash => refl
+
+def outsideLinks : Nibble -> Option EncodeAt := fun i =>
+  flagIf (orElse (sameNib i 0) (sameNib i 15)) (some (fun path => nil)) none
+def childOrderImage : Path Bytes
+  (merkleNode (fun bs => keccak80) (pair nil none) outsideLinks nil)
+  (cons 2 (cons 0 (catList Byte (witness keccak80)
+    (cons 15 (catList Byte (witness keccak80) (cons 0 (cons 0 nil))))))) := refl
+
+def leafImages : (hash : ByteHash) -> Path (Prod Bytes Bytes)
+  (pair
+    (mptNode hash (pair (cons 10 (cons 11 (cons 12 nil))) (some (cons 0 nil))) noLinks nil)
+    (mptNode hash (pair (cons 10 (cons 11 (cons 12 nil))) (some (cons 0 nil))) noLinks (cons 10 nil)))
+  (pair (cons 196 (cons 130 (cons 58 (cons 188 (cons 0 nil)))))
+        (cons 196 (cons 130 (cons 32 (cons 188 (cons 0 nil)))))) := fun hash => refl
+
+def example55 : Bytes := pad32 (nonceFill (nonceFill (cons 0 (cons 0 (cons 0
+  (cons 0 (cons 0 (cons 0 (cons 0 nil)))))))))
+def rlpBoundaries : Path (Prod Bytes (Prod Bytes Bytes))
+  (pair (rlpString example55)
+    (pair (rlpString (cons 0 example55)) (bigEndian 256)))
+  (pair (cons 183 example55)
+    (pair (cons 184 (cons 56 (cons 0 example55))) (cons 1 (cons 0 nil)))) := refl
+
+def accountImage : Path Bytes
+  (refAccount (fields nil (cons 1 nil) keccak80 (pack bound32 refl)))
+  (cons 248 (cons 68 (cons 128 (cons 1 (cons 160 (catList Byte
+    (witness keccak80) (cons 160 bound32))))))) := refl

@@ -1,0 +1,29 @@
+-- The original request ends at c. The certified extent ends at ab.
+def certifiedCut : Path (Prod (Prod (Cell Bytes) (Cell Bytes)) (Prod (Cell Bytes) (Cell Bytes)))
+  (pair (pair (afterCut keyA) (afterCut keyAB)) (pair (afterCut keyB) (afterCut keyC)))
+  (pair (pair (some nil) none) (pair (some red) (some red))) := refl
+
+def omitted : Path (Prod (Cell Bytes) (Prod (Cell Bytes) (Cell Bytes)))
+  (pair (afterCut keyAB) (pair (afterChange keyAB) (afterChange keyA)))
+  (pair none (pair (some red) (some nil))) := refl
+
+def raced : Path (Prod (Cell Bytes) (Prod (Cell Bytes) (Cell Bytes)))
+  (pair (act Bytes (set Bytes (some red)) (currentBlue keyA))
+    (pair (rebase_h MerkleDB oldRed oldRed currentBlue keyA)
+      (rebase_h MerkleDB oldRed (empty Bytes) currentBlue keyA)))
+  (pair (some red) (pair (some blue) none)) := refl
+
+def prefixRace : Path (Cell Bytes)
+  (rebase_h MerkleDB (empty Bytes) (empty Bytes) currentBlue keyAB) (some blue) := refl
+
+def canonicalFields : Path (Prod (Prod Flag Flag) (Prod Flag Flag))
+  (pair (pair (canonicalAccount (account nil nil keccak80))
+      (canonicalAccount (account (cons 0 nil) nil keccak80)))
+    (pair (canonicalAccount (account (cons 1 nonceLimit) nil keccak80))
+      (canonicalAccount (account nil (cons 1 bound32) keccak80))))
+  (pair (pair flagYes flagNo) (pair flagNo flagNo)) := refl
+
+-- For a constant fold two different published entries give the same root.
+def noBinding : Path (Root MerkleDB)
+  (rootOfRows flatFolds MerkleDB (cons (pair keyA red) nil))
+  (rootOfRows flatFolds MerkleDB (cons (pair keyA blue) nil)) := refl

@@ -126,6 +126,39 @@ static N *replace(Kernel *k, N *x, const Image *env) {
     N *v = node(k,x->a[1]->tag,0);
     Image under = {x->a[1],v,env};
     r = bind(k,x->tag,dom,v,replace(k,x->a[2],&under));
+  } else if (x->tag == CONS && x->count == 2) {
+    size_t len = 0;
+    N *cur = x;
+    while (cur->tag == CONS && cur->count == 2) {
+      if (len) {
+        if (!k->fuel) refuse(k,"CHECK_BUDGET","work limit while checking the term");
+        k->fuel--;
+      }
+      len++;
+      cur = cur->a[1];
+    }
+    N *small[64];
+    N **spine = len <= 64 ? small : allocate(k,len * sizeof(N *));
+    cur = x;
+    for (size_t i = 0; i < len; i++) {
+      spine[i] = cur;
+      cur = cur->a[1];
+    }
+    N *tail = replace(k,cur,env);
+    for (size_t i = len; i > 0; i--) {
+      N *c = spine[i - 1];
+      N *head = replace(k,c->a[0],env);
+      if (head != c->a[0] || tail != c->a[1]) {
+        N *next = reserve_node(k,c->tag,c->count);
+        next->external = c->external;
+        next->val = c->val;
+        next->map = c->map;
+        next->a[0] = head;
+        next->a[1] = tail;
+        tail = next;
+      } else tail = c;
+    }
+    r = tail;
   } else if (x->count) {
     for (int j = 0; j < x->count; j++) {
       N *part = replace(k,x->a[j],env);
@@ -152,8 +185,17 @@ N *open_body(Kernel *k, N *binder, N *a) {
 
 int mentions(Kernel *k, N *term, N *v) {
   enter_kernel(k);
-  int found = term == v;
-  for (int j = 0; j < term->count && !found; j++) found = mentions(k,term->a[j],v);
+  int found = 0;
+  while (term->tag == CONS && term->count == 2) {
+    if (term == v || mentions(k,term->a[0],v)) { found = 1; break; }
+    term = term->a[1];
+    if (!k->fuel) refuse(k,"CHECK_BUDGET","work limit while checking the term");
+    k->fuel--;
+  }
+  if (!found) {
+    found = term == v;
+    for (int j = 0; j < term->count && !found; j++) found = mentions(k,term->a[j],v);
+  }
   leave_kernel(k);
   return found;
 }
@@ -184,6 +226,40 @@ static uint64_t node_fp(Kernel *k, N *x) {
   if (!x) return 0;
   if (x->fp) return x->fp;
   enter_kernel(k);
+  if (x->tag == CONS && x->count == 2) {
+    size_t len = 0;
+    N *cur = x;
+    while (cur && cur->tag == CONS && cur->count == 2 && !cur->fp) {
+      if (len) {
+        if (!k->fuel) refuse(k,"CHECK_BUDGET","work limit while checking the term");
+        k->fuel--;
+      }
+      len++;
+      cur = cur->a[1];
+    }
+    N *small[64];
+    N **spine = len <= 64 ? small : allocate(k,len * sizeof(N *));
+    cur = x;
+    for (size_t i = 0; i < len; i++) {
+      spine[i] = cur;
+      cur = cur->a[1];
+    }
+    uint64_t tail_fp = node_fp(k,cur);
+    for (size_t i = len; i > 0; i--) {
+      N *c = spine[i - 1];
+      uint64_t h = mix64(UINT64_C(0xcbf29ce484222325),(uint64_t)c->tag + 1);
+      h = mix64(h,(uint64_t)c->count);
+      h = mix64(h,c->val);
+      h = mix64(h,(uint64_t)c->external);
+      h = mix64(h,node_fp(k,c->a[0]));
+      h = mix64(h,tail_fp);
+      if (!h) h = 1;
+      c->fp = h;
+      tail_fp = h;
+    }
+    leave_kernel(k);
+    return x->fp;
+  }
   uint64_t h = mix64(UINT64_C(0xcbf29ce484222325),(uint64_t)x->tag + 1);
   h = mix64(h,(uint64_t)x->count);
   h = mix64(h,x->val);
@@ -228,6 +304,27 @@ static int identical(Kernel *k, N *x, N *y, const StructPair *scope,
     ok = here.a->tag == here.b->tag &&
          identical(k,x->a[0],y->a[0],scope,seen_a,seen_b) &&
          identical(k,x->a[2],y->a[2],&here,seen_a,seen_b);
+  } else if (x->tag == CONS && x->count == 2) {
+    N *cx = x, *cy = y;
+    while (cx->tag == CONS && cx->count == 2 && cy->tag == CONS && cy->count == 2) {
+      if (cx != x) {
+        if (cx->val != cy->val || cx->external != cy->external) { ok = 0; break; }
+        if (node_fp(k,cx) != node_fp(k,cy)) { ok = 0; break; }
+        if (!scope) {
+          if (cx == cy) break;
+          unsigned h = ((cx->id * 2654435761u) ^ (cy->id * 2246822519u)) & 255u;
+          if (seen_a[h] == cx->id && seen_b[h] == cy->id) break;
+        }
+        if (!k->fuel) refuse(k,"CHECK_BUDGET","work limit while checking the term");
+        k->fuel--;
+      }
+      if (!identical(k,cx->a[0],cy->a[0],scope,seen_a,seen_b)) { ok = 0; break; }
+      cx = cx->a[1];
+      cy = cy->a[1];
+      if (!cx || !cy) { ok = 0; break; }
+    }
+    if (ok && !(cx->tag == CONS && cx->count == 2 && cy->tag == CONS && cy->count == 2))
+      ok = identical(k,cx,cy,scope,seen_a,seen_b);
   } else {
     for (int i = 0; i < x->count && ok; i++)
       ok = identical(k,x->a[i],y->a[i],scope,seen_a,seen_b);

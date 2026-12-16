@@ -1,0 +1,2 @@
+def select : Fin 17 -> List (Fin 256) -> Option (List (Fin 256)) :=
+  fun op x => byteRun op x

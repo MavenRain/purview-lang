@@ -307,7 +307,29 @@ levels, dependent arities, eta, neutral methods and a mixed face.
 The [controls](../test/s5/trees.cases) include recursion, negative
 positions, wrong levels, wrong children and incompatible caps.
 
-### Comparing named applications
+## Bounded bytes
+
+S7 adds `byteRun : Fin 17 -> List (Fin 256) -> Option (List (Fin 256))`.
+Check both arguments. The operation binds nothing. The selector
+must reduce to a literal before reduction demands list cells and
+byte literals from the left. A neutral demand leaves the call stuck.
+After 8,192 bytes another cons gives `none` without forcing that
+head or tail. Nil finishes the input. The [bounded operation](ROOTS.md#row-interface)
+then gives `none` or a list of finite literals under `some`.
+The output has at most 9,216 bytes. Compare neutral calls at the two
+argument types. The [record format](TRANSACTIONS.md#record-identity)
+stores the unreduced children.
+
+Substitution and face restriction visit both children. They preserve
+the literals and list constructors already inspected. A completed
+reduction depends only on those observations, including the extra
+cons in an overlong input. Restriction can expose a redex that was
+stuck. This argument assumes the deterministic bounded C operation
+and the existing conversion rules. No rule reflects a digest equality
+into a view path or a directed edge into equality. Source checking
+fuel and arena limits are separate from [R1](BYTE-TARGETS.md).
+
+## Comparing named applications
 
 Unfolding a shared family on both sides can duplicate a large
 argument. [Conversion](../src/kernel/eval.c) first tries congruence

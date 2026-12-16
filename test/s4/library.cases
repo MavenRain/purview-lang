@@ -1,5 +1,5 @@
 views|0|=ok|build/langc check build/views.lang
-profile|0|kernel=s5-v4 transparent=all name=fusion|build/langc evidence build/views.lang fusion
+profile|0|kernel=s7-v5 transparent=all name=fusion|build/langc evidence build/views.lang fusion
 byte-equal|0|=ok 1|build/langc eval build/views.lang byteEq 255 255
 byte-different|0|=ok 0|build/langc eval build/views.lang byteEq 0 255
 byte-increasing|0|=ok 1|build/langc eval build/views.lang byteLe 0 255

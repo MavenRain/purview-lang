@@ -1,0 +1,21 @@
+-- Bounded byte entries. The checked general laws live in separate
+-- bundles. See docs/ROOTS.md for the exact domains of these operations.
+def Input : Type 0 := List (Fin 256)
+def Reply : Type 0 := Option Input
+def sha256 : Input -> Reply := fun x => byteRun 0 x
+def keccak256 : Input -> Reply := fun x => byteRun 1 x
+def forgetRows : Input -> Reply := fun x => byteRun 2 x
+def publishRows : Input -> Reply := fun x => byteRun 3 x
+def canonicalRows : Input -> Reply := fun x => byteRun 4 x
+def rootRows : Input -> Reply := fun x => byteRun 5 x
+def logicalDelta : Input -> Reply := fun x => byteRun 6 x
+def publishedChanges : Input -> Reply := fun x => byteRun 7 x
+def rebaseRows : Input -> Reply := fun x => byteRun 8 x
+def replaceRows : Input -> Reply := fun x => byteRun 9 x
+def applyChanges : Input -> Reply := fun x => byteRun 10 x
+def maskDelta : Input -> Reply := fun x => byteRun 11 x
+def applyLogical : Input -> Reply := fun x => byteRun 12 x
+def storageRoot : Input -> Reply := fun x => byteRun 13 x
+def rootExterior : Input -> Reply := fun x => byteRun 14 x
+def erasePrefix : Input -> Reply := fun x => byteRun 15 x
+def lookupRows : Input -> Reply := fun x => byteRun 16 x

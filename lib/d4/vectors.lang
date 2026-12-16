@@ -1,0 +1,13 @@
+-- The bounded operation is tested separately from the fold hypotheses.
+def emptyHashes : Path (Prod Reply Reply)
+  (pair (sha256 nil) (keccak256 nil))
+  (pair
+    (some (octets 227 176 196 66 152 252 28 20
+      (octets 154 251 244 200 153 111 185 36
+      (octets 39 174 65 228 100 155 147 76
+      (octets 164 149 153 27 120 82 184 85 nil)))))
+    (some (octets 197 210 70 1 134 247 35 60
+      (octets 146 126 125 178 220 199 3 192
+      (octets 229 0 182 83 202 130 39 59
+      (octets 123 250 216 4 93 133 164 112 nil)))))) := refl
+def emptyCommitment : Path Reply (keccak256 (cons 128 nil)) (some (witness keccak80)) := refl

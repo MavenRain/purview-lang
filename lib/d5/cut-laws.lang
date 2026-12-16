@@ -1,0 +1,21 @@
+-- Selection uses the certified predicate. Both boundary facts are paths.
+def insideCut : (J : Type 0) -> (F : J -> Type 0) ->
+  (r : J -> Flag) -> (b t : Cells J F) -> Agree J F r (cut J F r b t) t :=
+  fun J F r b t k e (i : I) => flagIf (e @ i) (t k) (b k)
+
+def outsideCut : (J : Type 0) -> (F : J -> Type 0) ->
+  (r : J -> Flag) -> (b t : Cells J F) -> (k : J) -> Path Flag (r k) flagNo ->
+  Path (Cell (F k)) (cut J F r b t k) (b k) :=
+  fun J F r b t k e (i : I) => flagIf (e @ i) (t k) (b k)
+
+def cover : (J : Type 0) -> (F : J -> Type 0) ->
+  (r s : J -> Flag) -> (b t : Cells J F) ->
+  Path (Cells J F) (cut J F s (cut J F r b t) t) (cut J F (regionUnion J r s) b t) :=
+  fun J F r s b t (i : I) k => joinAt (Cell (F k)) (r k) (s k) (b k) (t k) @ i
+
+def fromSource : (J : Type 0) -> (F : J -> Type 0) ->
+  (d : Decisions J F) -> (r : J -> Flag) -> (b t c : Cells J F) -> Agree J F r c b ->
+  Path (Cells J F) (overlay J F (mask J F r (delta J F d b t)) c) (cut J F r c t) :=
+  fun J F d r b t c agree (i : I) k =>
+    maskAt (F k) (r k) (delta J F d b t k) (b k) (t k) (c k) (agree k)
+      (fun j => (reconstruct J F d b t @ j) k) @ i

@@ -22,16 +22,19 @@ and EVM bytecode. Each execution must be provable in zero knowledge
 under post-quantum, non-lattice assumptions.
 
 The S2 kernel (`src/kernel/`, `build/langc`) checks the mixed cubical
-core, fixed higher inductive types and bounded scalar R1 refusals,
-while refusing target emission until S6, S9 and S10. The S1 seed kit
+core, fixed higher inductive types and bounded scalar R1 refusals.
+The S1 seed kit
 remains isolated under `make kit` (`build/kit/build/langc`), where
 unchecked addition still traps. The S3 program database (`src/db/`)
 stores checked definitions and replays obligations. S4 adds dependent
 case analysis and [a checked guest library](docs/VIEWS.md) for D1, D2
 and the two mode families. [S5](docs/CELLS.md) adds free trees and
 checks the dual, finite observational quotients and D3 histories.
-Purview target executables, execution proofs and authenticated
-stores remain open.
+[S6](docs/TARGETS.md) lowers scalar entries through a common IR to
+checked Wasm. [S7](docs/ROOTS.md) checks publication, roots, differences
+and complete replacements and adds [bounded byte entries](docs/BYTE-TARGETS.md).
+JS ES modules, EVM bytecode, execution proofs and
+authenticated stores remain open.
 
 ## 2. Programs
 
@@ -50,7 +53,7 @@ The kit refuses program families (`REFUSE_DATA`), axioms
 Its old rule numbers are local to the kit. Keep these restrictions on
 user declarations. Allow checked instantiation of signatures and
 formers from section 3. No user postulates, arbitrary rewrite rules,
-unchecked imports or target emission. Use structural eliminators or a
+unchecked imports or unchecked target emission. Use structural eliminators or a
 checked decreasing measure and prove a finite bound on executable
 observations. Unknown evidence or a checker limit is a refusal.
 
@@ -302,6 +305,18 @@ patch throughout the interval.
   wherever defined. No general inverse exists. Equal-hash shortcuts
   require binding for those commitments.
 
+**S7 evidence.** [The checked laws](docs/ROOTS.md#logical-cells-and-rows)
+`erasePublish`, `publishAgain`, `publishedLookup` and `rootCong`
+quantify over the codec, storage function or folds they use. Require
+the codec law on canonical accounts, well-formed logical fields and
+complete enumeration. A root in the Ethereum domain also needs a
+parent for every slot. A packet cannot establish that all slots were
+supplied. The guest tree and encoding definitions expose the preimages.
+Closed paths check examples against `byteRun`. Agreement of the general
+definitions with the bounded implementation rests on hand arguments
+and finite comparisons. S7 supplies no instance-opening command or
+proof verifier.
+
 ### D5. Differences and complete replacements
 
 Given decidable cell equality, `delta : State -> State -> Patch`
@@ -327,6 +342,21 @@ A complete in-range pair list treats omissions as absence. A change
 list treats them as keep. Merging sorted, unique pairs does no
 authentication. Cover implies convergence for finitely many certified
 pages of one target covering the desired keys.
+
+**S7 evidence.** [The difference laws](lib/d5/difference-laws.lang)
+check reconstruction, pointwise minimality and both branches of rebase
+for dependent cells. `delta_h` uses logical equality, `publishedDelta`
+uses byte equality. `publishedPage` relates an interpreted published
+change to its logical result at a matching key given well-formedness
+and agreement. `keyInDomain` gives the needed length proof for
+every typed key. `installChanges` lifts the result to a state path
+with the same source-agreement condition. `insideCut`, `outsideCut`,
+`cover` and `fromSource`
+give the two paths, union and mask. `finiteCover`, `converge` and
+`convergeAll` use a finite list of pages whose representatives agree
+with the same target on their own regions. These laws have no packet
+or row bound. The [row commands](docs/ROOTS.md#row-interface) take
+the certified bounds as input. They cannot extend the caller's proof.
 
 ### D6. Finite-map verification
 
@@ -493,8 +523,11 @@ argument that the remaining program has the same results and safety.
 Reject leftover higher-order or Kan computations without a checked
 lowering.
 
-Use this proposed common value layout for the S6 comparison. It is
+Use the following common value layout. It is
 separate from the D4 commitment bytes, D6 wire and S3 record format.
+The [S6 profile](docs/TARGETS.md) implements the scalar subset.
+The [S7 profile](docs/BYTE-TARGETS.md) adds one bounded byte list
+and an optional byte list result. More general layouts remain open.
 
 | Value | Canonical entry encoding |
 |---|---|
@@ -508,6 +541,36 @@ Require one complete decoding, no surplus bytes, canonical tags,
 an explicit result envelope and total rejection of malformed input.
 For executable profiles reject out-of-budget data before entry or
 return a checked error within the entry's bounds.
+
+**Scalar IR v1.** Bind the current `s7-v5` rules digest, checked definition and type
+hashes, entry name, layout, certificate and topologically ordered
+instructions. Recompute the canonical artifact from checked source.
+Accept at most eight fixed inputs and 256 instructions. `Nat` and
+`Fin n` use eight bytes each, `Flag` uses one and `Unit` uses none.
+Check the positive bound `n` and the actual index. An `Option Nat`
+result uses one tag followed by a word only for some. With the
+success byte this gives at most ten result bytes for at most 64
+input bytes. [The format and resource formulas](docs/TARGETS.md#identity-and-binary-formats)
+fix every field. Retain the S6 bytes under `s5-v4` as a refused vector.
+
+**Scalar Wasm v1.** Require the exact module, including the IR and a
+separately checked target budget. Export memory with a fixed single
+page and `run(i32) -> i32`. Use input offset 0, output offset 64,
+input length as argument and written length as result. Zero means
+rejection before any store. Checked arithmetic failure is successful
+data, never a zero length. Only a caller satisfying the
+[host contract](docs/TARGETS.md#certificate-and-caller-obligations)
+may enter. The two execution loops have no dynamic call graph.
+
+**Byte IR v2 and byte Wasm v1.** Accept one direct, fixed-selector
+`byteRun` entry. Charge the [whole operation](docs/BYTE-TARGETS.md#r1-charges-for-one-invocation),
+including codecs, instruction work, frames, operands and live storage.
+Require exact artifact bytes and a checked one-page program. Use
+input and output offsets 45,056 and 53,264 with framed limits 8,200
+and 9,226 bytes. Check memory, stack, calls and fuel on the supplied
+input before admission. Compare the complete result with the native
+answer. Run from the same initial state and immutable input. Refuse
+any missing reservation. Successful `none` is a data result.
 
 1. **Wasm.** A checked launcher validates the module and input,
    reserves memory and stack and calls an export with bounded input
@@ -551,6 +614,10 @@ validation of the emitted artifact. Compare valid answers and typed
 errors at edge inputs as well as ordinary cases. Gate successful
 results separately from expected refusals. Refuse a compilation if
 an obligation cannot be established. Matching traps never satisfy R1.
+`make check-target` compares source reduction, scalar evaluation,
+decoded IR, the TinyCC launcher and an independent Wasmtime instance.
+WABT checks emitted files separately. The [hand argument](docs/TARGETS.md#correspondence-and-safety-argument)
+and [finite comparisons](docs/VALIDATION.md) have distinct roles.
 
 ## 9. Decisions and remaining limits
 
@@ -590,14 +657,16 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   An instance needs the specified evidence for its actual observer.
   A finite signature alone is insufficient. General recursive
   equations and arbitrary inductive declarations are outside the scheme.
-- **O3, S2, S6, S9 and S10. Probe-forced.** Overflow traps only in the
+- **O3, S2, S6, S7, S9 and S10. Probe-forced.** Overflow traps only in the
   isolated S1 comparison kit (`make kit`). S2 `build/langc` enforces
   bounded scalar R1 refusals (`REFUSE_TRAP`, checked arithmetic and
-  pre-entry validation) and refuses Wasm, JS and EVM emission
-  (`REFUSE_TARGET`). General termination, demand, memory, stack, input
-  and gas bounds beyond the straight-line scalar profile plus validated
-  Wasm (S6), JS ES module (S9) and EVM bytecode (S10) targets remain
-  open.
+  pre-entry validation). S6 checks the same fragment through the IR
+  and the Wasm export. Each S6 certificate charges the codecs,
+  branches, storage and execution. S7 adds a restricted byte profile
+  with separate caller conditions. General recursion, productive reader
+  work and richer compound layouts remain open. JS ES module
+  (S9) and EVM bytecode with gas accounting (S10) remain disabled
+  with `REFUSE_TARGET`.
 - **O4, S4 to S8.** [Views and patches](docs/VIEWS.md) records the
   checked D1 and D2 laws, byte premises and finite observations.
   [D3](docs/CELLS.md#full-histories) now checks both directions of
@@ -605,8 +674,8 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   moving action and finite observers. Both value presentations
   have a checked history quotient and inverse. The full
   quotient uses inhabited set values and explicit byte premises.
-  Complete D4 to D8 as applicable, including canonical
-  encodings, exact coverage, logical rebase and command transitions.
+  S7 checks the D4 and D5 laws above. D6 to D8 still require
+  verification, exact authenticated coverage and command transitions.
   Justify binding and reconstruction separately. A concrete wire
   implementation, durable storage and Rust correspondence remain
   outside the finite-map deliverable.
@@ -615,7 +684,8 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   closure. [Tests](docs/VALIDATION.md) cover reader isolation,
   interruption, mixed file modes and portable export. The induction
   assumes faithful recording and sound kernel rules, including S4
-  dependent elimination and S5 free induction and conversion. Mechanizing this
+  dependent elimination, S5 free induction and S7 byte reduction and
+  conversion. Replay checks each new conversion under `s7-v5`. Mechanizing this
   correspondence and testing additional hosts remain open.
 - **O6, S11.** Supply parameters, constraints, target correspondence,
   quantum soundness and a quantum privacy simulator. Check actual
@@ -633,16 +703,21 @@ and bounded scalar R1 refusals (see [docs/VALIDATION.md](docs/VALIDATION.md)
 and [docs/INTERVALS.md](docs/INTERVALS.md)). S3 implemented the portable
 program database, checked transactions and snapshot queries. S4 adds
 view and patch laws and mode-indexed Ethereum types. S5 adds
-cell signatures, productive duals, finite quotients and D3. See
+cell signatures, productive duals, finite quotients and D3. S6 adds
+scalar IR v1, the checked Wasm launcher and scalar Wasm v1 (see
+[docs/TARGETS.md](docs/TARGETS.md)). S7 adds D4 and D5 publication,
+roots, differences, complete range replacement and bounded byte IR v2
+and Wasm v1 (see [docs/ROOTS.md](docs/ROOTS.md) and
+[docs/BYTE-TARGETS.md](docs/BYTE-TARGETS.md)). See
 [the slice order](docs/PLAN.md#11-slices) for dependencies.
 
 | Requirement | Basis | Check before claiming support | Slice |
 |---|---|---|---|
-| R1, total execution | Fixed, Q-S1-5 | Refuse each missing bound or witness. Run accepted limits without traps. | S2, S6, S9, S10 |
+| R1, total execution | Fixed, Q-S1-5 | Refuse each missing bound or witness. Run accepted limits without traps. | S2, S6, S7, S9, S10 |
 | R2, TinyCC | Fixed | Build locally, check warnings, run the full gate. | S0 onward |
 | R3, type theory | Q-S1-1 to 4 | Check mixed substitution and reductions, both observer laws, quotient inverses and counterexamples. | S2, S5 |
 | R4, minimal design | Q-S1-6, 7, 9, 11 | Check D1 to D3 with both value presentations, D4 to D5 roots and rebase, D6 to D8 conditional verification and completed commands. | S4, S5, S7, S8 |
-| R5, targets | Fixed, Q-S1-5, 10 | Compare encoded outcomes, limits and refusal cases with the evaluator. | S6, S9, S10 |
+| R5, targets | Fixed, Q-S1-5, 10 | Compare encoded outcomes, limits and refusal cases with the evaluator. | S6, S7, S9, S10 |
 | R6, proof of execution | Fixed, Q-S1-8 | Reject altered statements and traces. Review soundness and privacy arguments independently. | S11 |
 | R7, immutable records | Q-S1-6 | Compare bytes, hash vectors and rename costs with different caller counts. | S3 |
 | R8, transactions | Fixed, Q-S1-6 | Replay old-value conversion, inferred-type change, conflict, interrupted write and reader cases. | S3 |

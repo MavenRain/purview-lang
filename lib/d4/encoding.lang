@@ -1,0 +1,156 @@
+-- Byte reference functions. Hashes are parameters. Node paths come
+-- from K and every RLP body must have a length below 2^64. None of
+-- the row, value, step or input caps of the executable are used here.
+def ByteHash : Type 0 := Bytes -> Digest
+def joinBytes : Bytes -> Bytes -> Bytes := catList Byte
+def nonceFill : Bytes -> Bytes := joinBytes nonceLimit
+def count64 : (A : Type 0) -> List A -> Option Nat :=
+  fun A xs => listInd A (fun ys => Option Nat) (some 0)
+    (fun x tail ih => option none (fun n => checkedAdd n 1) ih) xs
+-- Select within a block of eight in three comparisons. The caller
+-- chooses the block by its upper endpoint and handles out-of-range n.
+def chooseByte : Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Nat -> Byte :=
+  fun a b c d e f g h n => flagIf (natLe n (finValue d))
+    (flagIf (natLe n (finValue b))
+      (flagIf (natLe n (finValue a)) a b) (flagIf (natLe n (finValue c)) c d))
+    (flagIf (natLe n (finValue f))
+      (flagIf (natLe n (finValue e)) e f) (flagIf (natLe n (finValue g)) g h))
+def asByte : Nat -> Byte :=
+  fun n => flagIf (natLe n 255)
+    (flagIf (natLe n 127)
+      (flagIf (natLe n 63)
+        (flagIf (natLe n 31)
+          (flagIf (natLe n 15)
+            (flagIf (natLe n 7) (chooseByte 0 1 2 3 4 5 6 7) (chooseByte 8 9 10 11 12 13 14 15))
+            (flagIf (natLe n 23) (chooseByte 16 17 18 19 20 21 22 23) (chooseByte 24 25 26 27 28 29 30 31)))
+          (flagIf (natLe n 47)
+            (flagIf (natLe n 39) (chooseByte 32 33 34 35 36 37 38 39) (chooseByte 40 41 42 43 44 45 46 47))
+            (flagIf (natLe n 55) (chooseByte 48 49 50 51 52 53 54 55) (chooseByte 56 57 58 59 60 61 62 63))))
+        (flagIf (natLe n 95)
+          (flagIf (natLe n 79)
+            (flagIf (natLe n 71) (chooseByte 64 65 66 67 68 69 70 71) (chooseByte 72 73 74 75 76 77 78 79))
+            (flagIf (natLe n 87) (chooseByte 80 81 82 83 84 85 86 87) (chooseByte 88 89 90 91 92 93 94 95)))
+          (flagIf (natLe n 111)
+            (flagIf (natLe n 103) (chooseByte 96 97 98 99 100 101 102 103) (chooseByte 104 105 106 107 108 109 110 111))
+            (flagIf (natLe n 119) (chooseByte 112 113 114 115 116 117 118 119) (chooseByte 120 121 122 123 124 125 126 127)))))
+      (flagIf (natLe n 191)
+        (flagIf (natLe n 159)
+          (flagIf (natLe n 143)
+            (flagIf (natLe n 135) (chooseByte 128 129 130 131 132 133 134 135) (chooseByte 136 137 138 139 140 141 142 143))
+            (flagIf (natLe n 151) (chooseByte 144 145 146 147 148 149 150 151) (chooseByte 152 153 154 155 156 157 158 159)))
+          (flagIf (natLe n 175)
+            (flagIf (natLe n 167) (chooseByte 160 161 162 163 164 165 166 167) (chooseByte 168 169 170 171 172 173 174 175))
+            (flagIf (natLe n 183) (chooseByte 176 177 178 179 180 181 182 183) (chooseByte 184 185 186 187 188 189 190 191))))
+        (flagIf (natLe n 223)
+          (flagIf (natLe n 207)
+            (flagIf (natLe n 199) (chooseByte 192 193 194 195 196 197 198 199) (chooseByte 200 201 202 203 204 205 206 207))
+            (flagIf (natLe n 215) (chooseByte 208 209 210 211 212 213 214 215) (chooseByte 216 217 218 219 220 221 222 223)))
+          (flagIf (natLe n 239)
+            (flagIf (natLe n 231) (chooseByte 224 225 226 227 228 229 230 231) (chooseByte 232 233 234 235 236 237 238 239))
+            (flagIf (natLe n 247) (chooseByte 240 241 242 243 244 245 246 247) (chooseByte 248 249 250 251 252 253 254 255))))) n)
+    0
+def plusByte : Nat -> Nat -> Byte :=
+  fun a b => option 0 asByte (checkedAdd a b)
+def smallCount : (A : Type 0) -> List A -> Byte :=
+  fun A xs => option 0 asByte (count64 A xs)
+
+-- Each byte carries two nibbles. Pad only the final low half.
+def highLow : Nibble -> Nibble -> Byte :=
+  fun hi lo => option 0 (fun base => plusByte base (finValue lo)) (checkedMul (finValue hi) 16)
+def packDigits : Nibbles -> Option Nibble -> Bytes :=
+  fun path => listInd Nibble (fun ks => Option Nibble -> Bytes)
+    (fun pending => option nil (fun hi => cons (highLow hi 0) nil) pending)
+    (fun k ks ih pending =>
+      option (ih (some k)) (fun hi => cons (highLow hi k) (ih none)) pending) path
+
+-- Unsigned base 128. A full key has at most 8192 bits.
+def pathSize : Nat -> Bytes :=
+  fun bits => flagIf (natLe bits 127) (cons (asByte bits) nil)
+    (cons (option 0 (plusByte 128) (checkedMod bits 128))
+      (cons (option 0 asByte (checkedDiv bits 128)) nil))
+def bitCount : Nibbles -> Bytes :=
+  fun path => option nil (fun n => option nil pathSize (checkedMul n 4)) (count64 Nibble path)
+def below32 : Bytes -> Flag := fun xs => negate (within bound32 xs)
+def merkleData : ByteHash -> Bytes -> Bytes :=
+  fun hash xs => flagIf (below32 xs) xs (witness (hash xs))
+def presentValue : Bytes -> Bytes :=
+  fun xs => cons 1 (cons (smallCount Byte xs) xs)
+def Links : Type 0 := Nibble -> Option EncodeAt
+def indices : Links -> Nibbles :=
+  fun links => listInd Nibble (fun ks => Nibbles) nil
+    (fun k ks ih => option ih (fun f => cons k ih) (links k)) digitOrder
+def afterEdge : Nibbles -> Nibble -> Nibbles :=
+  fun full k => catList Nibble full (cons k nil)
+def merkleNode : ByteHash -> NodeEncoder :=
+  fun hash x links incoming =>
+    cons (smallCount Nibble (indices links))
+      (joinBytes (bindList Nibble Byte
+        (fun k => option nil (fun f => cons (asByte (finValue k))
+          (witness (hash (f (afterEdge (first x) k))))) (links k)) digitOrder)
+      (joinBytes (option (cons 0 nil) (fun v => presentValue (merkleData hash v)) (second x))
+        (joinBytes (bitCount (first x)) (packDigits (first x) none))))
+
+-- Big-endian length without leading zero bytes. Eight rounds suffice
+-- for a word. The RLP contract excludes lengths outside this domain.
+def bigEndian : Nat -> Bytes :=
+  listInd Byte (fun xs => Nat -> Bytes) (fun n => nil)
+    (fun b bs ih n => flagIf (natEq n 0) nil
+      (joinBytes (option nil ih (checkedDiv n 256))
+        (cons (option 0 asByte (checkedMod n 256)) nil))) nonceLimit
+def rlpLong : Nat -> Bytes -> Bytes -> Bytes :=
+  fun base len xs => cons (plusByte base (finValue (smallCount Byte len))) (joinBytes len xs)
+def rlpBody : Nat -> Nat -> Bytes -> Bytes :=
+  fun base long xs => option nil (fun n =>
+    flagIf (natLe n 55) (cons (plusByte base n) xs)
+      (rlpLong long (bigEndian n) xs)) (count64 Byte xs)
+def rlpString : Bytes -> Bytes :=
+  fun xs => flagIf
+    (inspectBytes flagNo (fun h tail => flagIf (byteLe h 127) (isEmpty tail) flagNo) xs)
+    xs (rlpBody 128 183 xs)
+def rlpList : Bytes -> Bytes := rlpBody 192 247
+def refAccount : Fields -> Bytes :=
+  fun f => rlpList (joinBytes (rlpString (first f))
+    (joinBytes (rlpString (first (second f)))
+      (joinBytes (rlpString (witness (first (second (second f)))))
+        (rlpString (witness (second (second (second f))))))))
+def AccountEncoding : (decode : Decoder) -> Codec decode -> Type 0 :=
+  fun decode codec => (x : Account) -> Yes (canonicalAccount x) -> (d : Digest) ->
+    Path Bytes (witness (witness codec (restoreRoot x d))) (refAccount (restoreRoot x d))
+
+def oddDigits : Nibbles -> Flag :=
+  fun path => listInd Nibble (fun ks => Flag) flagNo (fun k ks ih => negate ih) path
+def hp : Flag -> Nibbles -> Bytes :=
+  fun terminal path => flagIf (oddDigits path)
+    (packDigits path (some (flagIf terminal 3 1)))
+    (cons (flagIf terminal 32 0) (packDigits path none))
+def withoutHead : Nibbles -> Nibbles :=
+  fun path => listInd Nibble (fun ks => Nibbles) nil (fun i tail ih => tail) path
+def skipPrefix : Nibbles -> Nibbles -> Nibbles :=
+  fun prefix full => listInd Nibble (fun ks => Nibbles) full (fun i tail ih => withoutHead ih) prefix
+def childLink : ByteHash -> Bytes -> Bytes :=
+  fun hash bs => flagIf (below32 bs) bs (cons 160 (witness (hash bs)))
+def branchImage : ByteHash -> Labelled -> Links -> Bytes :=
+  fun hash x links => rlpList
+    (joinBytes (bindList Nibble Byte
+      (fun k => option (cons 128 nil)
+        (fun f => childLink hash (f (afterEdge (first x) k))) (links k)) digitOrder)
+      (option (cons 128 nil) rlpString (second x)))
+def pathNode : Flag -> Nibbles -> Bytes -> Bytes :=
+  fun terminal path last => rlpList (joinBytes (rlpString (hp terminal path)) last)
+def extendBranch : ByteHash -> Nibbles -> Bytes -> Bytes :=
+  fun hash path branch => listInd Nibble (fun ks => Bytes) branch
+    (fun i ks ih => pathNode flagNo path (childLink hash branch)) path
+def mptNode : ByteHash -> NodeEncoder :=
+  fun hash x links incoming => listInd Nibble (fun ks => Bytes)
+    (pathNode flagYes (skipPrefix incoming (first x)) (option (cons 128 nil) rlpString (second x)))
+    (fun k ks ih => extendBranch hash (skipPrefix incoming (first x)) (branchImage hash x links))
+    (indices links)
+def referenceFolds : ByteHash -> ByteHash -> Folds :=
+  fun sha keccak => canonicalFolds (pair (merkleNode sha) sha) (pair (mptNode keccak) keccak)
+def suffixState : (Digest -> Cell Slot) -> State Bytes :=
+  fun slotsAt k => option none
+    (fun s => option none (fun v => some (witness v)) (slotsAt s)) (digest (witness k))
+def referenceStorage : ByteHash -> StorageRoot :=
+  fun keccak slotsAt => listInd (Entry Bytes) (fun xs => Digest) (keccak (cons 128 nil))
+    (fun firstSlot rest ih => foldCanonical (pair (mptNode keccak) keccak) firstSlot rest)
+    (entries Bytes (suffixState slotsAt))

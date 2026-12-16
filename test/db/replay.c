@@ -247,6 +247,21 @@ int main(void) {
   puts("replay: 34 fresh comparisons across saved derivations, zero ordinary dependent checks");
   cell_replay(&p);
   puts("cells: 20 fresh comparisons across saved derivations, zero ordinary dependent checks");
+  const char *bytes[]={
+    "def law : Path (Option (List (Fin 256)))"
+    " (byteRun (flagIf (natEq price 19) 0 1) nil) (byteRun 0 nil) := refl",
+    "def data : List (Fin 256) := cons (flagIf (natEq price 19) 1 0) nil\n"
+    "def law : Path (Option (List (Fin 256))) (byteRun 1 data) (byteRun 1 (cons 1 nil)) := refl",
+    "def law : (xs : List (Fin 256)) -> Path (Option (List (Fin 256)))"
+    " (byteRun (flagIf (natEq price 19) 2 3) xs) (byteRun 2 xs) := fun xs => refl",
+    "def law : (i : Fin 17) -> Path (Option (List (Fin 256)))"
+    " (byteRun i (cons (flagIf (natEq price 19) 7 8) nil)) (byteRun i (cons 7 nil)) := fun i => refl"
+  };
+  for (size_t i=0;i<sizeof bytes/sizeof *bytes;i++) {
+    compare(&p,bytes[i],"natAdd 10 9 fits",NULL);
+    compare(&p,bytes[i],"20","TYPE_REFL");
+  }
+  puts("bytes: 8 fresh comparisons across saved derivations, zero ordinary dependent checks");
   arena_release(&k.arena);
   return 0;
 }

@@ -1,0 +1,42 @@
+def lowWord : Byte -> Bytes -> Bytes :=
+  fun b tail => octets 0 0 0 0 0 0 0 b tail
+def hashBytes : Fin 17 -> Bytes -> Bytes :=
+  fun selector bs => option nil (fun digestBytes => digestBytes) (byteRun selector bs)
+def merkleWire : Bytes := cons 1 (lowWord 1 (lowWord 1 (cons 171 (lowWord 0 nil))))
+def merkleImage : Bytes :=
+  option nil (fun f => f nil) (encodeTree (merkleNode (fun bs => keccak80))
+    (canonicalTree (cons (pair (pack (cons 171 nil) refl) nil) nil)))
+
+def suffixKey : Bytes := cons 240 short31
+def slotBody : Bytes -> Bytes :=
+  fun tail => joinBytes suffixKey (lowWord 1 (cons 1 tail))
+def slotWire : Bytes := lowWord 1 (lowWord 32 (slotBody (lowWord 0 nil)))
+def singleSlotDigest : Bytes := hashBytes 1
+  (mptNode (fun bs => keccak80) (pair (nibbles suffixKey) (some (cons 1 nil))) noLinks nil)
+
+def rawAccount : Digest -> Bytes :=
+  fun root => refAccount (fields nil nil root (pack bound32 refl))
+def accountWire : Bytes := cons 0 (lowWord 2
+  (lowWord 32 (pad32 (lowWord 70 (joinBytes (rawAccount keccak80)
+    (lowWord 64 (pad32 (slotBody nil))))))))
+def accountWith : Bytes -> Bytes :=
+  fun root => rawAccount (option keccak80 (fun d => d) (digest root))
+
+-- Keccak of e3 a1 20 f0, 31 zero bytes and 01. Split the proof at
+-- this value to avoid normalizing the slot leaf inside each RLP pass.
+def slotVector : Bytes :=
+  octets 179 144 222 233 151 214 112 34
+  (octets 65 209 248 209 178 130 110 39
+  (octets 35 13 220 86 25 186 148 142
+  (octets 206 157 159 25 205 51 129 220 nil)))
+def slotMatches : Path Bytes slotVector singleSlotDigest := refl
+def accountVector : Bytes :=
+  cons 248 (cons 68 (cons 128 (cons 128 (cons 160
+    (joinBytes slotVector (cons 160 bound32))))))
+def accountReply : Bytes -> Option Bytes :=
+  fun value => some (cons 0 (cons 1 (hashBytes 1
+    (mptNode (fun bs => keccak80) (pair (nibbles bound32) (some value)) noLinks nil))))
+def finishAccount : Bytes -> Option Bytes := fun root => accountReply (accountWith root)
+def changeDigest : (f : Bytes -> Option Bytes) -> (x y : Bytes) -> Path Bytes x y ->
+  Path (Option Bytes) (f x) (f y) :=
+  fun f x y p (i : I) => f (p @ i)

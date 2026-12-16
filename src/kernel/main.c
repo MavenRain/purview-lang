@@ -7,6 +7,8 @@
 #include "front/front.h"
 #include "kernel/kernel.h"
 #include "db/program.h"
+#include "target/command.h"
+#include "target/byte.h"
 
 static int read_file(Kernel *k) {
   char *buf = allocate(k,SOURCE_MAX_BYTES+1);
@@ -40,7 +42,8 @@ static size_t select_entry(Kernel *k, const char *name) {
 
 static int is_target_command(const char *cmd) {
   return !strcmp(cmd,"build") || !strcmp(cmd,"js") || !strcmp(cmd,"evm") ||
-         !strcmp(cmd,"ir") || !strcmp(cmd,"abi");
+         !strcmp(cmd,"ir") || !strcmp(cmd,"abi") || !strcmp(cmd,"check-wasm") ||
+         !strcmp(cmd,"run-ir") || !strcmp(cmd,"run-wasm");
 }
 
 static int is_kernel_command(const char *cmd) {
@@ -50,7 +53,9 @@ static int is_kernel_command(const char *cmd) {
 
 static int usage(void) {
   fputs("usage: langc check FILE | evidence FILE NAME | certify FILE NAME | eval FILE NAME [ARG ...] | "
-        "eval-hex FILE NAME 0xHEX\n",stderr);
+        "eval-hex FILE NAME 0xHEX\n"
+        "       langc ir|build FILE NAME [-o NEW] | abi FILE NAME | check-wasm FILE NAME MODULE\n"
+        "       langc run-ir|run-wasm FILE NAME ARTIFACT 0xHEX [--limits STEPS FRAMES STACK BYTES]\n",stderr);
   return 2;
 }
 
@@ -59,7 +64,7 @@ static int run(Kernel *k, int argc, char **argv) {
   k->abort = &failure;
   if (setjmp(failure)) return 1;
   k->file = argv[2];
-  if (is_target_command(argv[1]))
+  if (!strcmp(argv[1],"js") || !strcmp(argv[1],"evm"))
     refuse(k,"REFUSE_TARGET","no certified executable profile for this command");
   if (!strcmp(argv[1],"check") && argc != 3)
     refuse(k,"REFUSE_ARGS","check expects one file");
@@ -67,8 +72,7 @@ static int run(Kernel *k, int argc, char **argv) {
     if (argc < 4) refuse(k,"REFUSE_ARGS","missing entry name");
     if (argc > 4) refuse(k,"REFUSE_ARGS","evidence expects one entry name");
   }
-  if ((!strcmp(argv[1],"certify") || !strcmp(argv[1],"eval") || !strcmp(argv[1],"eval-hex")) &&
-      argc < 4)
+  if (strcmp(argv[1],"check") && argc < 4)
     refuse(k,"REFUSE_ARGS","missing entry name");
   if (!read_file(k)) return !strncmp(k->diag.code,"IO",2) ? 2 : 1;
   program(k);
@@ -84,6 +88,9 @@ static int run(Kernel *k, int argc, char **argv) {
     return 0;
   }
   size_t index = select_entry(k,argv[3]);
+  if (is_target_command(argv[1])) return target_command(k,index,argv[1],argc-4,argv+4);
+  if (byte_candidate(k->defs[index].value))
+    return byte_profile(k,index,argv[1],argc-4,argv+4);
   profile(k,k->defs[index].value,argv[1],argc-4,argv+4);
   return 0;
 }

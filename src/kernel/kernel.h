@@ -1,7 +1,7 @@
 #ifndef PURVIEW_KERNEL_H
 #define PURVIEW_KERNEL_H
 
-#define PURVIEW_KERNEL_VERSION "s5-v4"
+#define PURVIEW_KERNEL_VERSION "s7-v5"
 
 #include <setjmp.h>
 #include "front/parser.h"
@@ -21,6 +21,7 @@ enum {
   LIST, NIL, CONS, LIST_IND,
   CASE_IND,
   FREE_TREE, LEAF, FORK, FREE_IND,
+  BYTE_RUN,
   TAG_COUNT
 };
 

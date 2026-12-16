@@ -1,0 +1,29 @@
+def recoverValid : (decode : Decoder) -> (x : Account) -> (f : Flag) ->
+  (make : Yes f -> AccountPayload decode) ->
+  ((ok : Yes f) -> Path Account (eraseRoot (witness (payload (make ok)))) x) ->
+  Yes f -> Path (Cell Account)
+    (forgetAccount decode (onValid (AccountPayload decode) f make)) (some x) :=
+  fun decode x f => caseInd Flag (fun b => (make : Yes b -> AccountPayload decode) ->
+    ((ok : Yes b) -> Path Account (eraseRoot (witness (payload (make ok)))) x) ->
+    Yes b -> Path (Cell Account)
+      (forgetAccount decode (onValid (AccountPayload decode) b make)) (some x))
+    (fun make law ok (i : I) => some (law refl @ i))
+    (fun make law bad => impossible (Path (Cell Account) none (some x)) bad) f
+def eraseAccount : (decode : Decoder) -> (codec : Codec decode) ->
+  (d : Digest) -> (c : Cell Account) -> Yes (accountOK c) ->
+  Path (Cell Account) (forgetAccount decode (publishAccount decode codec d c)) c :=
+  fun decode codec d c => caseInd (Cell Account) (fun cell => Yes (accountOK cell) ->
+    Path (Cell Account) (forgetAccount decode (publishAccount decode codec d cell)) cell)
+    (fun ok => refl)
+    (fun x => recoverValid decode x (canonicalAccount x) (encoded decode codec d x)
+      (fun ok => refl)) c
+def eraseEthereum : (decode : Decoder) -> (codec : Codec decode) ->
+  (store : StorageRoot) -> (m : State_h Ethereum) -> Well Ethereum m ->
+  Path (State_h Ethereum)
+    (forgetEthereum decode (publishEthereum decode codec store m)) m :=
+  fun decode codec store m good =>
+    ext_h Ethereum (forgetEthereum decode (publishEthereum decode codec store m)) m
+      (fun k => caseInd EthKey (fun j => Path (Cell (EthValue j))
+        (forgetEthereum decode (publishEthereum decode codec store m) j) (m j))
+        (fun a => eraseAccount decode codec (store (slots m a)) (m (accountKey a)) (good a))
+        (fun w => refl) k)

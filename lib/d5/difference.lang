@@ -1,0 +1,44 @@
+-- D5. Equality is required at each key. Its decision must carry both
+-- reflexivity and a path from an affirmative answer.
+def Equality : (A : Type 0) -> Type 0 :=
+  fun A => Sigma (test : A -> A -> Flag) (Decides A test)
+def Decisions : (J : Type 0) -> (J -> Type 0) -> Type 0 :=
+  fun J F => (k : J) -> Equality (Cell (F k))
+def Writes : (J : Type 0) -> (J -> Type 0) -> Type 0 :=
+  fun J F => (k : J) -> Edit (F k)
+def overlay : (J : Type 0) -> (F : J -> Type 0) -> Writes J F -> Cells J F -> Cells J F :=
+  fun J F p c k => act (F k) (p k) (c k)
+def effective : (A : Type 0) -> Flag -> Cell A -> Edit A :=
+  fun A same t => flagIf same (keep A) (set A t)
+def delta : (J : Type 0) -> (F : J -> Type 0) ->
+  Decisions J F -> Cells J F -> Cells J F -> Writes J F :=
+  fun J F d b t k => effective (F k) (witness (d k) (b k) (t k)) (t k)
+def rebase : (J : Type 0) -> (F : J -> Type 0) ->
+  Decisions J F -> Cells J F -> Cells J F -> Cells J F -> Cells J F :=
+  fun J F d b t => overlay J F (delta J F d b t)
+
+def reconstructCell : (A : Type 0) -> (d : Equality (Cell A)) -> (b t : Cell A) ->
+  Path (Cell A) (act A (effective A (witness d b t) t) b) t :=
+  fun A d b t => caseInd Flag
+    (fun f => (Yes f -> Path (Cell A) b t) -> Path (Cell A) (act A (effective A f t) b) t)
+    (fun eq => eq refl) (fun eq => refl) (witness d b t) (second (payload d) b t)
+
+-- This implication does not require a decision procedure.
+def forceWrite : (A : Type 0) -> (b t : Cell A) -> (e : Edit A) ->
+  Path (Cell A) (act A e b) t -> (Path (Cell A) b t -> Yes flagNo) ->
+  Path (Edit A) e (set A t) :=
+  fun A b t e => caseInd (Edit A)
+    (fun p => Path (Cell A) (act A p b) t -> (Path (Cell A) b t -> Yes flagNo) ->
+      Path (Edit A) p (set A t))
+    (fun same ne => impossible (Path (Edit A) (keep A) (set A t)) (ne same))
+    (fun x eq ne (i : I) => set A (eq @ i)) e
+
+def observeWrite : (A : Type 0) -> Edit A -> Cell A -> Prod (Edit A) (Cell A) :=
+  fun A e c => pair e (act A e c)
+def inheritCell : (A : Type 0) -> (d : Equality (Cell A)) -> (b t c : Cell A) ->
+  Path (Cell A) b t ->
+  Path (Prod (Edit A) (Cell A))
+    (observeWrite A (effective A (witness d b t) t) c)
+    (pair (keep A) c) :=
+  fun A d b t c p (i : I) => observeWrite A
+    (effective A (equalTest (Cell A) (witness d) (payload d) b t p @ i) t) c

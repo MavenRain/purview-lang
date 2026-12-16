@@ -1,0 +1,43 @@
+bounds|0|=ok|build/langc check test/target/bounds.lang
+kernel-max|0|inputs=8 instructions=256 frames=1|build/langc certify test/target/bounds.lang limit
+kernel-limit|0|=ok some 0|build/langc eval test/target/bounds.lang limit 1 2 3 4 5 6 7 8
+price-ir|0|ir-v1 entry=price|build/langc ir test/target/bounds.lang price
+rules|0|rules=2bafe3588760b923c4c49903292ada68cb384605628a025fbac981b958c590a8|build/langc ir test/target/bounds.lang price
+binding|0|hash=1f6c583fae326c6eb73a6442f802d5bc9005651ea448e36e989bdbe0b18975ee|build/langc abi test/target/bounds.lang price
+limit-ir|0|inputs=8 instructions=256|build/langc ir test/target/bounds.lang limit
+limit-abi|0|input_bytes=64 output_max=10|build/langc abi test/target/bounds.lang limit
+profile|0|max_inputs=8 max_instructions=256 max_input_bytes=64 max_output_bytes=10 max_ir_bytes=4096|build/langc ir test/target/bounds.lang limit
+module-limits|0|max_module_bytes=32768 max_ops=8192 max_locals=521 max_operands=8 labels=2|build/langc abi test/target/bounds.lang limit
+limit-cost|0|steps=68002 frames=1 stack=527 bytes=213066|build/langc abi test/target/bounds.lang limit
+ir-cost|0|steps=339 frames=1 stack=520 bytes=16458|build/langc ir test/target/bounds.lang limit
+unit-abi|0|input_bytes=0 output_max=1|build/langc abi test/kernel/entries.lang done
+evidence|0|0x0061736d01000000|build/langc build test/target/bounds.lang withEvidence
+mix|0|input_bytes=17 output_max=9|build/langc abi test/target/bounds.lang mix
+input-9|1|REFUSE_ARGS|build/langc build test/target/bounds.lang firstWide
+step-257|1|REFUSE_STEPS|build/langc build test/target/bounds.lang firstOver
+missing|1|REFUSE_ENTRY|build/langc build test/target/bounds.lang absent
+unknown-option|1|REFUSE_ARGS|build/langc build test/kernel/entries.lang answer --runtime
+missing-file|1|REFUSE_ARGS|build/langc build test/kernel/entries.lang answer -o
+extra-abi|1|REFUSE_ARGS|build/langc abi test/kernel/entries.lang answer extra
+no-entry|1|REFUSE_ARGS|build/langc ir test/kernel/entries.lang
+no-args|1|REFUSE_ARGS|build/langc run-wasm test/kernel/entries.lang plus
+no-ir-args|1|REFUSE_ARGS|build/langc run-ir test/kernel/entries.lang plus
+type-path|1|REFUSE_TYPE|build/langc ir test/target/bounds.lang endpoint
+path-use|1|REFUSE_DEMAND|build/langc build test/target/bounds.lang pathResult
+transport|1|REFUSE_DEMAND|build/langc build test/target/bounds.lang carried
+composition|1|REFUSE_DEMAND|build/langc build test/target/bounds.lang residual
+dead|1|REFUSE_DEMAND|build/langc build test/target/bounds.lang unselected
+higher|1|REFUSE_TYPE|build/langc ir test/kernel/entries.lang higher
+pair|1|REFUSE_TYPE|build/langc build test/kernel/entries.lang pairOut
+open-bound|1|REFUSE_TYPE|build/langc abi test/kernel/entries.lang any
+empty|1|REFUSE_INDEX|build/langc build test/kernel/entries.lang noInputs
+proof-argument|1|REFUSE_TYPE|build/langc build test/kernel/entries.lang guarded
+unlowered|1|REFUSE_DEMAND|build/langc ir test/kernel/entries.lang demand
+advance|1|REFUSE_DEMAND|build/langc build build/cells.lang oneAdvance
+no-add|1|REFUSE_TRAP|build/langc build test/kernel/bad-add.lang sum
+no-div|1|REFUSE_PARTIAL|build/langc build test/kernel/bad-div.lang unsafe
+no-recursion|1|REFUSE_REC|build/langc build test/check/rec.lang run
+no-import|1|PARSE_EXPECT|build/langc build probe/kit/import.lang run
+failed-proof|1|TYPE_REFL|build/langc build test/kernel/bad-refl.lang price
+js|1|REFUSE_TARGET|build/langc js test/target/bounds.lang price
+evm|1|REFUSE_TARGET|build/langc evm test/target/bounds.lang price

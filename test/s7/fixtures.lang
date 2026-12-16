@@ -1,0 +1,16 @@
+def keyA : K := pack (cons 97 nil) refl
+def keyAB : K := pack (cons 97 (cons 98 nil)) refl
+def keyB : K := pack (cons 98 nil) refl
+def keyC : K := pack (cons 99 nil) refl
+def red : Bytes := cons 114 (cons 101 (cons 100 nil))
+def blue : Bytes := cons 98 (cons 108 (cons 117 (cons 101 nil)))
+def oldRed : State Bytes := fun k => some red
+def currentBlue : State Bytes := fun k => some blue
+def request : K -> Flag := interval (some (witness keyA)) (some (witness keyC))
+def certified : K -> Flag := interval (some (witness keyA)) (some (witness keyAB))
+def onePairPage : State Bytes := fun k => flagIf (keyEq k keyA) (some nil) none
+def afterCut : State Bytes := cut K (fun k => Bytes) certified oldRed onePairPage
+def afterChange : State Bytes := apply Bytes
+  (mask K (fun k => Bytes) certified
+    (fun k => flagIf (keyEq k keyA) (set Bytes (some nil)) (keep Bytes))) oldRed
+def flatFolds : Folds := pair (fun x xs => keccak80) (fun x xs => keccak80)

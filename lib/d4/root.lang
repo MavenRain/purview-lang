@@ -1,0 +1,33 @@
+-- A total mathematical map describes every key. For an Ethereum
+-- commitment we additionally exclude storage without its account.
+def closedSlots : State_h Ethereum -> Type 0 :=
+  fun m => (a s : Digest) -> (v : Slot) -> Path (Cell Slot) (slots m a s) (some v) ->
+    Sigma (x : Account) (Path (Cell Account) (m (accountKey a)) (some x))
+def RootDomain : (h : Mode) -> State_h h -> Type 0 :=
+  fun h => caseInd Mode (fun t => State_h t -> Type 0) (fun m => Unit)
+    (fun m => Prod (Well Ethereum m) (closedSlots m)) h
+
+-- Each fold takes a nonempty traversal. Its canonicality and hash
+-- interpretation are separate obligations from congruence.
+def FoldRows : Type 0 := Entry Bytes -> Rows Bytes -> Digest
+def Folds : Type 0 := Prod FoldRows FoldRows
+def octets : Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Byte -> Bytes -> Bytes :=
+  fun a b c d e f g h tail => cons a (cons b (cons c (cons d
+    (cons e (cons f (cons g (cons h tail)))))))
+def keccak80 : Digest := pack
+  (octets 86 232 31 23 27 204 85 166
+  (octets 255 131 69 230 146 192 248 110
+  (octets 91 72 224 27 153 108 173 192
+  (octets 1 98 47 181 227 99 180 33 nil)))) refl
+def foldRoot : (h : Mode) -> Root h -> FoldRows -> Rows Bytes -> Root h :=
+  fun h z f xs => listInd (Entry Bytes) (fun ys => Root h) z
+    (fun x tail ih => some (tagged h (f x tail))) xs
+def rootOfRows : Folds -> (h : Mode) -> Rows Bytes -> Root h :=
+  fun fold h => caseInd Mode (fun t => Rows Bytes -> Root t)
+    (foldRoot MerkleDB none (first fold))
+    (fun xs => foldRoot Ethereum (some (tagged Ethereum keccak80)) (second fold)
+      (filterRows Bytes (fun k => is32 (witness k)) xs)) h
+def root_h : (decode : Decoder) -> Codec decode -> StorageRoot -> Folds ->
+  (h : Mode) -> (m : State_h h) -> RootDomain h m -> Root h :=
+  fun decode codec store fold h m domain =>
+    rootOfRows fold h (iter_h decode h (publish decode codec store h m))
