@@ -10,6 +10,13 @@
 #include <wasm.h>
 #include "front/front.h"
 #include "target/byte.h"
+#ifdef TEST_PAGES
+#include "../s8/model.h"
+#define OPERATIONS PAGE_COUNT
+#define INITIALIZE page_init
+#else
+#define INITIALIZE byte_init
+#endif
 
 typedef struct {
   size_t slot;
@@ -33,9 +40,14 @@ static void *scratch;
 static unsigned checks,refusals,negative;
 static uint8_t input[DATA_MAX+9],output[9300],answer[9300];
 static const char *const names[]={
+#ifdef TEST_PAGES
+  "provePoint","checkPoint","ethGetProof","proveRange","checkRange","proveChanges",
+  "changeStructure","checkChanges","collectItems","checkEnvelope","completedCalls"
+#else
   "sha256","keccak256","forgetRows","publishRows","canonicalRows","rootRows",
   "logicalDelta","publishedChanges","rebaseRows","replaceRows","applyChanges",
   "maskDelta","applyLogical","storageRoot","rootExterior","erasePrefix","lookupRows"
+#endif
 };
 
 static void external(Program *p,int32_t size,size_t n) {
@@ -135,7 +147,7 @@ static void interpret(Program *p,const V *in,const V *want) {
 void compare(unsigned op,const V *in,const V *want,int line) {
   CHECK(op<OPERATIONS && in->n<=DATA_MAX);
   Program *p=programs+op;
-  size_t m=in->n+8,n=want?want->n+10:2,z;
+  size_t m=in->n+8,n=want?want->n+10:2,z=0;
   word(input,in->n);
   memcpy(input+8,in->p,in->n);
   answer[0]=0;
@@ -145,12 +157,15 @@ void compare(unsigned op,const V *in,const V *want,int line) {
     word(answer+2,want->n); memcpy(answer+10,want->p,want->n); p->some++;
   } else p->none++;
   interpret(p,in,want);
+  z=0;
   memset(output,0x39,sizeof output);
   CHECK(!byte_eval(&p->ir,&p->ir.cost,input,m,output,sizeof output,&z));
   CHECK(z==n && !memcmp(answer,output,n));
+  z=0;
   memset(output,0x39,sizeof output);
   CHECK(!byte_ir_run(&p->ir,&p->ir.cost,scratch,BYTE_IR_SPACE,input,m,output,sizeof output,&z));
   CHECK(z==n && !memcmp(answer,output,n));
+  z=0;
   memset(output,0x39,sizeof output);
   const char *err=byte_launch(&p->ir,p->module.bytes,p->module.len,&p->cost,
                                scratch,BYTE_WASM_SPACE,input,m,output,sizeof output,&z);
@@ -275,8 +290,8 @@ static void limits(Program *p) {
   deny(p,1,&p->cost,scratch,BYTE_WASM_SPACE,8,9226,"REFUSE_MODULE");
   m->bytes[m->len-1]^=128;
   ByteIR bad=p->ir;
-  rejected("REFUSE_IR",byte_init(NULL,p->ir.entry,0));
-  rejected("REFUSE_IR",byte_init(&bad,p->ir.entry,OPERATIONS));
+  rejected("REFUSE_IR",INITIALIZE(NULL,p->ir.entry,0));
+  rejected("REFUSE_IR",INITIALIZE(&bad,p->ir.entry,OPERATIONS));
   CHECK(!memcmp(&bad,&p->ir,sizeof bad));
   bad.op=OPERATIONS;
   rejected("REFUSE_IR",byte_ir_encode(&bad,a));
@@ -291,7 +306,44 @@ static void limits(Program *p) {
   rejected("REFUSE_IR",byte_ir_encode(&bad,a));
   bad=p->ir; bad.entry.name[0]=0;
   rejected("REFUSE_IR",byte_ir_encode(&bad,a));
+#ifdef TEST_PAGES
+  bad=p->ir; bad.pages=0;
+  rejected("REFUSE_IR",byte_ir_encode(&bad,a));
+  bad=p->ir; bad.pages=2;
+  rejected("REFUSE_IR",byte_ir_encode(&bad,a));
+  CHECK(!byte_init(&bad,p->ir.entry,p->ir.op));
+  rejected("REFUSE_IR",byte_ir_decode(&bad,a->bytes,a->len,&decoded));
+  rejected("REFUSE_MODULE",byte_validate(&bad,m->bytes,m->len,scratch,BYTE_WASM_SPACE,&c));
+#endif
 }
+
+#ifdef TEST_PAGES
+/* All three value calculations and the external engine agree. The
+   bounded launcher has to refuse during preflight, before entry. */
+static void limited_trace(void) {
+  V in,want;
+  scan_trace(&in,&want);
+  Program *p=programs+WORLD_TRACE;
+  CHECK(in.n==8192 && want.n==8521);
+  interpret(p,&in,&want);
+  word(input,in.n);
+  memcpy(input+8,in.p,in.n);
+  answer[0]=0; answer[1]=1;
+  word(answer+2,want.n);
+  memcpy(answer+10,want.p,want.n);
+  size_t z=0,n=in.n+8,len=want.n+10;
+  memset(output,0x39,sizeof output);
+  CHECK(!byte_eval(&p->ir,&p->ir.cost,input,n,output,sizeof output,&z));
+  CHECK(z==len && !memcmp(answer,output,len) && output[len]==0x39);
+  z=0;
+  memset(output,0x39,sizeof output);
+  CHECK(!byte_ir_run(&p->ir,&p->ir.cost,scratch,BYTE_IR_SPACE,input,n,output,sizeof output,&z));
+  CHECK(z==len && !memcmp(answer,output,len) && output[len]==0x39);
+  external(p,(int32_t)n,len);
+  deny(p,1,&p->cost,scratch,BYTE_WASM_SPACE,n,sizeof output,"REFUSE_BOUND");
+  puts("S8 trace: 64 partial reads agree, checked Wasm preflight refused");
+}
+#endif
 
 static void compile(unsigned op) {
   Program *p=programs+op;
@@ -304,13 +356,25 @@ static void compile(unsigned op) {
   ByteIR *ir=checked_bytes(&k,p->slot);
   CHECK(ir && ir->op==op && !strcmp(ir->entry.name,names[op]));
   CHECK(!byte_ir_encode(ir,&p->image));
+#ifdef TEST_PAGES
+  CHECK(p->image.len==154+strlen(names[op]) && !memcmp(p->image.bytes,"pvir\3",5));
+  CHECK(p->image.bytes[p->image.len-2]==96 && p->image.bytes[p->image.len-1]==op);
+  CHECK(p->image.bytes[102+strlen(names[op])]==2);
+#else
   CHECK(p->image.len<=4096 && !memcmp(p->image.bytes,"pvir\2",5));
+#endif
   CHECK(!byte_ir_decode(ir,p->image.bytes,p->image.len,&p->ir));
   CHECK(!byte_build(&p->ir,&p->module,scratch,BYTE_WASM_SPACE,&p->cost));
   Budget b;
   CHECK(!byte_validate(&p->ir,p->module.bytes,p->module.len,scratch,BYTE_WASM_SPACE,&b));
   CHECK(b.steps==p->cost.steps && b.frames==p->cost.frames &&
         b.stack==p->cost.stack && b.bytes==p->cost.bytes);
+#ifdef TEST_PAGES
+  CHECK(ir->cost.steps==UINT64_C(135291505704) && ir->cost.frames==32 &&
+        ir->cost.stack==16384 && ir->cost.bytes==295954);
+  CHECK(b.steps==UINT64_C(135560124505) && b.frames==64 &&
+        b.stack==22624 && b.bytes==851334);
+#endif
   instantiate(p);
   limits(p);
   arena_release(&k.arena);
@@ -319,7 +383,11 @@ static void compile(unsigned op) {
 static void load(void) {
   static char text[16384];
   source.fuel=4000000;
+#ifdef TEST_PAGES
+  source.file="lib/d6/entries.lang";
+#else
   source.file="lib/d4/entries.lang";
+#endif
   arena_init(&source.arena,256u<<20);
   FILE *f=fopen(source.file,"rb");
   CHECK(f);
@@ -351,6 +419,24 @@ int main(void) {
     rejected("REFUSE_MODULE",byte_validate(&p->ir,q->module.bytes,q->module.len,
               scratch,BYTE_WASM_SPACE,&c));
   }
+#ifdef TEST_PAGES
+  for (unsigned i=0;i<PAGE_COUNT;i++) {
+    V empty={{0},0};
+    BAD(i,empty);
+  }
+  limit_cases(); point_cases(); page_cases(); storage_cases(); product_cases(); world_cases();
+  CHECK(checks==4776 && refusals==10092 && negative==55);
+  world_products();
+  CHECK(checks==6920 && refusals==10092 && negative==55);
+  output_edges();
+  CHECK(checks==6932 && refusals==10092 && negative==55);
+  limit_products();
+  CHECK(checks==15064 && refusals==10092 && negative==55);
+  CHECK(programs[COLLECT_ITEMS].some==7918 && programs[COLLECT_ITEMS].none==15);
+  CHECK(programs[FRAME_INFO].some==233 && programs[FRAME_INFO].none==10);
+  limited_trace();
+  CHECK(refusals==10093);
+#else
   data_cases();
   unsigned cases=checks;
   CHECK(cases==836);
@@ -360,9 +446,14 @@ int main(void) {
   ethereum_cases();
   CHECK(checks-prior==2871);
   CHECK(refusals==10479 && negative==85);
+#endif
   for (unsigned op=0;op<OPERATIONS;op++) {
     Program *p=programs+op;
+#ifdef TEST_PAGES
+    CHECK(p->some && p->none);
+#else
     CHECK(p->some && (op<FORGET || p->none));
+#endif
     printf("bytes %s ir=%zu wasm=%zu some=%u none=%u\n",
            names[op],p->image.len,p->module.len,p->some,p->none);
     wasm_extern_vec_delete(&p->exports);
@@ -373,8 +464,13 @@ int main(void) {
   wasm_engine_delete(engine);
   arena_release(&source.arena);
   free(scratch);
+#ifdef TEST_PAGES
+  printf("S8 target %d modules, %u cases, %u refusals, %u bad exports\n",
+         OPERATIONS,checks,refusals,negative);
+#else
   printf("S7 target %d modules, %u cases, %u MerkleDB and %u Ethereum model comparisons, "
          "%u refusals, %u bad exports\n",
          OPERATIONS,cases,prior-cases,checks-prior,refusals,negative);
+#endif
   return 0;
 }

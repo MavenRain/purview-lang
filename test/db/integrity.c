@@ -247,6 +247,8 @@ int main(void) {
             "DB_VERSION");
   no_change("UPDATE meta SET rules=X'1e5f33ea8eaf2101036b9e86d419be85de67e3dad1a1a4687b741c7da84a0928'",
             "DB_VERSION");
+  no_change("UPDATE meta SET rules=X'2bafe3588760b923c4c49903292ada68cb384605628a025fbac981b958c590a8'",
+            "DB_VERSION");
   no_change("UPDATE meta SET prelude=zeroblob(32)","DB_VERSION");
   no_change("PRAGMA ignore_check_constraints=ON; UPDATE meta SET schema_id=4294967297","DB_VERSION");
   no_change("UPDATE history SET root=zeroblob(32)","DB_INTEGRITY");

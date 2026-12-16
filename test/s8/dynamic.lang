@@ -1,0 +1,2 @@
+def choosePage : Fin 11 -> List (Fin 256) -> Option (List (Fin 256)) :=
+  fun op x => pageRun op x

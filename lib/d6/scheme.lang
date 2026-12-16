@@ -1,0 +1,34 @@
+-- Reuse the D4 interpretation. The total function commitment is also
+-- defined on partial maps. The public claims use complete canonical
+-- targets. No equality of roots implies equality of views by itself.
+def Scheme : Type 0 :=
+  Sigma (decode : Decoder) (Prod (Codec decode) (Prod StorageRoot Folds))
+def Complete : Mode -> Type 0 :=
+  fun h => Sigma (m : State_h h) (RootDomain h m)
+def published : (s : Scheme) -> (h : Mode) -> State_h h -> Rows_h (witness s) h :=
+  fun s => publish (witness s) (first (payload s)) (first (second (payload s)))
+def publicAt : Scheme -> (h : Mode) -> State_h h -> Bytes -> Cell Bytes :=
+  fun s h m => queryRows (witness s) h (published s h m)
+def publicRows : Scheme -> (h : Mode) -> State_h h -> Rows Bytes :=
+  fun s h m => iter_h (witness s) h (published s h m)
+def commitment : Scheme -> (h : Mode) -> State_h h -> Root h :=
+  fun s h m => rootOfRows (second (second (payload s))) h (publicRows s h m)
+def BindingFor : Scheme -> (h : Mode) -> State_h h -> State_h h -> Type 0 :=
+  fun s h => Binds (K_h h) (V_h h) (Root h) (commitment s h)
+def identify : (s : Scheme) -> (h : Mode) -> (u t : State_h h) -> (d : Root h) ->
+  Path (Root h) (commitment s h t) d -> BindingFor s h u t ->
+  Path (Root h) (commitment s h u) d -> Path (State_h h) u t :=
+  fun s h u t d trusted binding accepted =>
+    binding (chain (Root h) (commitment s h u) d (commitment s h t)
+      accepted (backwards (Root h) (commitment s h t) d trusted))
+
+def interpretation : (s : Scheme) -> (h : Mode) -> (u t : State_h h) -> (d : Root h) ->
+  (A : Type 0) -> (observe : State_h h -> A) -> (a : A) ->
+  Path (Root h) (commitment s h t) d -> BindingFor s h u t ->
+  Path (Prod (Root h) A) (pair (commitment s h u) (observe u)) (pair d a) ->
+  Path A (observe t) a :=
+  fun s h u t d A observe a trusted binding evidence =>
+    chain A (observe t) (observe u) a
+      (fun i => observe (backwards (State_h h) u t
+        (identify s h u t d trusted binding (fun j => first (evidence @ j))) @ i))
+      (fun i => second (evidence @ i))

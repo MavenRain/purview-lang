@@ -1,0 +1,32 @@
+def singleBoundary : Decoder -> List (PointEdit MerkleDB) -> Cell Bytes -> Cell Bytes -> Flag :=
+  fun decode edits left right => validChange decode MerkleDB (pair (pair (some nil) (some nil)) none)
+    (pair (some nil) (pair edits
+      (pair (pair (some (pair nil left)) (some (pair nil right))) (fun k => none))))
+def boundaryDecisions : (decode : Decoder) ->
+  Path (Prod Flag (Prod Flag (Prod Flag (Prod Flag (Prod Flag Flag)))))
+  (pair (singleBoundary decode nil none (some nil))
+    (pair (singleBoundary decode (cons (pack emptyKey none) nil) (some nil) (some nil))
+    (pair (singleBoundary decode (cons (pack emptyKey (some nil)) nil) none none)
+    (pair (singleBoundary decode (cons (pack emptyKey (some (cons 1 nil))) nil) (some nil) (some nil))
+    (pair (singleBoundary decode (cons (pack emptyKey none) nil) none none)
+          (singleBoundary decode (cons (pack emptyKey (some nil)) nil) (some nil) (some nil)))))))
+  (pair flagNo (pair flagNo (pair flagNo (pair flagNo (pair flagYes flagYes))))) := fun decode => refl
+
+-- A structural account comparison checks only the logical fields.
+-- The full comparison at finish still uses the entire publication.
+def accountTerminal : (storage : Digest) ->
+  Path (Prod Flag (Prod Flag (Prod Flag (Prod Flag Flag))))
+    (pair (terminalValue (fun bs => some (fields nil nil storage keccak80))
+            Ethereum (accountKey keccak80) (account nil nil keccak80) (cons 1 nil))
+      (pair (terminalValue (fun bs => some (fields (cons 1 nil) nil storage keccak80))
+               Ethereum (accountKey keccak80) (account nil nil keccak80) (cons 1 nil))
+      (pair (terminalValue (fun bs => none)
+               Ethereum (accountKey keccak80) (account nil nil keccak80) (cons 1 nil))
+      (pair (terminalValue (fun bs => none) Ethereum (slotKey keccak80 storage)
+               (pack (cons 7 nil) refl) (cons 7 nil))
+            (terminalValue (fun bs => none) Ethereum (slotKey keccak80 storage)
+               (pack (cons 7 nil) refl) (cons 9 nil))))))
+    (pair flagYes (pair flagNo (pair flagNo (pair flagYes flagNo)))) :=
+  fun storage => refl
+def rejectBadScalar : Path Flag
+  (validPut Ethereum (accountKey keccak80) (account (cons 0 nil) nil keccak80)) flagNo := refl

@@ -1,0 +1,20 @@
+kernel|0|=ok|build/langc check test/s8/calls.lang
+program|0|=ok|build/langc check lib/d6/entries.lang
+evidence|0|kernel=s8-v6 transparent=all name=bounded|build/langc evidence test/s8/calls.lang bounded
+empty-point|0|=0x0001000000000000000101|build/langc eval-hex lib/d6/entries.lang provePoint 0x00000000000000110100000000000000000000000000000000
+empty-range|0|=0x0001000000000000000102|build/langc eval-hex lib/d6/entries.lang proveRange 0x000000000000000c010000000000000000000000
+end-first|0|=ok some 0x03|build/langc eval lib/d6/entries.lang proveChanges 0x010000000000
+start|0|=ok some 0x04|build/langc eval lib/d6/entries.lang proveChanges 0x0100000001000000000000000000
+first|0|=ok some 0x00000000000000000101|build/langc eval lib/d6/entries.lang collectItems 0x00000000000000000100000000000000020000000000500001
+frame|0|=ok some 0x00|build/langc eval lib/d6/entries.lang checkEnvelope 0x01000000000000002000000000000000010000000000600000
+overflow|0|=ok some 0x06|build/langc eval lib/d6/entries.lang checkEnvelope 0x01000000000000002000000000000000010000000000600001
+serialization|0|=ok some 0x09|build/langc eval lib/d6/entries.lang checkEnvelope 0x00000000000000002000000000000000010000000000000000
+short|0|=0x0000|build/langc eval-hex lib/d6/entries.lang completedCalls 0x0000000000000000
+cert|0|pages-v1|build/langc certify lib/d6/entries.lang checkChanges
+ir|0|pvir-v3|build/langc ir lib/d6/entries.lang checkRange
+abi|0|wasm-pages-v1|build/langc abi lib/d6/entries.lang ethGetProof
+outside|1|REFUSE_INDEX|build/langc check test/s8/selector.lang
+neutral|1|TYPE_REFL|build/langc check test/s8/neutral.lang
+dynamic|1|REFUSE_DEMAND|build/langc build test/s8/dynamic.lang choosePage
+js|1|REFUSE_TARGET|build/langc js lib/d6/entries.lang provePoint
+evm|1|REFUSE_TARGET|build/langc evm lib/d6/entries.lang completedCalls

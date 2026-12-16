@@ -1,0 +1,10 @@
+def pageInput : Type 0 := List (Fin 256)
+def callPage : Fin 11 -> pageInput -> Option pageInput :=
+  fun code packet => pageRun code packet
+def bounded : Path (Option pageInput) (callPage 8 nil) none := refl
+def unknownSelector : (s : Fin 11) -> (p : pageInput) ->
+  Path (Option pageInput) (callPage s p) (pageRun s p) :=
+  fun s p => refl
+def unknownByte : (b : Fin 256) -> (p : pageInput) ->
+  Path (Option pageInput) (pageRun 0 (cons b p)) (callPage 0 (cons b p)) :=
+  fun b p => refl

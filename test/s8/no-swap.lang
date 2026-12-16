@@ -1,0 +1,3 @@
+def changedWire : (decode : Decoder) -> (h : Mode) -> (d : Root h) -> (q : Request) ->
+  (x y : Changes h) -> Context decode h d q x -> Context decode h d q y :=
+  fun decode h d q x y ctx => ctx

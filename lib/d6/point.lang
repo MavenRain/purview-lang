@@ -1,0 +1,24 @@
+-- A complete finite map is one explicit (non-minimal) witness.
+-- An absence claim and a claim for the empty byte string are distinct.
+def Single : Mode -> Type 0 := fun h => Prod (Complete h) (Cell Bytes)
+def Point : Scheme -> (h : Mode) -> State_h h -> Bytes -> Cell Bytes -> Type 0 :=
+  fun s h t k a => Path (Cell Bytes) (publicAt s h t k) a
+def verifyPoint : Scheme -> (h : Mode) -> Equality (Prod (Root h) (Cell Bytes)) ->
+  Root h -> Bytes -> Single h -> Decision (Cell Bytes) :=
+  fun s h eq d k w => review (Root h) (Cell Bytes) eq
+    (hasRows (publicRows s h (witness (first w))))
+    d (commitment s h (witness (first w))) (publicAt s h (witness (first w)) k) (second w)
+def soundPoint : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) (Cell Bytes))) ->
+  (t : Complete h) -> (d : Root h) -> (k : Bytes) -> (w : Single h) -> (a : Cell Bytes) ->
+  Path (Root h) (commitment s h (witness t)) d ->
+  BindingFor s h (witness (first w)) (witness t) ->
+  Path (Decision (Cell Bytes)) (verifyPoint s h eq d k w) (inl a) ->
+  Point s h (witness t) k a :=
+  fun s h eq t d k w a trusted binding accepted =>
+    interpretation s h (witness (first w)) (witness t) d (Cell Bytes)
+      (fun m => publicAt s h m k) a trusted binding
+      (second (reviewLaw (Root h) (Cell Bytes) eq
+        (hasRows (publicRows s h (witness (first w)))) d
+        (commitment s h (witness (first w))) (publicAt s h (witness (first w)) k)
+        (second w) a accepted))

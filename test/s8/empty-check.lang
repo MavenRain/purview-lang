@@ -1,0 +1,5 @@
+def emptyCases : Path (Prod Flag (Prod Flag Flag))
+  (pair (hasRows nil)
+    (pair (rangeAllowed (pair none none) nil)
+      (rangeAllowed (pair (some nil) none) nil)))
+  (pair flagNo (pair flagNo flagYes)) := refl

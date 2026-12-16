@@ -8,6 +8,222 @@ All guarded runs use `probe/guard.py` and verify guard verdict `exit`
 separately from the child exit status. A caught trap, timeout, memory
 kill or finite sample never counts as a proof.
 
+## S8 verified pages and completed commands
+
+Use the [S7 tools and guard procedure](#s7-publication-roots-and-changes)
+with both pinned byte modules. S8 adds
+[`test/s8/template.sha256`](../test/s8/template.sha256).
+Use a clean private temporary directory outside the checkout. Run
+these focused checks separately, then the full gate, sanitizer in
+a fresh `SAN_DIR` and a fresh build and gate on the staged export.
+
+```text
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 3072 --timeout 3600 -- make check-s8
+env TMPDIR=$D python3 -P probe/guard.py --rss-mb 3072 --timeout 3600 -- make check-s8-db-cli
+```
+
+### What the paths check
+
+- [D6](VERIFICATION.md) checks validation, reconstruction and
+  interpretation separately. A trusted commitment and binding
+  for the relevant pair are hypotheses. A frozen witness can use a
+  finite map. Prefix and edit conditions are derived before the
+  installation result. Both reply laws relate the lower-level
+  decision to the actual returned bounds, data and local map.
+  A change can use a local base with an
+  unrelated exterior and no access to the starting revision.
+- [D7](COMMANDS.md) distinguishes identities, lookup classes, held
+  views, registration and rights. Both failure and success have
+  successor worlds. Check stability both ways and an explicit lost
+  agreement. Reuse after the parent check concerns internal roots.
+  The successful close law assumes a healthy completion and reopening
+  in the same mode.
+- [D8](COMMANDS.md#what-the-finite-implementation-proves) proves
+  construction and observation for a delayed log representation.
+  One outer path compares the paired published rows and public root.
+  Completed calls match the specification with a related successor,
+  including return, bind and update. The correspondence relates this
+  finite representation to the model. There is no claim here of a
+  general proof about the compiler, Rust, persistent storage or a
+  concrete wire codec.
+
+The eight bundles in `build/s8` use the unchanged limit of 512
+definitions including the 11-definition prelude. The general paths have no packet,
+item, machine fuel or map cardinality restriction. Keep the
+[negative cases](../test/s8/laws.cases) including changes of mode,
+public for internal root, structure alone, missing binding, a different
+base, witness or decoder, a cursor presented as coverage and an
+incomplete observation.
+
+### Program database checks for S8
+
+To check replay before editing a program, add it in a fresh store.
+The following commands assume the build products of `make check-s8`
+and a private `D`. Use the guard for each command. Repeat for each row
+with the path, bundle name and proof from that row.
+
+```text
+build/langc --db $D/verified.db --tx check-verified add build/s8/verified.lang --proof rangeAnswerLaw
+build/langc --db $D/verified.db query details rangeAnswerLaw
+build/langc --db $D/verified.db verify
+```
+
+| Bundle | Proof to inspect | Definitions | Proofs | Comparisons on verify |
+|---|---|---:|---:|---:|
+| `verified` | `rangeAnswerLaw` | 495 | 171 | 17,469 |
+| `changes` | `changeAnswerLaw` | 500 | 169 | 17,331 |
+| `stability` | `stableSuffices` | 378 | 140 | 11,950 |
+| `commands` | `restartLaw` | 492 | 151 | 15,942 |
+| `children` | `twoChildren` | 498 | 158 | 16,381 |
+| `correspondence` | `observeLaw` | 495 | 170 | 15,650 |
+| `collection` | `collectionLaw` | 388 | 145 | 12,055 |
+| `boundaries` | `boundaryDecisions` | 473 | 159 | 15,239 |
+
+The counts include shared definitions in each bundle. Check the
+unchanged generation and root, the checked proof flag and zero
+ordinary checks on verification.
+
+The separate `make check-s8-programs` run exercises edits too. The
+[database driver](../test/db/views.c) names four paths from the
+bundle and eight from the shared views library. It uses a fresh pair
+of stores per program. Reject incorrect edit precedence and a change
+of mode, require missing receipts and check the original snapshot.
+Accept an equivalent implementation of `later`, check the receipt,
+verify after reopening, and compare every active binding with a
+fresh load of the edited source. The six established database runs
+remain in `make check` in their original order.
+
+Expect one ordinary check for the changed definition and zero ordinary
+dependent checks. Verification replays the same number of comparisons
+after the edit as before it. The receipt and edited binding hashes
+belong to the new generation.
+
+| Bundle | Rebindings | Comparisons on update | Comparisons on verify |
+|---|---:|---:|---:|
+| `verified` | 31 | 1,811 | 17,469 |
+| `changes` | 53 | 3,594 | 17,331 |
+| `stability` | 30 | 1,727 | 11,950 |
+| `commands` | 30 | 1,727 | 15,942 |
+| `children` | 45 | 2,732 | 16,381 |
+| `correspondence` | 39 | 2,363 | 15,650 |
+| `collection` | 30 | 1,727 | 12,055 |
+| `boundaries` | 36 | 2,033 | 15,239 |
+
+### Finite comparisons for pages and commands
+
+| S8 check | Expected observations |
+|---|---|
+| Kernel CLI | 39 accepted and 19 refused with the stated diagnostics |
+| Program database CLI | 8 accepted and 4 refused |
+| Native packets | 14,469 some and 595 none, plus 13 outside the entry profile |
+| Internal node and public root cases | 16 comparisons |
+| Body decoder | 752 refusals, 11 selector pairs, 12,700 instructions and 956 static bytes |
+| File and CLI | 11 comparisons, 6 WABT validations, 45 successful calls and 21 exact refusals |
+| All 11 page modules | 15,064 comparisons, 10,093 refusals and 55 bad export inputs |
+
+Here `some` includes explicit error statuses. `none` is a checked
+data result too. The [native cases](../test/s8/native.c) use
+[separate hash functions](../test/s7/reference.c) and the [uncompressed
+trie](../test/s7/radix.c). The [target driver](../test/s7/compare.c)
+runs with `TEST_PAGES`. Compare the entry evaluator, IR, checked
+Wasm and independent engine. Require exact output bytes. Validate
+the pinned module separately and check each generated artifact.
+
+| Selector | Some | None |
+|---|---:|---:|
+| `provePoint` | 24 | 1 |
+| `checkPoint` | 52 | 252 |
+| `ethGetProof` | 8 | 4 |
+| `proveRange` | 270 | 1 |
+| `checkRange` | 337 | 277 |
+| `proveChanges` | 328 | 1 |
+| `changeStructure` | 326 | 1 |
+| `checkChanges` | 2,817 | 5 |
+| `collectItems` | 7,918 | 15 |
+| `checkEnvelope` | 233 | 10 |
+| `completedCalls` | 2,156 | 28 |
+
+The [point cases](../test/s8/points.c) cover absence, trailing and
+truncated frames, account and slot paths, inline and hashed children,
+duplicate requested slots and wrong mode. The [page cases](../test/s8/pages.c)
+include a missing left boundary key, an empty bounded result, a last
+deletion and both omission rules. See [a complete CLI example](PAGE-TARGETS.md#a-prefix-you-can-run).
+The [map product](../test/s8/product.c) and [storage variations](../test/s8/storage.c)
+change target, local state and interval. Test a different exterior,
+including a storage child needed only for the authenticated fork.
+An untrusted cursor can never establish coverage.
+
+The [limit cases](../test/s8/limits.c) use run lengths so a packet
+can exercise 65,536 items, a smaller limit and both sides of 5 MiB.
+Keep an oversized first item. Test serialization failure separately
+from the header, single frame and 6 MiB decoded allowance. The
+[world cases](../test/s8/world.c) include complete traces, refusal
+and resource boundaries. Across two reopens, check that old handles,
+rights, cleanup tickets and proposal entries are no longer available
+and that a fresh lookup can still read archived data. Check reuse of
+an earlier instance name after a different instance has closed.
+Keep the original 4,776 comparisons, then
+run [2,144 more traces](COMMANDS.md#two-key-comparisons) covering both
+commit policies and 12 comparisons around the [reply limit](PAGE-TARGETS.md#reading-a-packet).
+
+Keep those 6,932 comparisons. Add 7,908 collector and 224 frame
+comparisons. The independent collector consumes items one at a time.
+Compare all combinations of nine count policies, six run lengths
+and twelve sizes for each of two runs. Also test every power of two
+in a 64-bit quantity and the longest lists of runs that fit. Reject a
+malformed final run even when the collector has stopped. Check the
+frame decisions for both serialization outcomes, four header sizes,
+four frame counts and seven body lengths.
+
+An extra 64-read trace fits both buffers
+and yields the same bytes on the evaluator, IR and independent Wasm
+engine. It exceeds the checked interpreter's dynamic budget. Count
+its preflight refusal once, leave both caller outputs untouched and
+exclude it from the table of admitted answers. See the [charge
+derivation](PAGE-TARGETS.md#r1-charges).
+
+### Continuity and incompatible files
+
+The [wire table](TRANSACTIONS.md#record-identity) pins five profiles.
+S8 adds tag 96 and `s8-v6`. The [record tests](../test/db/records.c)
+retain the S5 and S7 digests, all earlier vectors and both S7 and S8
+row frames. They add the S8 page frame, malformed versions and 66,552
+differential checks of the faster field fifth power. This is a change
+in program hashing cost. The canonical permutation and all historical
+vectors are unchanged.
+
+Replay now checks 34 original comparisons, 20 tree comparisons, eight
+row edits and eight page edits. Preserve the bounded trace, isolation,
+integrity, interrupted publication, rename, store and corpus checks.
+Use separate fresh stores for the six programs [in Makefile order](#s7-program-database-checks).
+Require the same definitions, proofs, refusals, missing receipts,
+rebindings, update and verify counts, zero ordinary dependent rechecks
+and fresh agreement in each. An older store and its export must get
+`DB_VERSION` and keep their exact bytes. Check incompatible IR and
+Wasm against the newly checked source and retain the old files.
+
+The reviewed S7 base adds coverage beyond the earlier handoff. Keep
+the [S7 counts below](#finite-evidence-for-both-modes), including
+35/23 on the CLI, 836 data cases and both model sets. Together this
+is 42,344 answers, 219 none, 10,479 refusals and 85 bad export inputs.
+The 836 cases include 62 SHA-256 and 63 Keccak-256 comparisons,
+retaining the original 111 and adding 14 at review. Keep the 21
+separately linked external vectors as well. The reviewed scalar
+decoder has 61 checks. Keep the scalar resource, independent engine
+and answer counts below. All three profiles must refuse `js` and
+`evm` with `REFUSE_TARGET`. Keep the 813 cases of the isolated S1 kit.
+
+The earlier file counts below belong to their respective stages.
+The [current CLI driver](../test/target/client.c) adds one refusal
+per older IR image. The scalar case keeps the S6 `price` image and
+adds S7 `price`. The byte case keeps S7 `rootRows`.
+
+| Profile | Comparisons | WABT validations | Successful calls | Exact refusals in S8 |
+|---|---:|---:|---:|---:|
+| Scalar | 29 | 10 | 98 | 62 |
+| Byte | 8 | 3 | 24 | 23 |
+| Page | 11 | 6 | 45 | 21 |
+
 ## S7 publication, roots and changes
 
 Use [PIN](../PIN), a private temporary directory `$D` outside the

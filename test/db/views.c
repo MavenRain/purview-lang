@@ -21,6 +21,13 @@ typedef struct {
   const char *proofs[MAX_PROOFS];
 } Example;
 
+/* These eight programs share the S4 patch algebra. Exercise the same
+   invalid precedence, mode change and equivalent edit in each. */
+#define PAGE_PROGRAM(key,a,b,c,d) \
+  {key,"build/s8/" key ".lang","def later :","test/db/s4/equivalent.lang", \
+   "test/db/s4/first.lang","TYPE_REFL","test/db/s4/mode.lang","DB_TYPE_CHANGE", \
+   {a,b,c,d,"fusion","units","append","lookupEntries","partitionLaw","accountFields","action_h","rowsLookup"}}
+
 static const Example examples[]={
   {"views","build/views.lang","def later :","test/db/s4/equivalent.lang",
    "test/db/s4/first.lang","TYPE_REFL","test/db/s4/mode.lang","DB_TYPE_CHANGE",
@@ -44,8 +51,17 @@ static const Example examples[]={
   {"trie","build/s7/radix.lang","def sameNib :","test/db/s7/same-nib.lang",
    "test/db/s7/digits.lang","TYPE_REFL","test/db/s7/always.lang","TYPE_REFL",
    {"erasePublish","publishAgain","rootCong","emptyRoots","rowsLookup","action_h",
-    "readInserted","preserveBranch","canonicalCong","digitsExample","shortPath","internalValue"}}
+    "readInserted","preserveBranch","canonicalCong","digitsExample","shortPath","internalValue"}},
+  PAGE_PROGRAM("verified","rangeAnswerLaw","installRangeChecked","identify","eraseTarget"),
+  PAGE_PROGRAM("changes","changeAnswerLaw","changeInstallation","actualPage","installedChange"),
+  PAGE_PROGRAM("stability","stableSuffices","stableAt","restoreAt","afterConcurrent"),
+  PAGE_PROGRAM("commands","restartLaw","restartFailed","headLaw","decisions"),
+  PAGE_PROGRAM("children","twoChildren","childPatch","childAppend","implementations"),
+  PAGE_PROGRAM("correspondence","observeLaw","readOneLaw","streamLaw","constructWrongMode"),
+  PAGE_PROGRAM("collection","collectionLaw","keepLarge","decodedLaw","continuationLaw"),
+  PAGE_PROGRAM("boundaries","boundaryDecisions","accountTerminal","edgeCases","emptyCases")
 };
+#undef PAGE_PROGRAM
 static const Example *example;
 
 #define MUST(x) do { if (!(x)) { fprintf(stderr,"%s:%d: %s\n%s\n",example->name,__LINE__,#x,last.message); exit(1); } } while (0)

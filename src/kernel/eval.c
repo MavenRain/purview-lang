@@ -17,7 +17,7 @@ const char *tag_name(int tag) {
     "Glue","via","glue","unglue",
     "Coeq","classOf","link","coeqInd","Trunc","inc","squash","truncInd",
     "SetTrunc","setInc","squash2","setInd","List","nil","cons","listInd","caseInd",
-    "Free","leaf","fork","freeInd","byteRun"
+    "Free","leaf","fork","freeInd","byteRun","pageRun"
   };
   return names[tag];
 }
@@ -195,7 +195,8 @@ static N *beta(Kernel *k, N *x) {
 static N *byte_run(Kernel *k,N *x) {
   N *idx=whnf(k,x->a[0]);
   if (idx->tag!=FIN_LIT) return x;
-  if (idx->val>=PV_OPERATIONS) refuse(k,"REFUSE_INDEX","invalid byte operation");
+  int pages=x->tag==PAGE_RUN;
+  if (idx->val>=(pages?PV_PAGE_OPS:PV_OPERATIONS)) refuse(k,"REFUSE_INDEX","invalid byte operation");
   N *tail=whnf(k,x->a[1]);
   if (tail->tag!=CONS && tail->tag!=NIL) return x;
   uint8_t *p=allocate(k,PV_INPUT);
@@ -209,11 +210,11 @@ static N *byte_run(Kernel *k,N *x) {
     tail=whnf(k,tail->a[1]);
   }
   if (tail->tag!=NIL) return x;
-  unsigned fuel=4096+16*n;
+  unsigned fuel=pages?65536+64*n:4096+16*n;
   if (k->fuel<fuel) refuse(k,"CHECK_BUDGET","byte reduction limit");
   k->fuel-=fuel;
   uint8_t *out=allocate(k,PV_OUTPUT);
-  unsigned len=pv_bytes((unsigned)idx->val,p,n,out);
+  unsigned len=pages?pv_page((unsigned)idx->val,p,n,out):pv_bytes((unsigned)idx->val,p,n,out);
   if (len==PV_NONE) return node(k,NONE,0);
   N *answer=node(k,NIL,0);
   while (len) answer=node(k,CONS,2,literal(k,FIN_LIT,out[--len]),answer);
@@ -227,7 +228,7 @@ static N *step(Kernel *k, N *x) {
   case HCOMP: case TRANSP: return kan_step(k,x);
   case COEQ_IND: case TRUNC_IND: case SET_IND: return hit_step(k,x);
   case MAP: return arrow(k,x->a[0],node(k,OPTION,1,x->a[1]));
-  case BYTE_RUN: return byte_run(k,x);
+  case BYTE_RUN: case PAGE_RUN: return byte_run(k,x);
   case CASE_IND: {
     N *t = whnf(k,x->a[0]);
     a = whnf(k,x->a[4]);
@@ -511,8 +512,8 @@ static int compare(Kernel *k, N *ty, N *a, N *b) {
       k->fuel--;
     }
   }
-  if (a->tag == BYTE_RUN)
-    return same(k,node(k,FIN,1,literal(k,NUM,PV_OPERATIONS)),a->a[0],b->a[0]) &&
+  if (a->tag == BYTE_RUN || a->tag == PAGE_RUN)
+    return same(k,node(k,FIN,1,literal(k,NUM,a->tag==PAGE_RUN?PV_PAGE_OPS:PV_OPERATIONS)),a->a[0],b->a[0]) &&
            same(k,node(k,LIST,1,node(k,FIN,1,literal(k,NUM,256))),a->a[1],b->a[1]);
   if (a->tag == IF)
     return same(k,NULL,a->a[3],b->a[3]) && same(k,node(k,FLAG,0),a->a[0],b->a[0]) &&

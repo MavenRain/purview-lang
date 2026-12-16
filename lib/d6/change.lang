@@ -1,0 +1,65 @@
+-- Right end, edits, both boundary terminals and a finite exterior.
+-- Values of the exterior inside the certified interval are ignored.
+def Changes : Mode -> Type 0 :=
+  fun h => Prod (Option Bytes) (Prod (List (PointEdit h)) (Prod Endpoints (State_h h)))
+def coverage : (h : Mode) -> Request -> Changes h -> Interval :=
+  fun h q w => partOf (first q) (first w)
+def coveredKey : (h : Mode) -> Request -> Changes h -> K_h h -> Flag :=
+  fun h q w k => inBytes (coverage h q w) (keyBytes h k)
+def editsOf : (h : Mode) -> Changes h -> Patch_h h :=
+  fun h w => pointPatch h (first (second w))
+def proposed : (h : Mode) -> Changes h -> State_h h -> State_h h :=
+  fun h w => apply_h h (editsOf h w)
+def rebuilt : (h : Mode) -> Request -> Changes h -> State_h h -> State_h h :=
+  fun h q w x => cut (K_h h) (V_h h) (coveredKey h q w) (second (second (second w))) x
+def ChangeClaim : (h : Mode) -> Request -> Changes h -> State_h h -> State_h h -> Type 0 :=
+  fun h q w c t => Prod (PrefixOf (first q) (coverage h q w))
+    (Prod (InRange (K_h h) (V_h h) (coveredKey h q w) (editsOf h w))
+      (Agree (K_h h) (V_h h) (coveredKey h q w) (proposed h w c) t))
+
+def strictlyAfter : (h : Mode) -> Bytes -> List (PointEdit h) -> Flag :=
+  fun h k xs => listInd (PointEdit h) (fun ys => Flag) flagYes
+    (fun e tail ih => flagIf (before k (keyBytes h (witness e))) ih flagNo) xs
+def pointOrder : (h : Mode) -> List (PointEdit h) -> Flag :=
+  fun h xs => listInd (PointEdit h) (fun ys => Flag) flagYes
+    (fun e tail ih => flagIf (strictlyAfter h (keyBytes h (witness e)) tail) ih flagNo) xs
+def namesBound : Option Bytes -> Terminal -> Flag :=
+  fun k e => option (option flagYes (fun pairValue => flagNo) e)
+    (fun bytes => option flagNo (fun pairValue => bytesEq bytes (first pairValue)) e) k
+def matchingEnds : Interval -> Endpoints -> Flag :=
+  fun r ends => flagIf (namesBound (first r) (first ends))
+    (namesBound (second r) (second ends)) flagNo
+def editChecks : Decoder -> (h : Mode) -> Request -> Changes h -> Flag :=
+  fun decode h q w => flagIf (pointOrder h (first (second w)))
+    (flagIf (allowed (PointEdit h) (first (second w)) (second q))
+      (flagIf (anchored (second (first q)) (first w)
+        (lastKeyOf (PointEdit h) (fun e => keyBytes h (witness e)) (first (second w))))
+        (flagIf (matchingEnds (coverage h q w) (first (second (second w))))
+          (editTerminals decode h (first (second (second w))) (first (second w))) flagNo)
+        flagNo) flagNo) flagNo
+def prefixChecks : Decoder -> (h : Mode) -> Request -> Changes h -> Flag :=
+  fun decode h q w => acceptsPrefix (first q) (first w) (editChecks decode h q w)
+def insideChecks : (h : Mode) -> Request -> Changes h -> Flag :=
+  fun h q w => allInside h (coveredKey h q w) (first (second w))
+def validChange : Decoder -> (h : Mode) -> Request -> Changes h -> Flag :=
+  fun decode h q w => flagIf (prefixChecks decode h q w) (insideChecks h q w) flagNo
+
+-- The context records the entire request and trusted root. A proposal
+-- pins both its source and its contents at the same witness.
+def Frozen : Mode -> Type 0 :=
+  fun h => Prod (Root h) (Prod Request (Changes h))
+def Context : Decoder -> (h : Mode) -> Root h -> Request -> Changes h -> Type 0 :=
+  fun decode h d q w => Sigma (f : Frozen h)
+    (Prod (Path (Frozen h) f (pair d (pair q w))) (Yes (validChange decode h q w)))
+def contextOf : (decode : Decoder) -> (h : Mode) -> (d : Root h) -> (q : Request) -> (w : Changes h) ->
+  Yes (validChange decode h q w) -> Context decode h d q w :=
+  fun decode h d q w valid => pack (pair d (pair q w)) (pair refl valid)
+def validation : ByteReflect -> (decode : Decoder) -> (h : Mode) -> (d : Root h) ->
+  (q : Request) -> (w : Changes h) -> Context decode h d q w ->
+  Prod (PrefixOf (first q) (coverage h q w))
+    (InRange (K_h h) (V_h h) (coveredKey h q w) (editsOf h w)) :=
+  fun reflect decode h d q w ctx =>
+    pair (acceptedPrefix (first q) (first w) (editChecks decode h q w)
+      (first (bothYes (prefixChecks decode h q w) (insideChecks h q w) (second (payload ctx)))))
+      (listedInRange reflect h (coveredKey h q w) (first (second w))
+        (second (bothYes (prefixChecks decode h q w) (insideChecks h q w) (second (payload ctx)))))

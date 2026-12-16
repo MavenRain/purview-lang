@@ -1,0 +1,6 @@
+-- The next lower bound is useful for queries. It cannot extend the
+-- authenticated side of a previous answer.
+def originalQuery : Interval := pair (some (cons 97 nil)) (some (cons 99 nil))
+def afterAb : Interval := option originalQuery (fun q => q)
+  (nextQuery originalQuery (some (cons 97 (cons 98 nil))) flagYes)
+def cursorProvesCoverage : PrefixOf originalQuery afterAb := pair refl refl

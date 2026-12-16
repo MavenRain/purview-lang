@@ -1,0 +1,43 @@
+-- A request carries a possible item bound. There is no insertion
+-- bound on either query endpoint.
+def Request : Type 0 := Prod Interval (Option Nat)
+def hasRows : Rows Bytes -> Flag :=
+  fun xs => listInd (Entry Bytes) (fun rest => Flag) flagNo (fun x rest ih => flagYes) xs
+def rangeAllowed : Interval -> Rows Bytes -> Flag :=
+  fun r xs => option (option (hasRows xs) (fun k => flagYes) (first r))
+    (fun k => flagYes) (second r)
+def lastKeyOf : (A : Type 0) -> (A -> Bytes) -> List A -> Option Bytes :=
+  fun A get xs => listInd A (fun rest => Option Bytes) none
+    (fun x rest tail => option (some (get x)) (fun k => some k) tail) xs
+-- A strictly shorter right end must be supported by the last item.
+-- A deletion contributes its key even though its payload is absent.
+def anchored : Option Bytes -> Option Bytes -> Option Bytes -> Flag :=
+  fun upper hi last => option (option flagYes (fun u => flagNo) upper)
+    (fun k => flagIf (option flagNo (bytesEq k) upper) flagYes
+      (option flagNo (bytesEq k) last)) hi
+def partOf : Interval -> Option Bytes -> Interval := fun req hi => pair (first req) hi
+def proper : Interval -> Flag :=
+  fun r => option flagYes (fun l => option flagYes (fun u => negate (before u l))
+    (second r)) (first r)
+def allowed : (A : Type 0) -> List A -> Option Nat -> Flag :=
+  fun A xs limit => option flagYes (fun n => flagIf (natLe 1 n)
+    (listInd A (fun ys => Nat -> Flag) (fun left => flagYes)
+      (fun x rest ih left => flagIf (natLe 1 left) (ih (natSub left 1)) flagNo) xs n)
+    flagNo) limit
+def acceptsPrefix : Interval -> Option Bytes -> Flag -> Flag :=
+  fun req hi more => flagIf (endsBefore hi (second req))
+    (flagIf (proper req) (flagIf (proper (partOf req hi)) more flagNo) flagNo) flagNo
+
+-- The checked projection follows by splitting successful validation.
+def acceptedPrefix : (req : Interval) -> (hi : Option Bytes) -> (more : Flag) ->
+  Yes (acceptsPrefix req hi more) -> PrefixOf req (partOf req hi) :=
+  fun req hi more valid => prefixAt (first req) (second req) hi
+    (first (bothYes (endsBefore hi (second req))
+      (flagIf (proper req) (flagIf (proper (partOf req hi)) more flagNo) flagNo) valid))
+def Terminal : Type 0 := Option (Prod Bytes (Cell Bytes))
+def Endpoints : Type 0 := Prod Terminal Terminal
+def terminalAt : (Bytes -> Cell Bytes) -> Option Bytes -> Terminal :=
+  fun read key => option none (fun k => some (pair k (read k))) key
+def endpoints : Scheme -> (h : Mode) -> State_h h -> Interval -> Endpoints :=
+  fun s h m r => pair (terminalAt (publicAt s h m) (first r))
+    (terminalAt (publicAt s h m) (second r))

@@ -1,0 +1,42 @@
+-- Completed calls are relations. Only the witnesses of a composite
+-- are hidden. No truncation principle applies to an arbitrary type.
+def HProp : Type 1 := Sigma (P : Type 0) (IsProp P)
+def hide : Type 0 -> HProp := fun A => pack (Trunc A) (fun x y => squash A x y)
+def intoProp : (A P : Type 0) -> IsProp P -> (A -> P) -> Trunc A -> P :=
+  fun A P prop body t => truncInd A (fun x => P) body (fun x y => prop) t
+def Cmd : Type 0 -> Type 0 -> Type 0 -> Type 1 :=
+  fun W E A => W -> Result E A -> W -> HProp
+def returnCmd : (W E A : Type 0) -> IsSet W -> IsSet (Result E A) -> A -> Cmd W E A :=
+  fun W E A ws rs a w z v =>
+    pack (Prod (Path (Result E A) z (inl a)) (Path W v w))
+      (fun p q (i : I) =>
+        pair (rs z (inl a) (first p) (first q) @ i) (ws v w (second p) (second q) @ i))
+def returned : (W E A : Type 0) -> (ws : IsSet W) -> (rs : IsSet (Result E A)) ->
+  (a : A) -> (w : W) -> witness (returnCmd W E A ws rs a w (inl a) w) :=
+  fun W E A ws rs a w => pair refl refl
+
+def StepWitness : (W E A B : Type 0) -> Cmd W E A -> (A -> Cmd W E B) ->
+  W -> Result E B -> W -> Type 0 :=
+  fun W E A B c f w z v => Sum
+    (Sigma (a : A) (Sigma (u : W) (Prod (witness (c w (inl a) u)) (witness (f a u z v)))))
+    (Sigma (e : E) (Prod (witness (c w (inr e) v)) (Path (Result E B) z (inr e))))
+def bindCmd : (W E A B : Type 0) -> Cmd W E A -> (A -> Cmd W E B) -> Cmd W E B :=
+  fun W E A B c f w z v => hide (StepWitness W E A B c f w z v)
+def thenSuccess : (W E A B : Type 0) -> (c : Cmd W E A) -> (f : A -> Cmd W E B) ->
+  (w u v : W) -> (a : A) -> (z : Result E B) ->
+  witness (c w (inl a) u) -> witness (f a u z v) -> witness (bindCmd W E A B c f w z v) :=
+  fun W E A B c f w u v a z one two =>
+    inc (StepWitness W E A B c f w z v) (inl (pack a (pack u (pair one two))))
+def thenError : (W E A B : Type 0) -> (c : Cmd W E A) -> (f : A -> Cmd W E B) ->
+  (w v : W) -> (e : E) -> witness (c w (inr e) v) ->
+  witness (bindCmd W E A B c f w (inr e) v) :=
+  fun W E A B c f w v e failed =>
+    inc (StepWitness W E A B c f w (inr e) v) (inr (pack e (pair failed refl)))
+def bySteps : (W E A B : Type 0) -> (c : Cmd W E A) -> (f : A -> Cmd W E B) ->
+  (w v : W) -> (z : Result E B) -> (P : Type 0) -> IsProp P ->
+  (StepWitness W E A B c f w z v -> P) -> witness (bindCmd W E A B c f w z v) -> P :=
+  fun W E A B c f w v z => intoProp (StepWitness W E A B c f w z v)
+def blocked : (W E A : Type 0) -> Cmd W E A :=
+  fun W E A w z v => pack (Yes flagNo) (sameYes flagNo)
+def noCompletion : (W E A : Type 0) -> (w v : W) -> (z : Result E A) ->
+  witness (blocked W E A w z v) -> Yes flagNo := fun W E A w v z proof => proof

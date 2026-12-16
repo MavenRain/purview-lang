@@ -1,0 +1,81 @@
+-- A sequence is a unary position. The pending list keeps the
+-- snapshots in reverse order. No machine counter occurs in the laws.
+def nextSeq : Sequence -> Sequence := fun v => cons unit v
+def ledger : (h : Mode) -> Sequence -> Sequence -> List (Submission h) ->
+  Worker -> Option (State_h h) -> Persistence h :=
+  fun h v f pending status old => pair v (pair f (pair pending (pair status old)))
+def worker : (h : Mode) -> Persistence h -> Worker :=
+  fun h data => first (second (second (second data)))
+def durable : (h : Mode) -> Persistence h -> Option (State_h h) :=
+  fun h data => second (second (second (second data)))
+def submit : (h : Mode) -> State_h h -> Persistence h -> Persistence h :=
+  fun h m data => ledger h (nextSeq (first data)) (first (second data))
+    (cons (pair (nextSeq (first data)) m) (first (second (second data))))
+    (worker h data) (durable h data)
+def saveLatest : (h : Mode) -> State_h h -> Worker -> Persistence h -> Persistence h :=
+  fun h m status data => ledger h (first data) (first data) nil status (some m)
+def writePhases : (h : Mode) -> State_h h -> Persistence h ->
+  Prod (Persistence h) (Persistence h) :=
+  fun h m data => pair (submit h m data) (saveLatest h m healthy (submit h m data))
+def writeFrontiers : (h : Mode) -> (v f : Sequence) -> (pending : List (Submission h)) ->
+  (old : Option (State_h h)) -> (m : State_h h) ->
+  Path (Prod (Persistence h) (Persistence h))
+    (writePhases h m (ledger h v f pending healthy old))
+    (pair (ledger h (nextSeq v) f (cons (pair (nextSeq v) m) pending) healthy old)
+      (ledger h (nextSeq v) (nextSeq v) nil healthy (some m))) :=
+  fun h v f pending old m => refl
+def setDisk : (h : Mode) -> (i : Instance h) -> World h i -> Persistence h -> World h i :=
+  fun h i w disk =>
+    pair (first w) (pair (first (second w)) (pair (registry h i w) disk))
+def closedWorld : (h : Mode) -> (i : Instance h) -> World h i -> World h i :=
+  fun h i w => setDisk h i w (saveLatest h (second (first w)) joined (storage h i w))
+def closeAt : (h : Mode) -> (i : Instance h) -> Worker -> Action h i Unit :=
+  fun h i status w => either (fun live => some (pair (inl unit) (closedWorld h i w)))
+    (fun stopped => some (pair (inr deferred) w)) status
+def closeWorld : (h : Mode) -> (i : Instance h) -> Action h i Unit :=
+  fun h i w => closeAt h i (worker h (storage h i w)) w
+def refusedClose : (h : Mode) -> (i : Instance h) -> (w : World h i) ->
+  Path Worker (worker h (storage h i w)) faulted ->
+  Path (OutcomeAt h i Unit) (closeWorld h i w) (some (pair (inr deferred) w)) :=
+  fun h i w fault (k : I) => closeAt h i (fault @ k) w
+
+def reopenAt : (h : Mode) -> (i : Instance h) -> RevId h i -> Persistence h ->
+  Result Failure (Revision h i) :=
+  fun h i fresh disk => either (fun live => inr deferred)
+    (fun stopped => either (fun failed => inr deferred)
+      (fun closed => option (inr deferred) (fun m => inl (pair fresh m)) (durable h disk))
+      stopped) (worker h disk)
+def closeResult : (h : Mode) -> (i j : Instance h) -> RevId h j -> OutcomeAt h i Unit ->
+  Prod (OutcomeAt h i Unit) (Result Failure (Revision h j)) :=
+  fun h i j fresh result => pair result
+    (option (inr deferred) (fun reply =>
+      either (fun ok => reopenAt h j fresh (storage h i (second reply))) (fun e => inr e)
+        (first reply)) result)
+def afterClose : (h : Mode) -> (i j : Instance h) -> RevId h j -> World h i ->
+  Prod (OutcomeAt h i Unit) (Result Failure (Revision h j)) :=
+  fun h i j fresh w => closeResult h i j fresh (closeWorld h i w)
+def reopenLaw : (h : Mode) -> (i j : Instance h) -> (fresh : RevId h j) ->
+  (w : World h i) -> Path Worker (worker h (storage h i w)) healthy ->
+  Path (Prod (OutcomeAt h i Unit) (Result Failure (Revision h j)))
+    (afterClose h i j fresh w)
+    (pair (some (pair (inl unit) (closedWorld h i w))) (inl (pair fresh (second (first w))))) :=
+  fun h i j fresh w ready (k : I) => closeResult h i j fresh (closeAt h i (ready @ k) w)
+
+-- A blocked action has no completed witness, including a failure.
+def writer : (h : Mode) -> (i : Instance h) -> Flag -> Action h i Unit :=
+  fun h i available w => flagIf available (some (pair (inl unit) w)) none
+def answered : (A : Type 0) -> Option A -> Flag :=
+  fun A z => option flagNo (fun a => flagYes) z
+def writerWaits : (h : Mode) -> (i : Instance h) -> (w u : World h i) ->
+  (z : Result Failure Unit) -> witness (asCmd h i Unit (writer h i flagNo) w z u) ->
+  Yes flagNo :=
+  fun h i w u z => intoProp
+    (Path (OutcomeAt h i Unit) (writer h i flagNo w) (some (pair z u)))
+    (Yes flagNo) (sameYes flagNo)
+    (fun path (j : I) => answered (Prod (Result Failure Unit) (World h i)) (path @ j))
+def readPrefix : Scan Bytes -> Result Failure (Rows Bytes) :=
+  fun scan => either (fun rows => inl rows) (fun xs => inr (partialRead xs)) scan
+def scanResults : (xs : Rows Bytes) ->
+  Path (Prod (Result Failure (Rows Bytes)) (Result Failure (Rows Bytes)))
+    (pair (readPrefix (inl xs)) (readPrefix (inr xs)))
+    (pair (inl xs) (inr (partialRead xs))) := fun xs => refl

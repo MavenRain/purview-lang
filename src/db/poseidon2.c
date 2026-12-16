@@ -110,11 +110,7 @@ void p2_params(P2Params *out) {
 
 /* X = X^5. */
 static void p2_sbox(Fe *x) {
-  Fe sq;
-  Fe quad;
-  fr_mul(&sq, x, x);
-  fr_mul(&quad, &sq, &sq);
-  fr_mul(x, &quad, x);
+  fr_pow5(x);
 }
 
 /* circ(2, 1, 1): each lane adds the sum of the lanes. */

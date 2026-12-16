@@ -1,13 +1,16 @@
-# Working on purview-lang at S7
+# Working on purview-lang at S8
 
 `build/langc` combines the S2 kernel and scalar evaluator with the
 S3 checked program database. [S4](docs/VIEWS.md) lives in `lib/*.lang`.
 [S5](docs/CELLS.md) adds `lib/cells`, `lib/finite` and `lib/d3`.
 [S6](docs/TARGETS.md) adds the first-order IR, Wasm and the checked
 launcher in `src/target/`. [S7](docs/ROOTS.md) adds `lib/d4`, `lib/d5`
-and [byte operations](docs/BYTE-TARGETS.md). TinyCC builds the compiler
+and [byte operations](docs/BYTE-TARGETS.md). S8 adds [verification](docs/VERIFICATION.md)
+in `lib/d6`, [commands and correspondence](docs/COMMANDS.md) in
+`lib/d7` and `lib/d8`, and [page entries](docs/PAGE-TARGETS.md).
+TinyCC builds the compiler
 with `src/kernel/`, `src/bytes/`, `src/db/` and `kernel/prelude.lang`.
-The byte module also needs the pinned Wasm tools in [PIN](PIN). The S1 sample kit
+Both byte modules need the pinned Wasm tools in [PIN](PIN). The S1 sample kit
 remains isolated under `build/kit/build/langc` (`make kit`). Use the
 [README table](README.md#when-to-use-purview-lang) to decide when this
 checkout helps. Keep [the design](design/DESIGN.md) byte for byte.
@@ -21,7 +24,7 @@ compiler on your search path may belong to a different language. See
 
 | Command | Expected result |
 |---|---|
-| `make build` | Check the pinned SQLite sources with `gzip` and `shasum`, build and digest-check `build/bytes.wasm` with pinned Clang and `wasm-ld`, embed the prelude and byte library, and build `build/langc`. |
+| `make build` | Check the pinned SQLite sources with `gzip` and `shasum`, build and digest-check `build/bytes.wasm` and `build/pages.wasm` with pinned Clang and `wasm-ld`, embed the prelude and byte libraries, and build `build/langc`. |
 | `build/langc check test/kernel/action.lang` | The checker verifies D3 `actionComputes` and `d3Computes` and prints `ok`. |
 | `build/langc evidence test/kernel/support.lang tagged` | Prints the in-memory S3 conversion dependency summary for `tagged`. |
 | `build/langc certify test/kernel/entries.lang plus` | Prints the `scalar-v1` step, frame and byte certificate for `plus`. |
@@ -49,12 +52,18 @@ compiler on your search path may belong to a different language. See
 | `make check-hash-reference` | Run the SHA-256 and Keccak-256 reference comparison without linking the production code. |
 | `make check-s7` | Check laws, refusals, independent models, byte IR, Wasm and exact reservation boundaries. |
 | `make check-s7-db-cli check-roots-db` | Exercise byte records and the database CLI, then compare edits in two fresh stores with fresh submissions. |
+| `make build/s8/verified.lang build/s8/changes.lang build/s8/boundaries.lang build/s8/collection.lang` | Assemble the four D6 bundles. Check each separately with `build/langc check`. |
+| `make check-s8-programs` | Run the separate [database checks](docs/VALIDATION.md#program-database-checks-for-s8) on eight S8 bundles, including refused edits and comparison with a fresh load. |
+| `make build/s8/stability.lang build/s8/commands.lang build/s8/children.lang build/s8/correspondence.lang` | Assemble the D7 and D8 bundles. Keep each under the same limit of 512 slots including the prelude. |
+| `build/langc abi lib/d6/entries.lang checkChanges` | Show the checked page entry and its separate Wasm reservation. |
+| `make check-s8 check-s8-db-cli` | Check D6 to D8, finite models, refusals, all page targets and database CLI updates. |
 | `make check-sanitize SAN_DIR=PATH` | Run the kernel, library, database and target suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
 | `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
-| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-roots-db`, `kit` and `check-dashes`. Run before handoff. |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-s8-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-s8`, `check-roots-db`, `kit` and `check-dashes`. Run before handoff. |
 
-Use [the S6 caller contract](docs/TARGETS.md#certificate-and-caller-obligations)
-and [S7 byte contract](docs/BYTE-TARGETS.md) for target changes.
+Use [the S6 caller contract](docs/TARGETS.md#certificate-and-caller-obligations),
+[S7 byte contract](docs/BYTE-TARGETS.md) and [S8 page contract](docs/PAGE-TARGETS.md)
+for target changes.
 Keep `js` and `evm` at `REFUSE_TARGET` until
 their own checks pass. Tests need WABT and the Wasmtime C API. Set
 `WASMTIME_PREFIX`, or `WASMTIME_CFLAGS` and `WASMTIME_LIBS` for a
@@ -64,7 +73,7 @@ the exact input, expected result and observed result.
 
 ## Program database
 
-The `s7-v5` rules profile adds `byteRun` after S5's `freeInd`.
+The active `s8-v6` rules add `pageRun` after S7's `byteRun`.
 Older databases fail with `DB_VERSION`. Keep
 an old database intact and recheck its sources into a new path.
 Use a fresh database per library bundle. They share definitions and
@@ -117,7 +126,7 @@ The following work belongs to later slices in [the plan](docs/PLAN.md).
 
 | Slice | Planned work |
 |---|---|
-| S8 to S10 | Finite-map verifier and completed commands, then JS ES module and EVM bytecode comparisons. |
+| S9 and S10 | JS ES module and EVM bytecode comparisons. |
 | S11 | Post-quantum STARK/FRI execution proofs against the common machine and separate soundness and privacy arguments. |
 | S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |
 | S13 | Discovery, funding metadata and synthetic USD 0.01 page-check fixtures. |

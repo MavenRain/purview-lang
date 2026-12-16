@@ -177,6 +177,37 @@ static void sizes(void) {
   discard();
 }
 
+static void fixed_ir(const char *hex, size_t n) {
+  FILE *f=fopen(ir,"rb");
+  REQUIRE(f && strlen(hex)==2*n);
+  for (size_t i=0;i<n;i++) {
+    unsigned byte;
+    REQUIRE(sscanf(hex+2*i,"%2x",&byte)==1 && fgetc(f)==(int)byte);
+  }
+  REQUIRE(fgetc(f)==EOF && !ferror(f) && !fclose(f));
+}
+
+/* Same instruction, name, layout and resource vector, older rules,
+   definition and type identities. A historical file is never rebound. */
+static void old_ir(const char *dir,const char *stage,const char *previous,
+                   const char *current,char *input) {
+  char old[1200];
+  REQUIRE(snprintf(old,sizeof old,"%s/%s.pvi",dir,stage)<(int)sizeof old);
+  size_t n=strlen(current);
+  REQUIRE(n>=202 && n%2==0 && strlen(previous)==n);
+  REQUIRE(!memcmp(previous,current,10) && !strcmp(previous+202,current+202));
+  REQUIRE(memcmp(previous+10,current+10,64));
+  FILE *f=fopen(old,"wb");
+  REQUIRE(f);
+  for (size_t i=0;i<n;i+=2) {
+    unsigned b;
+    REQUIRE(sscanf(previous+i,"%2x",&b)==1 && fputc((int)b,f)!=EOF);
+  }
+  REQUIRE(!fclose(f));
+  RUN(1,"REFUSE_IR","run-ir",source,name,old,input);
+  REQUIRE(!unlink(old));
+}
+
 /* Independent IR v1 vector from the S5 rules, definition and type
    vectors in test/db/records.c. No target headers or codec calls. */
 static void price_vector(const char *dir) {
@@ -188,7 +219,7 @@ static void price_vector(const char *dir) {
     "057072696365" "00" "00ffffffffffffffff" "0009"
     "000000000000000b" "0000000000000001" "0000000000000002" "0000000000004009"
     "0001" "01000000" "0000000000000013";
-  const char want[]=
+  const char s7[]=
     "7076697201"
     "2bafe3588760b923c4c49903292ada68cb384605628a025fbac981b958c590a8"
     "1f6c583fae326c6eb73a6442f802d5bc9005651ea448e36e989bdbe0b18975ee"
@@ -196,27 +227,17 @@ static void price_vector(const char *dir) {
     "057072696365" "00" "00ffffffffffffffff" "0009"
     "000000000000000b" "0000000000000001" "0000000000000002" "0000000000004009"
     "0001" "01000000" "0000000000000013";
-  const char digits[]="0123456789abcdef";
-  FILE *f=fopen(ir,"rb");
-  REQUIRE(f && strlen(want)==330);
-  for (size_t i=0;i<sizeof want-1;i+=2) {
-    int b=fgetc(f);
-    REQUIRE(b>=0 && digits[b>>4]==want[i] && digits[b&15]==want[i+1]);
-  }
-  REQUIRE(fgetc(f)==EOF && !ferror(f) && !fclose(f));
-  char old[1200];
-  snprintf(old,sizeof old,"%s/s6.pvi",dir);
-  REQUIRE(sizeof historical==sizeof want);
-  REQUIRE(!memcmp(historical,want,10) && !strcmp(historical+202,want+202));
-  f=fopen(old,"wb");
-  REQUIRE(f);
-  for (size_t i=0;i<sizeof historical-1;i+=2) {
-    unsigned b;
-    REQUIRE(sscanf(historical+i,"%2x",&b)==1 && fputc((int)b,f)!=EOF);
-  }
-  REQUIRE(!fclose(f));
-  RUN(1,"REFUSE_IR","run-ir",source,name,old,"0x");
-  REQUIRE(!unlink(old));
+  const char want[]=
+    "7076697201"
+    "2db125f81d1cdc3313ff135c7b89780c31598c732e1c640de565a7080a518a00"
+    "0230516917717d9efd7d80be8b2766a4eb98cf5c229acfa80db09717796f27b7"
+    "19de96352ec3b06ac6add33e294571709de7ca198998fad79e76a10f3a7ed64b"
+    "057072696365" "00" "00ffffffffffffffff" "0009"
+    "000000000000000b" "0000000000000001" "0000000000000002" "0000000000004009"
+    "0001" "01000000" "0000000000000013";
+  fixed_ir(want,165);
+  old_ir(dir,"s6",historical,want,"0x");
+  old_ir(dir,"s7",s7,want,"0x");
 }
 
 static void identities(const char *dir) {
@@ -272,8 +293,8 @@ static void previous(void) {
 
 /* A byte entry is bound to the full record and a canonical, single
    instruction IR. Run the same calls against all three CLI paths. */
-static void byte_files(void) {
-  const char want[]=
+static void byte_files(const char *dir) {
+  const char s7[]=
     "7076697202"
     "2bafe3588760b923c4c49903292ada68cb384605628a025fbac981b958c590a8"
     "02ee864aff075fa7ba73e77bbedbf24d755257e61799a9bbf93806debbde8e56"
@@ -281,15 +302,19 @@ static void byte_files(void) {
     "08726f6f74526f7773" "01" "0000000000002000" "0000000000002400"
     "000000003800681e" "0000000000000020" "0000000000004000" "0000000000048412"
     "015f05";
+  const char want[]=
+    "7076697202"
+    "2db125f81d1cdc3313ff135c7b89780c31598c732e1c640de565a7080a518a00"
+    "26c1248c74b6a9154587a633f9043bdef882c1aec7036e3a6331dc2808a7b060"
+    "1a7f6b618f8e8bae124b573b89ecb61522bea26c9901a97c7696145e5596956d"
+    "08726f6f74526f7773" "01" "0000000000002000" "0000000000002400"
+    "000000003800681e" "0000000000000020" "0000000000004000" "0000000000048412"
+    "015f05";
   char empty[]="0x0000000000000009010000000000000000";
   build("lib/d4/entries.lang","rootRows");
-  FILE *f=fopen(ir,"rb");
-  REQUIRE(f && strlen(want)==324);
-  for (size_t i=0;i<strlen(want);i+=2) {
-    unsigned byte;
-    REQUIRE(sscanf(want+i,"%2x",&byte)==1 && fgetc(f)==(int)byte);
-  }
-  REQUIRE(fgetc(f)==EOF && !ferror(f) && !fclose(f));
+  FILE *f;
+  fixed_ir(want,162);
+  old_ir(dir,"s7-root",s7,want,empty);
   compare(0,empty,"0x000100000000000000020100\n");
   compare(0,"0x0000000000000009000000000000000000",
           "0x00010000000000000022000156e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421\n");
@@ -324,8 +349,64 @@ static void byte_files(void) {
   discard();
 }
 
+static void page_files(void) {
+  const char want[]=
+    "7076697203"
+    "2db125f81d1cdc3313ff135c7b89780c31598c732e1c640de565a7080a518a00"
+    "230fada88e8665d58074dfa3c05800cfc57f0fd94ae243f133d51694eeba3c12"
+    "231b59328f223ca17b175579ba6f43008430167cbef034907e998609ffc7e0b4"
+    "0a70726f7665506f696e74" "02" "0000000000002000" "0000000000002400"
+    "0000001f80008c28" "0000000000000020" "0000000000004000" "0000000000048412"
+    "016000";
+  char empty[]="0x00000000000000110100000000000000000000000000000000";
+  build("lib/d6/entries.lang","provePoint");
+  fixed_ir(want,164);
+  compare(0,empty,"0x0001000000000000000101\n");
+  compare(0,"0x0000000000000000","0x0000\n");
+  compare(1,"0x0000000000000001","REFUSE_ENCODING");
+  compare(1,"0x000000000000000000","REFUSE_ENCODING");
+  compare(1,"0xffffffffffffffff","REFUSE_ENCODING");
+  RUN(1,"REFUSE_MODULE","check-wasm",source,"checkPoint",wasm);
+  RUN(1,"REFUSE_IR","run-ir",source,"checkPoint",ir,empty);
+  RUN(1,"REFUSE_IR","run-ir","lib/d4/entries.lang","sha256",ir,empty);
+  RUN(1,"REFUSE_MODULE","run-wasm","lib/d4/entries.lang","sha256",wasm,empty);
+  RUN(1,"REFUSE_IR","run-ir",source,name,wasm,empty);
+  RUN(1,"REFUSE_MODULE","run-wasm",source,name,ir,empty);
+  RUN(1,"REFUSE_ARGS","run-ir",source,name,ir,empty,"--limits",ENOUGH);
+  RUN(1,"REFUSE_STEPS","run-wasm",source,name,wasm,empty,"--limits","0",ENOUGH,ENOUGH,ENOUGH);
+  RUN(1,"REFUSE_STACK","run-ir",source,name,ir,empty,"--limits",ENOUGH,"31",ENOUGH,ENOUGH);
+  RUN(1,"REFUSE_MEMORY","run-wasm",source,name,wasm,empty,"--limits",ENOUGH,ENOUGH,ENOUGH,"65536");
+  /* The selector is an instruction operand. The altered file passes
+     structural validation but cannot be used with the original entry. */
+  FILE *f=fopen(wasm,"r+b");
+  REQUIRE(f && !fseek(f,208,SEEK_SET) && fgetc(f)==0);
+  REQUIRE(!fseek(f,208,SEEK_SET) && fputc(1,f)==1 && !fclose(f));
+  expect(0,"",(char *[]){"wasm-validate",wasm,NULL});
+  validated++;
+  RUN(1,"REFUSE_MODULE","check-wasm",source,name,wasm);
+  RUN(1,"REFUSE_MODULE","run-wasm",source,name,wasm,empty);
+  discard();
+  build("lib/d6/entries.lang","proveRange");
+  compare(0,"0x000000000000000c010000000000000000000000","0x0001000000000000000102\n");
+  discard();
+  build("lib/d6/entries.lang","proveChanges");
+  compare(0,"0x0000000000000006010000000000","0x0001000000000000000103\n");
+  compare(0,"0x000000000000000e0100000001000000000000000000","0x0001000000000000000104\n");
+  discard();
+  build("lib/d6/entries.lang","checkEnvelope");
+  compare(0,"0x000000000000001901000000000000002000000000000000010000000000600000",
+          "0x0001000000000000000100\n");
+  compare(0,"0x000000000000001901000000000000002000000000000000010000000000600001",
+          "0x0001000000000000000106\n");
+  discard();
+  build("lib/d6/entries.lang","completedCalls");
+  compare(0,"0x0000000000000000","0x0000\n");
+  discard();
+}
+
 int main(int argc, char **argv) {
-  REQUIRE(argc==2 || (argc==3 && !strcmp(argv[2],"--bytes")));
+  int pages=argc==3 && !strcmp(argv[2],"--pages");
+  REQUIRE(argc==2 || pages || (argc==3 && !strcmp(argv[2],"--bytes")));
   langc=argv[1];
   const char *tmp=getenv("TMPDIR");
   char dir[1024];
@@ -333,7 +414,8 @@ int main(int argc, char **argv) {
   REQUIRE(mkdtemp(dir));
   snprintf(ir,sizeof ir,"%s/entry.pvi",dir);
   snprintf(wasm,sizeof wasm,"%s/entry.wasm",dir);
-  if (argc==3) byte_files();
+  if (pages) page_files();
+  else if (argc==3) byte_files(dir);
   else {
     boundary();
     sizes();
@@ -341,7 +423,8 @@ int main(int argc, char **argv) {
     previous();
   }
   REQUIRE(!rmdir(dir));
-  if (argc==3) printf("S7 byte ");
+  if (pages) printf("S8 page ");
+  else if (argc==3) printf("S7 byte ");
   printf("target CLI: %u comparisons, %u WABT validations, %u successful calls, %u exact refusals\n",
          comparisons,validated,calls-refused,refused);
   return 0;

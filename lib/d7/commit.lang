@@ -1,0 +1,87 @@
+-- Index the public digest, if any. Recent retention is a separate
+-- operation. The archive changes only at a completed write.
+def addIndex : (h : Mode) -> (i : Instance h) -> Root h -> Revision h i ->
+  Index h i -> Index h i :=
+  fun h i digest r index => option index (fun d => cons (pair d r) index) digest
+def advanceHistory : (h : Mode) -> (i : Instance h) -> (State_h h -> Root h) ->
+  Revision h i -> Revision h i -> History h i -> History h i :=
+  fun h i root old r past => pair (cons old (first past))
+    (pair (addIndex h i (root (second r)) r (first (second past))) (second (second past)))
+def install : (h : Mode) -> (i : Instance h) -> (State_h h -> Root h) ->
+  Revision h i -> World h i -> World h i :=
+  fun h i root r w => pair r
+    (pair (advanceHistory h i root (first w) r (first (second w)))
+      (pair (registry h i w) (submit h (second r) (storage h i w))))
+
+-- Success carries exactly the two identities needed by later cleanup.
+def Ticket : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Prod (PropId h i) (RevId h i)
+def DecisionAt : (h : Mode) -> (i : Instance h) -> Type 0 :=
+  fun h i => OutcomeAt h i (Ticket h i)
+def decideNode : (h : Mode) -> (i : Instance h) -> (State_h h -> Root h) ->
+  World h i -> Proposal h i -> RevId h i -> Flag -> Flag -> DecisionAt h i :=
+  fun h i root w p j same space =>
+    flagIf same (some (pair (inl (pair (first p) (first (first w)))) w))
+      (flagIf space (some (pair (inl (pair (first p) j))
+        (install h i root (pair j (contents h i p)) w))) none)
+def headOutcomes : (h : Mode) -> (i : Instance h) -> (State_h h -> Root h) ->
+  World h i -> Proposal h i -> RevId h i ->
+  Prod (DecisionAt h i) (Prod (DecisionAt h i) (DecisionAt h i)) :=
+  fun h i root w p j => pair (decideNode h i root w p j flagYes flagNo)
+    (pair (decideNode h i root w p j flagNo flagNo) (decideNode h i root w p j flagNo flagYes))
+def headLaw : (h : Mode) -> (i : Instance h) -> (root : State_h h -> Root h) ->
+  (w : World h i) -> (p : Proposal h i) -> (j : RevId h i) ->
+  Path (Prod (DecisionAt h i) (Prod (DecisionAt h i) (DecisionAt h i)))
+    (headOutcomes h i root w p j)
+    (pair (some (pair (inl (pair (first p) (first (first w)))) w))
+      (pair none (some (pair (inl (pair (first p) j))
+        (install h i root (pair j (contents h i p)) w))))) :=
+  fun h i root w p j => refl
+
+def eligibleCommit : (h : Mode) -> (i : Instance h) ->
+  (State_h h -> Root h) -> (State_h h -> NodeRoot h) -> Equality (NodeRoot h) ->
+  RevId h i -> Flag -> World h i -> Result Failure (Proposal h i) -> DecisionAt h i :=
+  fun h i root node eq j space w chosen =>
+    either (fun p => decideNode h i root w p j
+      (witness eq (node (contents h i p)) (node (second (first w)))) space)
+      (fun e => some (pair (inr e) w)) chosen
+def selectCandidate : (A : Type 0) -> Flag -> Choices A -> Result Failure A :=
+  fun A allow c => flagIf allow (second c) (first c)
+
+-- A fresh revision name and a fresh proposal name are supplied by
+-- the allocator. The right is consumed on every completed owned call.
+def decideCommit : (h : Mode) -> (i : Instance h) ->
+  Equality (PropId h i) -> Equality (RevId h i) -> Decisions (K_h h) (V_h h) ->
+  (State_h h -> Root h) -> (State_h h -> NodeRoot h) -> Equality (NodeRoot h) ->
+  RevId h i -> PropId h i -> PropId h i -> Flag -> Flag -> Action h i (Ticket h i) :=
+  fun h i props revs cells root node eq j fresh id allow space w =>
+    flagIf (memberOf (PropId h i) props id (rights h i w))
+      (option (some (pair (inr unowned) (relinquish h i props id w)))
+        (fun p => either
+          (fun live => eligibleCommit h i root node eq j space (relinquish h i props id w)
+            (selectCandidate (Proposal h i) allow (resolve h i revs cells (first w) p fresh)))
+          (fun stopped => some (pair (inr deferred) (relinquish h i props id w)))
+          (worker h (storage h i w)))
+        (pick (Proposal h i) (fun p => witness props id (first p)) (first (registry h i w))))
+      (some (pair (inr unowned) w))
+def finishCommit : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  DecisionAt h i -> OutcomeAt h i Unit :=
+  fun h i eq decision => option none
+    (fun outcome => either
+      (fun ids => some (pair (inl unit) (cleanup h i eq (first ids) (second ids) (second outcome))))
+      (fun e => some (pair (inr e) (second outcome))) (first outcome)) decision
+def commitCall : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  Action h i (Ticket h i) -> Action h i Unit :=
+  fun h i eq decide w => finishCommit h i eq (decide w)
+def errorWorld : (h : Mode) -> (i : Instance h) -> (eq : Equality (PropId h i)) ->
+  (p : PropId h i) -> (w : World h i) -> (e : Failure) ->
+  Path (OutcomeAt h i Unit)
+    (finishCommit h i eq (some (pair (inr e) (relinquish h i eq p w))))
+    (some (pair (inr e) (relinquish h i eq p w))) :=
+  fun h i eq p w e => refl
+def successWorld : (h : Mode) -> (i : Instance h) -> (eq : Equality (PropId h i)) ->
+  (p : PropId h i) -> (r : RevId h i) -> (w : World h i) ->
+  Path (OutcomeAt h i Unit)
+    (finishCommit h i eq (some (pair (inl (pair p r)) w)))
+    (some (pair (inl unit) (cleanup h i eq p r w))) :=
+  fun h i eq p r w => refl

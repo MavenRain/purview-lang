@@ -1,6 +1,8 @@
 # Checked byte entries and Wasm
 
 This guide covers the S7 [publication and difference entries](ROOTS.md#row-interface).
+For S8's separate module, selectors, counters and the current shared
+machine layout see [the page guide](PAGE-TARGETS.md).
 The [scalar target](TARGETS.md) retains its layouts and instruction set.
 Both require a fresh checked definition. Neither the file nor an
 untrusted caller selects its own expected identity or budget.
@@ -29,8 +31,9 @@ The checker records conversion requirements. The [replay checker](TRANSACTIONS.m
 reconstructs and re-evaluates them under the candidate definitions.
 The appended binary term uses tag 95 and arity two, selector before
 input. The rules preimage includes the new descriptor, selector order
-and bounds. `s7-v5` changes the rules digest and therefore definition,
-type, proof, store and target identities. Keep historical images under
+and bounds. S7 used `s7-v5`. Adding `pageRun` in S8 changes the
+rules to `s8-v6`, including the definition, type, proof, store and
+target identities of row calls. Keep historical images under
 their own descriptors. A new compiler refuses incompatible stores,
 including old exports, and refuses artifacts with stale bindings.
 

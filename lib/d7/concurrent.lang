@@ -1,0 +1,20 @@
+-- Two keys, a then ab. Red is flagNo and blue is flagYes. Only ab
+-- changes in the verified page. The concurrent edit touches a.
+def Colour : Flag -> Type 0 := fun k => Flag
+def coveredBoth : Flag -> Flag := fun k => flagYes
+def twoRed : Cells Flag Colour := fun k => some flagNo
+def targetPage : Cells Flag Colour := fun k => some k
+def concurrent : Cells Flag Colour := fun k => some (negate k)
+def proposedPage : Cells Flag Colour := cut Flag Colour coveredBoth twoRed targetPage
+def colours : Decisions Flag Colour :=
+  fun k => pack (compareCell Flag flagEq) (decideCell Flag flagEq flagDecision)
+def movedPage : Cells Flag Colour :=
+  rebase Flag Colour colours twoRed proposedPage concurrent
+def atBoth : Cells Flag Colour -> Prod (Cell Flag) (Cell Flag) :=
+  fun m => pair (m flagNo) (m flagYes)
+def afterConcurrent : Path (Prod (Prod (Cell Flag) (Cell Flag)) (Prod (Cell Flag) (Cell Flag)))
+  (pair (atBoth proposedPage) (atBoth movedPage))
+  (pair (pair (some flagNo) (some flagYes)) (pair (some flagYes) (some flagYes))) := refl
+def lostAgreement : Agree Flag Colour coveredBoth movedPage targetPage -> Yes flagNo :=
+  fun agree => backwards Flag flagYes flagNo
+    (fun j => option flagNo (fun v => v) (agree flagNo refl @ j))

@@ -1,0 +1,1 @@
+def generate : Packet -> Option Packet := fun x => pageRun 5 (flagIf flagYes x nil)

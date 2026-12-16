@@ -152,6 +152,60 @@ static void fr_rem(Fe *out, const uint32_t *u) {
     out->w[i] = (uint32_t)(((uint64_t)un[i] >> s) | ((uint64_t)un[i + 1u] << (32u - s)));
 }
 
+/* Four Montgomery products for a single fifth power. Only the S-box
+ * uses this radix. Record encoding and Fr values remain in plain form.
+ * B = 2^29, R = B^9. For inputs below 2r the unreduced answer is
+ * (a*b + k*r)/R with k < R, hence below 2r since 4r < R. */
+typedef struct { uint32_t d[9]; } Radix29;
+#define FR_MASK 0x1fffffffu
+
+static void mont29(Radix29 *out, const Radix29 *a, const Radix29 *b) {
+  uint64_t t[9] = {0};
+  unsigned i;
+  for (i=0; i<9; i++) {
+    uint64_t x = a->d[i];
+    uint64_t low = t[0] + x*b->d[0];
+    /* -1/r mod B = 2^28 - 1. Cancel the low digit, then divide by B.
+     * The constants multiplying q are the nine digits of r. Delay
+     * carries above digit zero for TinyCC. Each column receives at most
+     * 18 products below B^2 and one carry below 20B, well within 64 bits. */
+    uint64_t q = ((uint32_t)low * 0x0fffffffu) & FR_MASK;
+    t[0] = t[1] + x*b->d[1] + q*0x1f0fac9fu + ((low + q*0x10000001u) >> 29);
+    t[1] = t[2] + x*b->d[2] + q*0x0e5c2450u;
+    t[2] = t[3] + x*b->d[3] + q*0x07d090f3u;
+    t[3] = t[4] + x*b->d[4] + q*0x1585d283u;
+    t[4] = t[5] + x*b->d[5] + q*0x02db40c0u;
+    t[5] = t[6] + x*b->d[6] + q*0x00a6e141u;
+    t[6] = t[7] + x*b->d[7] + q*0x0e5c2634u;
+    t[7] = x*b->d[8] + q*0x0030644eu;
+  }
+  for (i=0; i<8; i++) {
+    out->d[i] = (uint32_t)t[i] & FR_MASK;
+    t[i+1] += t[i] >> 29;
+  }
+  out->d[8] = (uint32_t)t[8];
+}
+
+void fr_pow5(Fe *x) {
+  /* 2^522 mod r, in radix 2^29. */
+  static const Radix29 r2 = {{0x05b69bd4u, 0x06170a5au, 0x020cddceu,
+    0x1db6310bu, 0x0e54d0ffu, 0x1cf855e3u, 0x1c15e103u, 0x07d09161u, 0x000a054au}};
+  Radix29 plain, m, sq;
+  unsigned i;
+  plain.d[0] = x->w[0] & FR_MASK;
+  for (i=1; i<8; i++)
+    plain.d[i] = ((x->w[i-1] >> (32u-3u*i)) | (x->w[i] << (3u*i))) & FR_MASK;
+  plain.d[8] = x->w[7] >> 8;
+  mont29(&m, &plain, &r2);
+  mont29(&sq, &m, &m);
+  mont29(&m, &sq, &sq);
+  mont29(&sq, &m, &plain);
+  for (i=0; i<8; i++)
+    x->w[i] = (sq.d[i] >> (3u*i)) | (sq.d[i+1] << (29u-3u*i));
+  if (fr_cmp(x->w, fr_r) >= 0) (void)fr_sub_limbs(x->w, fr_r);
+}
+#undef FR_MASK
+
 void fr_mul(Fe *out, const Fe *a, const Fe *b) {
   uint32_t p[2u * FR_LIMBS];
   unsigned i;

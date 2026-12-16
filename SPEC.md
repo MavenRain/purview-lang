@@ -33,6 +33,9 @@ checks the dual, finite observational quotients and D3 histories.
 [S6](docs/TARGETS.md) lowers scalar entries through a common IR to
 checked Wasm. [S7](docs/ROOTS.md) checks publication, roots, differences
 and complete replacements and adds [bounded byte entries](docs/BYTE-TARGETS.md).
+[S8](docs/VERIFICATION.md) checks verified prefixes, [completed
+commands](docs/COMMANDS.md) and finite implementation laws, with
+[bounded page and trace entries](docs/PAGE-TARGETS.md).
 JS ES modules, EVM bytecode, execution proofs and
 authenticated stores remain open.
 
@@ -206,7 +209,7 @@ rows with the same underlying bytes need not have the same mode.
 | D4 | `State_h`, `Rows_h`, canonical tree | Dependent functions on keys to optional logical values or optional payloads. Represent a nonempty tree by a common nibble prefix, optional value and ordered nonempty child groups with full paths available. |
 | D5, D6 | `Region`, interval, `Agree R x y` | Key predicate, inclusive bounds with optional ends, and a path between the cells at each covered key. Pair lists are strictly ordered, unique and in range. Change lists describe point edits. |
 | D6 | `Wire`, `Request_h`, `Answer q` | Abstract frozen witness with nodes, values and digests. A request includes mode and any base. The answer carries the certified bounds when applicable. A claim is a proposition about a target, distinct from witness bytes. |
-| D6 | `Context h d I w`, `ProposalFrom c w` | Structural evidence indexed by mode, digest, request interval and witness. Candidate tied to the same witness and immutable base. |
+| D6 | `Context decode h d I w`, `ProposalFrom h c w` | Structural evidence indexed by decoder, mode, digest, request interval and witness. Candidate tied to the same witness and immutable base. |
 | D6, D7 | `Result Error A` | Sum of success and error values. Keep `ok none`, missing revision, malformed proof, invalid parent, iterator error and deferred storage failure distinct. |
 | D1, D7 | `View`, `Handle`, `RevId`, `PropId` | An immutable view has contents and an instance. Pin it with a handle. Use distinct process-local identities for revisions and proposals. A digest cannot serve as either identity. |
 | D7 | `Parent`, `Revision`, `Proposal` | Committed revision ID or pending proposal ID. Revision pairs ID and state. Proposal stores fresh ID, parent, captured base and proposed state. Parent links are acyclic. |
@@ -443,6 +446,32 @@ list, missing end proof or reaching the end can indicate completion.
 An extra page can establish an empty suffix. Trust change completion
 only after root verification. A cursor never expands certified coverage.
 
+**S8 evidence.** [The finite verifier](docs/VERIFICATION.md) checks
+these three observations in Purview. Its indexed inputs carry the
+mode and caller's commitment. A complete finite witness can supply
+the point and range observations. The change check reconstructs on a
+fork with an explicit exterior. Each `sound` law uses the binding for
+the compared pair. Separate paths derive `PrefixOf`, `InRange`,
+`checkedPage`, `verifiedCut` and installation. No term derives
+binding from the digest or agreement from structural success alone.
+`rangeAnswerLaw` and `changeAnswerLaw` each pair the verifier's
+decision and the returned `PageReply` in one path. The reply fixes
+the certified interval, the ordered rows or interpreted point edits
+and the result of cutting the target into the pinned local map.
+Equality reflection, codec laws and D4 domain conditions are premises.
+The structure check fixes the decoder used to compare terminal claims.
+If two edges name the same key, their reported bytes must agree there.
+An edit at either edge key must match absence on delete or the decoded
+logical value on put.
+`collectionLaw` checks both the ordered split and the stopping rule
+for an arbitrary item measure. `keepLarge` covers an oversized first
+item with a count slot. `decodedLaw` checks the frame report and
+`continuationLaw` preserves the caller's original end.
+The [executable cases](docs/PAGE-TARGETS.md) include ordered slot
+export, both endpoint lookups, absent edges, continuation, collector
+and envelope checks. These are bounded comparisons. The actual wire
+decoder, compression and persistence remain abstract.
+
 ### D7. Completed commands
 
 `return a` succeeds with a and the same world. For
@@ -497,6 +526,24 @@ worker failure. Drop alone gives no close guarantee. Recovery after
 crash or power loss needs its own assumptions. An iterator may return
 a prefix then an error. Only complete successful reads satisfy D1.
 
+**S8 evidence.** The [command model](docs/COMMANDS.md) implements
+the truncated result relation, error successors and finite operations.
+The world separates registration, rights, the parent token, held
+contents and commitment lookup. Eligibility uses identity. Reuse
+then compares `NodeRoot h`, including internal absence, with a
+separate binding premise for logical equality. Decision and cleanup
+are distinct steps, with a ticket for the actual candidate. Checked
+paths cover two children, stale undo and update, preservation in
+both directions under the stated hypotheses, a lost page, and
+successful close and reopen. `restartLaw` checks the entire successor
+world, including a fresh local index, cleared process-local state,
+archive policy and completed frontier. `restartFailed` keeps the
+faulted successor and returns no reopened world.
+Tests exercise finite traces with
+worker errors, retained handles, partial reads and no completed
+outcome for a blocked writer. Freshness, valid histories and healthy
+storage are explicit conditions where needed.
+
 ### D8. Correspondence
 
 ```text
@@ -511,6 +558,17 @@ For every completed concrete transition from a related world require
 a matching result and related successor admitted by `Cmd_h`. A concrete
 wire verifier also owes `Sound_h`. The external companions check
 algebra under hypotheses. They supply no implementation correspondence.
+
+**S8 evidence.** [D8](docs/COMMANDS.md#what-the-finite-implementation-proves)
+represents a finite view by a base and a delayed edit log. Construction
+extends the log. Observation has one outer path over the ordered
+published rows and public root. The completed transition law relates
+each completed finite call to its specification result and a related
+successor, including failure worlds. It uses the checked equation
+between sequential construction and the normalized patch. Other
+world fields share their finite representation. This proves the
+statement for that representation. Correspondence for the bounded
+C implementation, actual wire proofs, storage and Rust remains open.
 
 ## 7. Target and instance encoding
 
@@ -527,7 +585,8 @@ Use the following common value layout. It is
 separate from the D4 commitment bytes, D6 wire and S3 record format.
 The [S6 profile](docs/TARGETS.md) implements the scalar subset.
 The [S7 profile](docs/BYTE-TARGETS.md) adds one bounded byte list
-and an optional byte list result. More general layouts remain open.
+and an optional byte list result. The [S8 profile](docs/PAGE-TARGETS.md)
+uses that layout with separate bounds. More general layouts remain open.
 
 | Value | Canonical entry encoding |
 |---|---|
@@ -542,7 +601,7 @@ an explicit result envelope and total rejection of malformed input.
 For executable profiles reject out-of-budget data before entry or
 return a checked error within the entry's bounds.
 
-**Scalar IR v1.** Bind the current `s7-v5` rules digest, checked definition and type
+**Scalar IR v1.** Bind the current `s8-v6` rules digest, checked definition and type
 hashes, entry name, layout, certificate and topologically ordered
 instructions. Recompute the canonical artifact from checked source.
 Accept at most eight fixed inputs and 256 instructions. `Nat` and
@@ -571,6 +630,14 @@ and 9,226 bytes. Check memory, stack, calls and fuel on the supplied
 input before admission. Compare the complete result with the native
 answer. Run from the same initial state and immutable input. Refuse
 any missing reservation. Successful `none` is a data result.
+
+**Page IR v3 and page Wasm.** Admit a direct `pageRun` with one
+fixed selector from eleven. Use wire tag 96, IR layout 2, a distinct
+one-page implementation and the same outer offsets and lengths.
+Charge the [page operation](docs/PAGE-TARGETS.md#r1-charges), both
+checked passes, reference answer, comparisons and final copy.
+Refuse if even one dynamic allowance is missing. Historical
+`s7-v5` IR and modules fail current identity checks.
 
 1. **Wasm.** A checked launcher validates the module and input,
    reserves memory and stack and calls an export with bounded input
@@ -657,13 +724,14 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   An instance needs the specified evidence for its actual observer.
   A finite signature alone is insufficient. General recursive
   equations and arbitrary inductive declarations are outside the scheme.
-- **O3, S2, S6, S7, S9 and S10. Probe-forced.** Overflow traps only in the
+- **O3, S2, S6 to S10. Probe-forced.** Overflow traps only in the
   isolated S1 comparison kit (`make kit`). S2 `build/langc` enforces
   bounded scalar R1 refusals (`REFUSE_TRAP`, checked arithmetic and
   pre-entry validation). S6 checks the same fragment through the IR
   and the Wasm export. Each S6 certificate charges the codecs,
   branches, storage and execution. S7 adds a restricted byte profile
-  with separate caller conditions. General recursion, productive reader
+  with separate caller conditions. S8 checks page and command entries
+  with the same admission discipline. General recursion, productive reader
   work and richer compound layouts remain open. JS ES module
   (S9) and EVM bytecode with gas accounting (S10) remain disabled
   with `REFUSE_TARGET`.
@@ -674,9 +742,9 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   moving action and finite observers. Both value presentations
   have a checked history quotient and inverse. The full
   quotient uses inhabited set values and explicit byte premises.
-  S7 checks the D4 and D5 laws above. D6 to D8 still require
-  verification, exact authenticated coverage and command transitions.
-  Justify binding and reconstruction separately. A concrete wire
+  S7 checks the D4 and D5 laws above. S8 checks D6 to D8 for the
+  finite witnesses and completed calls above. Binding for the
+  particular pair remains a premise. A concrete wire
   implementation, durable storage and Rust correspondence remain
   outside the finite-map deliverable.
 - **O5, S3. Probe-forced.** The [transaction implementation](docs/TRANSACTIONS.md)
@@ -684,8 +752,8 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   closure. [Tests](docs/VALIDATION.md) cover reader isolation,
   interruption, mixed file modes and portable export. The induction
   assumes faithful recording and sound kernel rules, including S4
-  dependent elimination, S5 free induction and S7 byte reduction and
-  conversion. Replay checks each new conversion under `s7-v5`. Mechanizing this
+  dependent elimination, S5 free induction and S7 and S8 byte operations.
+  Replay checks each new conversion under `s8-v6`. Mechanizing this
   correspondence and testing additional hosts remain open.
 - **O6, S11.** Supply parameters, constraints, target correspondence,
   quantum soundness and a quantum privacy simulator. Check actual
@@ -708,16 +776,18 @@ scalar IR v1, the checked Wasm launcher and scalar Wasm v1 (see
 [docs/TARGETS.md](docs/TARGETS.md)). S7 adds D4 and D5 publication,
 roots, differences, complete range replacement and bounded byte IR v2
 and Wasm v1 (see [docs/ROOTS.md](docs/ROOTS.md) and
-[docs/BYTE-TARGETS.md](docs/BYTE-TARGETS.md)). See
+[docs/BYTE-TARGETS.md](docs/BYTE-TARGETS.md)). S8 adds finite
+verification, completed commands, the finite D8 relation and
+bounded page IR v3 and Wasm. See
 [the slice order](docs/PLAN.md#11-slices) for dependencies.
 
 | Requirement | Basis | Check before claiming support | Slice |
 |---|---|---|---|
-| R1, total execution | Fixed, Q-S1-5 | Refuse each missing bound or witness. Run accepted limits without traps. | S2, S6, S7, S9, S10 |
+| R1, total execution | Fixed, Q-S1-5 | Refuse each missing bound or witness. Run accepted limits without traps. | S2, S6 to S10 |
 | R2, TinyCC | Fixed | Build locally, check warnings, run the full gate. | S0 onward |
 | R3, type theory | Q-S1-1 to 4 | Check mixed substitution and reductions, both observer laws, quotient inverses and counterexamples. | S2, S5 |
 | R4, minimal design | Q-S1-6, 7, 9, 11 | Check D1 to D3 with both value presentations, D4 to D5 roots and rebase, D6 to D8 conditional verification and completed commands. | S4, S5, S7, S8 |
-| R5, targets | Fixed, Q-S1-5, 10 | Compare encoded outcomes, limits and refusal cases with the evaluator. | S6, S7, S9, S10 |
+| R5, targets | Fixed, Q-S1-5, 10 | Compare encoded outcomes, limits and refusal cases with the evaluator. | S6 to S10 |
 | R6, proof of execution | Fixed, Q-S1-8 | Reject altered statements and traces. Review soundness and privacy arguments independently. | S11 |
 | R7, immutable records | Q-S1-6 | Compare bytes, hash vectors and rename costs with different caller counts. | S3 |
 | R8, transactions | Fixed, Q-S1-6 | Replay old-value conversion, inferred-type change, conflict, interrupted write and reader cases. | S3 |

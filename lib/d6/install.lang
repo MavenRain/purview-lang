@@ -1,0 +1,45 @@
+-- Install only the certified interval from the complete witness.
+-- This is a cut in logical cells. Publication can derive a different
+-- account root after the exterior is restored.
+def cutInterval : (h : Mode) -> Interval -> State_h h -> State_h h -> State_h h :=
+  fun h r => cut (K_h h) (V_h h) (fun k => inBytes r (keyBytes h k))
+def fromRange : Scheme -> (h : Mode) -> Request -> Listed h -> State_h h -> State_h h :=
+  fun s h q w c => cutInterval h (partOf (first q) (first (second w))) c
+    (forget (witness s) h (published s h (witness (first w))))
+def completeWell : (h : Mode) -> (u : Complete h) -> Well h (witness u) :=
+  fun h => caseInd Mode (fun m => (u : Complete m) -> Well m (witness u))
+    (fun u => unit) (fun u => first (payload u)) h
+
+def eraseTarget : (s : Scheme) -> (h : Mode) -> (u : Complete h) -> (t : State_h h) ->
+  (d : Root h) -> Path (Root h) (commitment s h t) d ->
+  BindingFor s h (witness u) t -> Path (Root h) (commitment s h (witness u)) d ->
+  Path (State_h h) (forget (witness s) h (published s h (witness u))) t :=
+  fun s h u t d trusted binding accepted =>
+    chain (State_h h) (forget (witness s) h (published s h (witness u))) (witness u) t
+      (erasePublish (witness s) (first (payload s)) (first (second (payload s)))
+        h (witness u) (completeWell h u))
+      (identify s h (witness u) t d trusted binding accepted)
+
+def installRangeChecked : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) (Rows Bytes))) -> (edges : Equality Endpoints) ->
+  (t : Complete h) -> (d : Root h) -> (q : Request) -> (w : Listed h) ->
+  (xs : Rows Bytes) -> (c : State_h h) ->
+  Path (Root h) (commitment s h (witness t)) d ->
+  BindingFor s h (witness (first w)) (witness t) ->
+  Path (Decision (Rows Bytes)) (verifyRange s h eq edges d q w) (inl xs) ->
+  Path (Prod (Rows Bytes) (State_h h))
+    (pair xs (fromRange s h q w c))
+    (pair (sliceAt s h (witness t) (partOf (first q) (first (second w))))
+      (cutInterval h (partOf (first q) (first (second w))) c (witness t))) :=
+  fun s h eq edges t d q w xs c trusted binding accepted (i : I) =>
+    pair
+      (backwards (Rows Bytes)
+        (sliceAt s h (witness t) (partOf (first q) (first (second w)))) xs
+        (second (soundRange s h eq edges t d q w xs trusted binding accepted)) @ i)
+      (cutInterval h (partOf (first q) (first (second w))) c
+        (eraseTarget s h (first w) (witness t) d trusted binding
+          (fun j => first (second (reviewLaw (Root h) (Rows Bytes) eq
+            (acceptsPrefix (first q) (first (second w)) (validList s h edges q w)) d
+            (commitment s h (witness (first w)))
+            (sliceAt s h (witness (first w)) (partOf (first q) (first (second w))))
+            (first (second (second w))) xs accepted) @ j)) @ i))

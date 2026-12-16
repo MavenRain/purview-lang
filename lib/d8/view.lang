@@ -1,0 +1,55 @@
+-- A delayed batch and an optional interruption point are concrete
+-- data. Construction appends to the log. Reads run the log in order.
+def FiniteView : Mode -> Type 0 :=
+  fun h => Prod (State_h h) (Prod (Batch_h h) (Option (List Unit)))
+def materialize : (h : Mode) -> FiniteView h -> State_h h :=
+  fun h r => child h (first r) (first (second r))
+def Rep : (h : Mode) -> FiniteView h -> State_h h -> Type 0 :=
+  fun h r m => Path (State_h h) (materialize h r) m
+def Submitted : Type 0 := Prod Mode (List (Raw Bytes))
+def validateSource : Decoder -> (h : Mode) -> Submitted -> Option (Batch_h h) :=
+  fun decode h source => checkedBatch_h decode h (first source) (second source)
+def ValidBatch : Decoder -> (h : Mode) -> Submitted -> Batch_h h -> Type 0 :=
+  fun decode h source xs => Path (Option (Batch_h h)) (validateSource decode h source) (some xs)
+def extendLog : (h : Mode) -> FiniteView h -> Batch_h h -> FiniteView h :=
+  fun h r xs => pair (first r)
+    (pair (catList (Op_h h) (first (second r)) xs) (second (second r)))
+def appendValid : (h : Mode) -> FiniteView h -> Option (Batch_h h) ->
+  Result (InputError Bytes) (FiniteView h) :=
+  fun h r batch => option (inr (invalidWrite Bytes)) (fun xs => inl (extendLog h r xs)) batch
+def construct : Decoder -> (h : Mode) -> FiniteView h -> Submitted ->
+  Result (InputError Bytes) (FiniteView h) :=
+  fun decode h r source => appendValid h r (validateSource decode h source)
+def constructWrongMode : (decode : Decoder) -> (h : Mode) -> (r : FiniteView h) ->
+  (raw : List (Raw Bytes)) ->
+  Path (Result (InputError Bytes) (FiniteView h)) (construct decode h r (pair (negate h) raw))
+    (inr (invalidWrite Bytes)) :=
+  fun decode h r raw (j : I) => appendValid h r (invalidMode decode h raw @ j)
+def valueOr : (A E : Type 0) -> A -> Result E A -> A :=
+  fun A E fallback z => either (fun a => a) (fun e => fallback) z
+def builtLog : (decode : Decoder) -> (h : Mode) -> (r : FiniteView h) -> (source : Submitted) ->
+  (xs : Batch_h h) -> (out : FiniteView h) -> ValidBatch decode h source xs ->
+  Path (Result (InputError Bytes) (FiniteView h)) (construct decode h r source) (inl out) ->
+  Path (FiniteView h) out (extendLog h r xs) :=
+  fun decode h r source xs out valid ok (j : I) =>
+    valueOr (FiniteView h) (InputError Bytes) r
+      (chain (Result (InputError Bytes) (FiniteView h))
+        (inl out) (construct decode h r source) (inl (extendLog h r xs))
+        (backwards (Result (InputError Bytes) (FiniteView h))
+          (construct decode h r source) (inl out) ok)
+        (fun k => appendValid h r (valid @ k)) @ j)
+def constructLaw : (decode : Decoder) -> (h : Mode) -> (r : FiniteView h) ->
+  (m : State_h h) -> (source : Submitted) -> (xs : Batch_h h) -> (out : FiniteView h) ->
+  Rep h r m -> ValidBatch decode h source xs ->
+  Path (Result (InputError Bytes) (FiniteView h)) (construct decode h r source) (inl out) ->
+  Rep h out (apply_h h (norm_h h xs) m) :=
+  fun decode h r m source xs out represented valid ok =>
+    chain (State_h h) (materialize h out) (materialize h (extendLog h r xs))
+      (apply_h h (norm_h h xs) m)
+      (fun j => materialize h (builtLog decode h r source xs out valid ok @ j))
+      (chain (State_h h) (materialize h (extendLog h r xs))
+        (child h (materialize h r) xs) (apply_h h (norm_h h xs) m)
+        (backwards (State_h h) (child h (materialize h r) xs)
+          (materialize h (extendLog h r xs))
+          (twoChildren h (first r) (first (second r)) xs))
+        (fun j => childPatch h (represented @ j) xs @ j))

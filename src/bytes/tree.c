@@ -185,3 +185,90 @@ int pv_fold(unsigned mode,const Table *t,Slice scope,const Forest *forest,uint8_
   else for (unsigned i=0;i<WIDTH;i++) out[i]=nodes->ref[i];
   return 1;
 }
+
+#if !defined(__wasm__) || defined(PV_PAGES)
+/* The search proves absence at a mismatching compressed path, at a
+   missing child, or at a branch with no value. Keep the node where the
+   search stopped. The storage query has already lost its address. */
+static void count_bytes(Writer *w,unsigned n) {
+  for (unsigned i=0;i<6;i++) put(w,0);
+  put(w,n>>8); put(w,n);
+}
+static void node_bytes(Writer *out,const Writer *body) {
+  if (body->bad) { out->bad=1; return; }
+  count_bytes(out,body->n+1+(body->n>=56)+(body->n>=256));
+  header(out,192,body->n);
+  write_bytes(out,body->p,body->n);
+}
+/* In an extension, emit the branch after its reference. Keep both
+   preimages until the order and the matching path are known. */
+static unsigned mpt_image(Writer *out,const Path *p,Node *a,Node *v,int matched) {
+  uint8_t bytes[VALUE+43];
+  Writer body={bytes+3,0,sizeof bytes-3,0};
+  const Path *h=p+v->lo;
+  if (!v->children) {
+    compact(&body,h,v,1);
+    string(&body,h->value.p,h->value.n);
+  } else {
+    unsigned k=0;
+    for (unsigned i=0;i<v->children;i++) {
+      Node *c=a+v->first+i;
+      unsigned d=digit(p+c->lo,v->end);
+      while (k<d) { put(&body,128); k++; }
+      child_ref(&body,c); k++;
+    }
+    while (k<17) { put(&body,128); k++; }
+    if (v->start<v->end) {
+      Node link;
+      if (!finish(&body,&link)) { out->bad=1; return 0; }
+      uint8_t prefix[68];
+      Writer ext={prefix,0,sizeof prefix,0};
+      compact(&ext,h,v,0);
+      child_ref(&ext,&link);
+      node_bytes(out,&ext);
+      if (!matched) return 1;
+      node_bytes(out,&body);
+      return 2;
+    }
+  }
+  node_bytes(out,&body);
+  return 1;
+}
+int pv_trail(unsigned mode,const Table *t,Slice scope,Slice query,Writer *out) {
+  Path p[ROWS],q={query,{0,0},2*query.n,0};
+  Node a[2*ROWS-1];
+  unsigned n=0,offset=out->n,count=0;
+  /* A full witness is in key order already. It has no opaque children. */
+  for (unsigned i=0;i<t->n;i++) {
+    Slice key=t->row[i].key;
+    if (mode==ETHEREUM) {
+      if (key.n!=scope.n+WIDTH || order(scope,(Slice){key.p,scope.n})) continue;
+      key=(Slice){key.p+scope.n,WIDTH};
+    }
+    p[n++]=(Path){key,t->row[i].value,2*key.n,0};
+  }
+  count_bytes(out,0);
+  if (!n || out->bad) return !out->bad;
+  unsigned size=partition(p,n,a);
+  if (!size) return 0;
+  while (size) {
+    Node *v=a+--size;
+    if (!(mode==MERKLEDB?merkle_node(p,a,v):mpt_node(p,a,v))) return 0;
+  }
+  Node *v=a;
+  for (;;) {
+    int matched=shared(p+v->lo,&q,v->start)>=v->end;
+    if (mode==MERKLEDB) {
+      count_bytes(out,WIDTH); write_bytes(out,v->ref,WIDTH); count++;
+    } else count+=mpt_image(out,p,a,v,matched);
+    if (out->bad || !matched || q.end<=v->end) break;
+    unsigned child=0;
+    while (child<v->children &&
+           digit(p+a[v->first+child].lo,v->end)!=digit(&q,v->end)) child++;
+    if (child==v->children) break;
+    v=a+v->first+child;
+  }
+  out->p[offset+7]=(uint8_t)count;
+  return !out->bad;
+}
+#endif

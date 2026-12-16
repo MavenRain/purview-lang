@@ -1,0 +1,39 @@
+-- Compare reported bytes at coincident edges. No final root is
+-- available at this stage.
+def compareCell : (A B : Type 0) -> (A -> B -> Flag) -> Cell A -> Cell B -> Flag :=
+  fun A B eq x y => option (option flagYes (fun b => flagNo) y)
+    (fun a => option flagNo (eq a) y) x
+def agreeTerminals : Endpoints -> Flag :=
+  fun ends => option flagYes (fun l => option flagYes (fun r =>
+    flagIf (bytesEq (first l) (first r))
+      (compareCell Bytes Bytes bytesEq (second l) (second r)) flagYes)
+    (second ends)) (first ends)
+
+-- Edits carry logical data. Check the two minimal scalars even when
+-- the supplied account is not at an endpoint.
+def validPut : (h : Mode) -> (k : K_h h) -> V_h h k -> Flag :=
+  fun h => caseInd Mode (fun t => (k : K_h t) -> V_h t k -> Flag)
+    (fun k x => flagYes)
+    (fun k => caseInd EthKey (fun j => EthValue j -> Flag)
+      (fun a => canonicalAccount) (fun z x => flagYes) k) h
+def logicalEq : (h : Mode) -> (k : K_h h) -> V_h h k -> V_h h k -> Flag :=
+  fun h => caseInd Mode (fun t => (k : K_h t) -> V_h t k -> V_h t k -> Flag)
+    (fun k => bytesEq)
+    (fun k => caseInd EthKey (fun j => EthValue j -> EthValue j -> Flag)
+      (fun a x y => flagIf (bytesEq (first x) (first y))
+        (flagIf (bytesEq (first (second x)) (first (second y)))
+          (bytesEq (witness (second (second x))) (witness (second (second y)))) flagNo) flagNo)
+      (fun z x y => bytesEq (witness x) (witness y)) k) h
+def terminalValue : Decoder -> (h : Mode) -> (k : K_h h) -> V_h h k -> Bytes -> Flag :=
+  fun decode h k x raw => option flagNo
+    (fun p => logicalEq h k x (logical decode h k p)) (parsePayload decode h k raw)
+def atTerminal : Decoder -> (h : Mode) -> PointEdit h -> Terminal -> Flag :=
+  fun decode h e edge => option flagYes (fun kv =>
+    flagIf (bytesEq (keyBytes h (witness e)) (first kv))
+      (compareCell (V_h h (witness e)) Bytes (terminalValue decode h (witness e))
+        (payload e) (second kv)) flagYes) edge
+def editTerminals : Decoder -> (h : Mode) -> Endpoints -> List (PointEdit h) -> Flag :=
+  fun decode h ends xs => listInd (PointEdit h) (fun ys => Flag) (agreeTerminals ends)
+    (fun e tail ih => flagIf (option flagYes (validPut h (witness e)) (payload e))
+      (flagIf (atTerminal decode h e (first ends))
+        (flagIf (atTerminal decode h e (second ends)) ih flagNo) flagNo) flagNo) xs

@@ -1,0 +1,32 @@
+-- Query endpoints have no insertion bound. Absence at the right means
+-- infinity. A reversed interval is rejected separately during validation.
+def Interval : Type 0 := Prod (Option Bytes) (Option Bytes)
+def inBytes : Interval -> Bytes -> Flag :=
+  fun r k => flagIf (option flagYes (fun l => negate (before k l)) (first r))
+    (option flagYes (fun u => negate (before u k)) (second r)) flagNo
+def endsBefore : Option Bytes -> Option Bytes -> Flag :=
+  fun x y => option flagYes (fun u => option flagNo (fun v => negate (before u v)) x) y
+def PrefixOf : Interval -> Interval -> Type 0 :=
+  fun req part => Prod (Path (Option Bytes) (first part) (first req))
+    (Yes (endsBefore (second part) (second req)))
+def prefixAt : (l u v : Option Bytes) ->
+  Yes (endsBefore v u) -> PrefixOf (pair l u) (pair l v) :=
+  fun l u v ok => pair refl ok
+
+-- A point patch has no effect outside its certified region.
+def InRange : (J : Type 0) -> (F : J -> Type 0) ->
+  (J -> Flag) -> Writes J F -> Type 0 :=
+  fun J F r p => (k : J) -> Path Flag (r k) flagNo -> Path (Edit (F k)) (p k) (keep (F k))
+def maskKept : (A : Type 0) -> (f : Flag) -> (e : Edit A) ->
+  (Path Flag f flagNo -> Path (Edit A) e (keep A)) ->
+  Path (Edit A) (flagIf f e (keep A)) e :=
+  fun A f e => caseInd Flag (fun g =>
+    (Path Flag g flagNo -> Path (Edit A) e (keep A)) ->
+    Path (Edit A) (flagIf g e (keep A)) e)
+    (fun h => refl) (fun h => backwards (Edit A) e (keep A) (h refl)) f
+def maskInRange : (J : Type 0) -> (F : J -> Type 0) -> (r : J -> Flag) ->
+  (p : Writes J F) -> InRange J F r p -> Path (Writes J F) (mask J F r p) p :=
+  fun J F r p within (i : I) k => maskKept (F k) (r k) (p k) (within k) @ i
+def maskedInRange : (J : Type 0) -> (F : J -> Type 0) -> (r : J -> Flag) ->
+  (p : Writes J F) -> InRange J F r (mask J F r p) :=
+  fun J F r p k outside (i : I) => flagIf (outside @ i) (p k) (keep (F k))

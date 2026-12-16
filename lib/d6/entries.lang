@@ -1,0 +1,13 @@
+-- Each entry fixes one operation. The ABI is the checked finite model.
+def PageBytes : Type 0 := List (Fin 256)
+def provePoint : PageBytes -> Option PageBytes := fun s => pageRun 0 s
+def checkPoint : PageBytes -> Option PageBytes := fun s => pageRun 1 s
+def ethGetProof : PageBytes -> Option PageBytes := fun s => pageRun 2 s
+def proveRange : PageBytes -> Option PageBytes := fun s => pageRun 3 s
+def checkRange : PageBytes -> Option PageBytes := fun s => pageRun 4 s
+def proveChanges : PageBytes -> Option PageBytes := fun s => pageRun 5 s
+def changeStructure : PageBytes -> Option PageBytes := fun s => pageRun 6 s
+def checkChanges : PageBytes -> Option PageBytes := fun s => pageRun 7 s
+def collectItems : PageBytes -> Option PageBytes := fun s => pageRun 8 s
+def checkEnvelope : PageBytes -> Option PageBytes := fun s => pageRun 9 s
+def completedCalls : PageBytes -> Option PageBytes := fun s => pageRun 10 s

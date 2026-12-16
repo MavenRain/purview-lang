@@ -10,6 +10,8 @@ S5 checks [cell signatures, duals and finite observers](CELLS.md)
 including D3 histories and the moving action.
 S6 implements [the scalar IR, checked Wasm launcher and export](TARGETS.md).
 S7 checks [D4 and D5](ROOTS.md) and adds [byte entries](BYTE-TARGETS.md).
+S8 checks [verified pages](VERIFICATION.md) and [completed commands
+and finite correspondence](COMMANDS.md) for D6 to D8.
 The [specification](../SPEC.md) distinguishes required
 behavior from proposed implementation details, and
 [validation](VALIDATION.md) records the measured evidence.
@@ -272,6 +274,13 @@ and a distinct certificate. `make check-s7` includes independent byte
 and state models and comparisons across source, IR and both Wasm engines.
 See [the launch and memory rules](BYTE-TARGETS.md#decoder-and-launch).
 
+S8 adds [page and command entries](PAGE-TARGETS.md) with eleven
+fixed selectors and a separate pinned module. `make check-s8`
+compares source, IR, checked Wasm and independent execution against
+finite models. It checks both successful calls and preflight refusal
+when the checked machine cannot reserve enough steps. `make check-s8-db-cli`
+exercises conversion replay separately from the D7 transition model.
+
 Lower checked definitions to a common first-order intermediate
 representation (IR). Preserve any path or transport that affects a
 result. Erase evidence only after proving that the remaining program
@@ -389,7 +398,7 @@ paid listings and fundraising campaigns are separate decisions.
 | S5 | Implemented [cells, duals and the finite former](CELLS.md). Checked design section 3 over general values and in both modes, including the moving action and observation. Checked the two-sided context action and exact finite classes. See [validation](VALIDATION.md). |
 | S6 | Implemented [common IR v1 and Wasm v1](TARGETS.md) for bounded scalar entries. Compared the checked launcher and export with source reduction, the evaluator and Wasmtime. See [validation](VALIDATION.md). |
 | S7 | Implemented [publication, roots, differences, rebase and complete range replacement](ROOTS.md) for both modes. Checked [bounded byte entries](BYTE-TARGETS.md) on the evaluator, IR and Wasm. |
-| S8 | Model design sections 6 to 8 and check a finite-map verifier, world transitions and page stability. Keep the wire and persistence abstract. Track unproved correspondence claims. |
+| S8 | Implemented [verification](VERIFICATION.md), [completed transitions, page stability and finite correspondence](COMMANDS.md) and [page targets](PAGE-TARGETS.md). Actual wire, storage and Rust correspondence remain open. |
 | S9 | Compare the JS ES module with the evaluator and Wasm. |
 | S10 | Compare EVM bytecode with the same cases and check its gas and stack bounds. |
 | S11 | Build and test the small-field STARK, off-chain verifier and execution constraints. Study EVM verifier feasibility. Report quantum soundness and privacy separately. |

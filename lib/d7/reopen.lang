@@ -1,0 +1,51 @@
+-- A successful restart reads the completed frontier, archive and
+-- durable image. Nothing carrying a local id crosses this boundary.
+def restoreIndex : (h : Mode) -> Flag -> Root h -> State_h h -> Archive h -> Archive h :=
+  fun h enabled digest m old => flagIf enabled
+    (option old (fun d => cons (pair d m) old) digest) nil
+def restoreWorld : (h : Mode) -> (i j : Instance h) -> (State_h h -> Root h) -> Flag ->
+  World h i -> Revision h j -> World h j :=
+  fun h i j root enabled old r => pair r
+    (pair (pair nil (pair (addIndex h j (root (second r)) r nil)
+      (restoreIndex h enabled (root (second r)) (second r) (second (second (first (second old)))))))
+      (pair (pair nil (pair nil nil))
+        (ledger h (first (second (storage h i old))) (first (second (storage h i old)))
+          nil healthy (some (second r)))))
+def restoreResult : (h : Mode) -> (i j : Instance h) -> (State_h h -> Root h) -> Flag ->
+  Prod (OutcomeAt h i Unit) (Result Failure (Revision h j)) ->
+  Prod (OutcomeAt h i Unit) (Result Failure (World h j)) :=
+  fun h i j root enabled result => pair (first result)
+    (option (inr deferred) (fun reply =>
+      either (fun ok => either
+        (fun r => inl (restoreWorld h i j root enabled (second reply) r))
+        (fun e => inr e) (second result))
+        (fun e => inr e) (first reply)) (first result))
+def restart : (h : Mode) -> (i j : Instance h) -> RevId h j -> (State_h h -> Root h) ->
+  Flag -> World h i -> Prod (OutcomeAt h i Unit) (Result Failure (World h j)) :=
+  fun h i j fresh root enabled w => restoreResult h i j root enabled (afterClose h i j fresh w)
+def restartLaw : (h : Mode) -> (i j : Instance h) -> (fresh : RevId h j) ->
+  (root : State_h h -> Root h) -> (enabled : Flag) -> (w : World h i) ->
+  Path Worker (worker h (storage h i w)) healthy ->
+  Path (Prod (OutcomeAt h i Unit) (Result Failure (World h j)))
+    (restart h i j fresh root enabled w)
+    (pair (some (pair (inl unit) (closedWorld h i w)))
+      (inl (pair (pair fresh (second (first w)))
+        (pair (pair nil
+          (pair (addIndex h j (root (second (first w))) (pair fresh (second (first w))) nil)
+            (flagIf enabled
+              (option (second (second (first (second w))))
+                (fun d => cons (pair d (second (first w))) (second (second (first (second w)))))
+                (root (second (first w)))) nil)))
+          (pair (pair nil (pair nil nil))
+            (ledger h (first (storage h i w)) (first (storage h i w))
+              nil healthy (some (second (first w))))))))) :=
+  fun h i j fresh root enabled w ready (k : I) =>
+    restoreResult h i j root enabled (reopenLaw h i j fresh w ready @ k)
+def restartFailed : (h : Mode) -> (i j : Instance h) -> (fresh : RevId h j) ->
+  (root : State_h h -> Root h) -> (enabled : Flag) -> (w : World h i) ->
+  Path Worker (worker h (storage h i w)) faulted ->
+  Path (Prod (OutcomeAt h i Unit) (Result Failure (World h j)))
+    (restart h i j fresh root enabled w)
+    (pair (some (pair (inr deferred) w)) (inr deferred)) :=
+  fun h i j fresh root enabled w failed (k : I) =>
+    restoreResult h i j root enabled (closeResult h i j fresh (refusedClose h i w failed @ k))

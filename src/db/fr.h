@@ -1,7 +1,7 @@
 /* The BN254 scalar field Fr, for the Poseidon2 hash of src/db/poseidon2.c
- * (S3 U2). Ported from barter-lang src/crypto/bn254.c, the field part for Fr
- * only: the plain form (a schoolbook product, then the Knuth algorithm D
- * remainder), not the Montgomery form. */
+ * (S3 U2). The plain field arithmetic comes from barter-lang
+ * src/crypto/bn254.c. The S-box uses temporary Montgomery products
+ * and returns a plain field element. */
 #ifndef ERRAND_DB_FR_H
 #define ERRAND_DB_FR_H
 
@@ -25,5 +25,7 @@ void fr_from_u64(Fe *out, uint64_t n);
 void fr_add(Fe *out, const Fe *a, const Fe *b);
 /* OUT = A * B mod r. OUT can be A or B. */
 void fr_mul(Fe *out, const Fe *a, const Fe *b);
+/* X = X^5 mod r. */
+void fr_pow5(Fe *x);
 
 #endif

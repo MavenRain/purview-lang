@@ -1,0 +1,3 @@
+def rootIsIdentity : (s : Scheme) -> (h : Mode) -> (x y : State_h h) ->
+  Path (Root h) (commitment s h x) (commitment s h y) ->
+  Path (State_h h) x y := fun s h x y equal => refl

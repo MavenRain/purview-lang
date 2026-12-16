@@ -262,6 +262,21 @@ int main(void) {
     compare(&p,bytes[i],"20","TYPE_REFL");
   }
   puts("bytes: 8 fresh comparisons across saved derivations, zero ordinary dependent checks");
+  const char *pages[]={
+    "def law : Path (Option (List (Fin 256)))"
+    " (pageRun (flagIf (natEq price 19) 2 1) (cons 1 nil)) (some (cons 5 nil)) := refl",
+    "def data : List (Fin 256) := cons (flagIf (natEq price 19) 1 0) nil\n"
+    "def law : Path (Option (List (Fin 256))) (pageRun 2 data) (pageRun 2 (cons 1 nil)) := refl",
+    "def law : (xs : List (Fin 256)) -> Path (Option (List (Fin 256)))"
+    " (pageRun (flagIf (natEq price 19) 6 7) xs) (pageRun 6 xs) := fun xs => refl",
+    "def law : (i : Fin 11) -> Path (Option (List (Fin 256)))"
+    " (pageRun i (cons (flagIf (natEq price 19) 7 8) nil)) (pageRun i (cons 7 nil)) := fun i => refl"
+  };
+  for (size_t i=0;i<sizeof pages/sizeof *pages;i++) {
+    compare(&p,pages[i],"natAdd 10 9 fits",NULL);
+    compare(&p,pages[i],"20","TYPE_REFL");
+  }
+  puts("pages: 8 fresh comparisons across saved derivations, zero ordinary dependent checks");
   arena_release(&k.arena);
   return 0;
 }

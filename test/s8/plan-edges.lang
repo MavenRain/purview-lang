@@ -1,0 +1,17 @@
+def boundedLists : Path (Prod (Prod Nat Nat) (Prod (Collected Nat) (Collected Nat)))
+  (pair (pair (itemCap none) (itemCap (some 65537)))
+    (pair (collectPage Nat (fun n => n) (some 2) (cons 5242880 (cons 0 (cons 0 nil))))
+      (collectPage Nat (fun n => n) none (cons 5242881 (cons 0 nil)))))
+  (pair (pair 65536 65536)
+    (pair (pair (cons 5242880 (cons 0 nil)) (cons 0 nil))
+      (pair (cons 5242881 nil) (cons 0 nil)))) := refl
+def envelopeEdges :
+  Path (Prod (Option Flag) (Prod (Option Flag) (Prod (Option Flag) (Prod (Option Flag) (Option Flag)))))
+    (pair (envelope none)
+      (pair (envelope (some (pair 32 (pair 1 6291456))))
+        (pair (envelope (some (pair 32 (pair 1 6291457))))
+          (pair (envelope (some (pair 31 (pair 1 0))))
+                (envelope (some (pair 32 (pair 2 0))))))))
+    (pair none (pair (some flagYes) (pair (some flagNo) (pair (some flagNo) (some flagNo))))) := refl
+def cursorAtEnd : Path (Option Interval)
+  (nextQuery (pair none (some (cons 99 nil))) (some (cons 99 nil)) flagYes) none := refl

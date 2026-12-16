@@ -1,0 +1,91 @@
+-- Count and remaining encoded bytes. Before the first item the byte
+-- budget is absent. An overrun on that item exhausts the count.
+def Meter : Type 0 := Prod Nat (Option Nat)
+def Collected : Type 0 -> Type 0 := fun A => Prod (List A) (List A)
+def itemCap : Option Nat -> Nat :=
+  fun limit => option 65536 (fun n => flagIf (natLe n 65536) n 65536) limit
+def startMeter : Option Nat -> Meter := fun limit => pair (itemCap limit) none
+def canCollect : Meter -> Nat -> Flag :=
+  fun left n => flagIf (natLe 1 (first left))
+    (option flagYes (fun bytes => natLe n bytes) (second left)) flagNo
+def debit : Meter -> Nat -> Meter :=
+  fun left n => (fun (bytes : Nat) =>
+    pair (flagIf (natLe n bytes) (natSub (first left) 1) 0)
+      (some (natSub bytes n))) (option 5242880 (fun bytes => bytes) (second left))
+def oneMore : (A : Type 0) -> A -> List A -> Flag -> Collected A -> Collected A :=
+  fun A x xs ok rest => flagIf ok (pair (cons x (first rest)) (second rest))
+    (pair nil (cons x xs))
+def collectAt : (A : Type 0) -> (A -> Nat) -> List A -> Meter -> Collected A :=
+  fun A size xs => listInd A (fun ys => Meter -> Collected A)
+    (fun left => pair nil nil)
+    (fun x tail ih left => oneMore A x tail (canCollect left (size x))
+      (ih (debit left (size x)))) xs
+def collectPage : (A : Type 0) -> (A -> Nat) -> Option Nat -> List A -> Collected A :=
+  fun A size limit xs => collectAt A size xs (startMeter limit)
+
+-- Check the selected prefix separately, then test only the first
+-- element of the suffix. Skipping a rejected item is not allowed.
+def atStop : (A : Type 0) -> (A -> Nat) -> List A -> Meter -> Flag :=
+  fun A size xs => listInd A (fun ys => Meter -> Flag) (fun left => flagYes)
+    (fun x tail ih left => negate (canCollect left (size x))) xs
+def greedy : (A : Type 0) -> (A -> Nat) -> Collected A -> Meter -> Flag :=
+  fun A size p => listInd A (fun ys => Meter -> Flag)
+    (atStop A size (second p)) (fun x tail ih left =>
+      flagIf (canCollect left (size x)) (ih (debit left (size x))) flagNo) (first p)
+def inspectCollection : (A : Type 0) -> (A -> Nat) -> Meter -> Collected A ->
+  Prod (List A) Flag :=
+  fun A size left p => pair (catList A (first p) (second p)) (greedy A size p left)
+
+def stepGreedy : (A : Type 0) -> (size : A -> Nat) -> (left : Meter) ->
+  (x : A) -> (xs : List A) -> (p : Collected A) ->
+  Path (Prod (List A) Flag) (inspectCollection A size (debit left (size x)) p)
+    (pair xs flagYes) ->
+  (b : Flag) -> Path Flag (canCollect left (size x)) b ->
+  Path (Prod (List A) Flag) (inspectCollection A size left (oneMore A x xs b p))
+    (pair (cons x xs) flagYes) :=
+  fun A size left x xs p ok b => caseInd Flag (fun f =>
+    Path Flag (canCollect left (size x)) f ->
+    Path (Prod (List A) Flag) (inspectCollection A size left (oneMore A x xs f p))
+      (pair (cons x xs) flagYes))
+    (fun yes (i : I) => pair (cons x (first (ok @ i)))
+      (flagIf (yes @ i) (second (ok @ i)) flagNo))
+    (fun no (i : I) => pair (cons x xs) (negate (no @ i))) b
+def collectionProof : (A : Type 0) -> (size : A -> Nat) -> (xs : List A) ->
+  (left : Meter) ->
+  Path (Prod (List A) Flag) (inspectCollection A size left (collectAt A size xs left))
+    (pair xs flagYes) :=
+  fun A size xs => listInd A (fun ys => (left : Meter) ->
+    Path (Prod (List A) Flag) (inspectCollection A size left (collectAt A size ys left))
+      (pair ys flagYes))
+    (fun left => refl)
+    (fun x tail ih left => stepGreedy A size left x tail
+      (collectAt A size tail (debit left (size x))) (ih (debit left (size x)))
+      (canCollect left (size x)) refl) xs
+
+def stopped : (A : Type 0) -> (size : A -> Nat) -> (xs : List A) -> (room : Option Nat) ->
+  Path (Collected A) (collectAt A size xs (pair 0 room)) (pair nil xs) :=
+  fun A size xs room => listInd A (fun ys =>
+    Path (Collected A) (collectAt A size ys (pair 0 room)) (pair nil ys))
+    refl (fun x tail ih => refl) xs
+def oversizeStep : Option Nat -> Nat -> Flag -> Meter :=
+  fun limit n fitsSize =>
+    pair (flagIf fitsSize (natSub (itemCap limit) 1) 0) (some (natSub 5242880 n))
+def keepLarge : (A : Type 0) -> (size : A -> Nat) ->
+  (limit : Option Nat) -> (x : A) -> (xs : List A) ->
+  Yes (natLe 1 (itemCap limit)) -> Path Flag (natLe (size x) 5242880) flagNo ->
+  Path (Collected A) (collectPage A size limit (cons x xs)) (pair (cons x nil) xs) :=
+  fun A size limit x xs count big =>
+    chain (Collected A) (collectPage A size limit (cons x xs))
+      (oneMore A x xs flagYes (collectAt A size xs (oversizeStep limit (size x) flagNo)))
+      (pair (cons x nil) xs)
+      (fun i => oneMore A x xs (flagIf (count @ i) flagYes flagNo)
+        (collectAt A size xs (oversizeStep limit (size x) (big @ i))))
+      (fun i => oneMore A x xs flagYes
+        (stopped A size xs (some (natSub 5242880 (size x))) @ i))
+
+def collectionLaw : (A : Type 0) -> (size : A -> Nat) ->
+  (limit : Option Nat) -> (xs : List A) ->
+  Path (Prod (List A) Flag)
+    (inspectCollection A size (startMeter limit) (collectPage A size limit xs))
+    (pair xs flagYes) :=
+  fun A size limit xs => collectionProof A size xs (startMeter limit)

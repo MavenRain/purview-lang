@@ -22,7 +22,7 @@ eight bytes. A frame is a byte length followed by exactly those bytes.
 
 The common header is `70 75 72 76 69 65 77 00 01`, one kind byte and
 the 32-byte rule-set digest. The digest covers the NUL-terminated string
-`purview/rules/1/s7-v5/transparent-all/d6/i32/u01/word64` and every
+`purview/rules/1/s8-v6/transparent-all/d6/i32/u01/word64` and every
 ID, framed ASCII signature and one-byte arity in order. Negative arities
 use the low byte and select the special forms below. This manifest uses
 IDs directly, so computing descriptor hashes has no circular dependency.
@@ -57,7 +57,7 @@ IDs directly, so computing descriptor hashes has no circular dependency.
   bodies are resolved syntax, with no reduction pass before hashing.
 
 [The wire tests](../test/db/records.c) pin the permutation, manifest,
-descriptors and exact bytes for `Nat` and `def price := 19` in all four profiles.
+descriptors and exact bytes for `Nat` and `def price := 19` in all five profiles.
 
 | Rules | Manifest | Definition hash for `def price := 19` |
 |---|---|---|
@@ -65,6 +65,7 @@ descriptors and exact bytes for `Nat` and `def price := 19` in all four profiles
 | S4, `s4-v2` | `185aaafd9baedec84c358f392ff0359c9f5d9fc9bf52403ee78f168b4e39fec0` | `2cfd1c2550522c67305b639a97f8987d492a660e144bd3a75dbc816d462c39dd` |
 | S5, `s5-v4` | `1e5f33ea8eaf2101036b9e86d419be85de67e3dad1a1a4687b741c7da84a0928` | `0229427bfa4bd51900e761c5454dc55d73e3d5bd62d30c6bc731eef196889a63` |
 | S7, `s7-v5` | `2bafe3588760b923c4c49903292ada68cb384605628a025fbac981b958c590a8` | `1f6c583fae326c6eb73a6442f802d5bc9005651ea448e36e989bdbe0b18975ee` |
+| S8, `s8-v6` | `2db125f81d1cdc3313ff135c7b89780c31598c732e1c640de565a7080a518a00` | `0230516917717d9efd7d80be8b2766a4eb98cf5c229acfa80db09717796f27b7` |
 
 S4 appends `caseInd` after `listInd`. Tag 90 has five children in
 order, the domain, motive, left branch, right branch and scrutinee.
@@ -108,6 +109,20 @@ A `none` result is data. A resource refusal fails that check.
 The [target identities](BYTE-TARGETS.md#source-and-records) include
 the same rules digest. A store receipt grants no right over a D4 state.
 
+S8 appends [`pageRun`](PAGE-TARGETS.md) at wire tag 96 with the same
+child order. Its selector has type `Fin 11`. Its 347-byte descriptor
+also identifies the rule for an unavailable parent. Parse the request
+without applying it to the current head. The descriptor hash is
+`2ee64515fe710784a5b6bb64dad8a9f630242ecfe9873a3f3c6f01d60bdb1ca0`.
+The frames for `def digest := pageRun 0 nil` have the same lengths
+as for the row call. The definition digest is
+`0d823da0513ff1b2d1444ce88876ea47aa0f92f3a0d3395dc97ebc78b4f3b313`.
+The tests reconstruct both S8 call frames, check selector domains
+and cross-profile refusals, and compare eight further edits with
+fresh checking. Stuck calls replay their comparisons too. A
+completed D7 command is a value of a finite model. It does not
+operate on the program database or change the R7 and R8 protocol.
+
 The frame version, application ID, SQLite schema 1 and `pvtrace1` stay
 fixed. The new rule digest changes the record and prelude identities
 even for a program using only older primitives. The historical table
@@ -133,6 +148,27 @@ chunks with a zero-padded right edge. Add a zero field element for
 an odd final count. Add each pair into lanes 0 and 1 and permute.
 Return lane 0 as 32 big-endian bytes. This profile is independent of
 D4 and D6 SHA-256 and Keccak-256 and of any eventual execution proof.
+
+S8 speeds up only the field fifth power in this permutation.
+The [implementation](../src/db/fr.c) uses base B = 2^29, R = B^9
+and the same modulus r. With operands a,b below 2r, each of nine
+steps adds a digit of a times b and a multiple q of r, then divides
+by B. Take q as the low digit of the sum before cancellation times
+2^28 - 1, modulo B. This factor is -1/r modulo B, so division is
+exact. The upper columns delay carries. At most 18 products below
+B^2 and one carry below 20B sum to less than 2^63 and give the
+same carry bound at the next step. The result is (ab + kr)/R with
+0 <= k < R, below 2r since 4r < R. The top digit fits and 2r fits
+in 256 bits.
+
+The conversion constant is 2^522 modulo r, obtainable by 522
+modular doublings. Multiply x by that constant, square twice and
+multiply by the original x, each time dividing by R modulo r.
+This gives xR, x^2 R, x^4 R and x^5 modulo r. Repack and subtract
+r at most once. This is a hand argument. The record tests also
+compare 66,552 inputs against the existing multiply and remainder
+code, including powers of two and nearby residues. The historical
+permutation, record and store checks still apply.
 
 [The insert path](../src/db/store.c) reads an existing key first under
 the writer lock. Reuse requires byte equality, identical kind and the

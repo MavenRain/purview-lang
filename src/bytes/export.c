@@ -18,5 +18,9 @@ unsigned run_bytes(unsigned size,unsigned op) {
   const uint8_t *input=(const uint8_t *)BYTE_AT;
   uint8_t *result=(uint8_t *)BYTE_RESULT;
   if (!input_ok(input,size)) return 0;
+#ifdef PV_PAGES
+  return packet(1,op,input,size,result);
+#else
   return byte_packet(op,input,size,result);
+#endif
 }

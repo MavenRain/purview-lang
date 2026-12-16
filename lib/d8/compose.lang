@@ -1,0 +1,64 @@
+-- The decoded successor is a specific witness for the successor in
+-- the model. This also fixes the world of a completed failure.
+def Sim : (X W E A : Type 0) -> (X -> W) -> Cmd X E A -> Cmd W E A -> Type 0 :=
+  fun X W E A decode c s =>
+    (x : X) -> (w : W) -> (z : Result E A) -> (u : X) -> Path W (decode x) w ->
+    witness (c x z u) -> witness (s w z (decode u))
+def runtimeCmd : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  Program h i A -> Cmd (Runtime h i) Failure A :=
+  fun h i A call r z out => hide (Completed h i A call r z out)
+def matchCall : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  (call : Program h i A) ->
+  Sim (Runtime h i) (World h i) Failure A (decodeWorld h i)
+    (runtimeCmd h i A call) (specification h i A call) :=
+  fun h i A call r w z out related =>
+    intoProp (Completed h i A call r z out)
+      (witness (specification h i A call w z (decodeWorld h i out)))
+      (payload (specification h i A call w z (decodeWorld h i out)))
+      (fun done => first (payload (matchCompleted h i A call r w z out related done)))
+
+def matchReturn : (X W E A : Type 0) -> (decode : X -> W) ->
+  (xs : IsSet X) -> (ws : IsSet W) -> (rs : IsSet (Result E A)) -> (a : A) ->
+  Sim X W E A decode (returnCmd X E A xs rs a) (returnCmd W E A ws rs a) :=
+  fun X W E A decode xs ws rs a x w z u related done =>
+    pair (first done)
+      (chain W (decode u) (decode x) w (fun j => decode (second done @ j)) related)
+
+-- Elimination of the hidden intermediate is into a proposition. The
+-- error branch carries the decoded final world without calling g.
+def matchBind : (X W E A B : Type 0) -> (decode : X -> W) ->
+  (c : Cmd X E A) -> (f : A -> Cmd X E B) -> (s : Cmd W E A) -> (g : A -> Cmd W E B) ->
+  Sim X W E A decode c s -> ((a : A) -> Sim X W E B decode (f a) (g a)) ->
+  Sim X W E B decode (bindCmd X E A B c f) (bindCmd W E A B s g) :=
+  fun X W E A B decode c f s g one next x w z u related =>
+    bySteps X E A B c f x u z
+      (witness (bindCmd W E A B s g w z (decode u)))
+      (payload (bindCmd W E A B s g w z (decode u)))
+      (fun step => either
+        (fun ok => consecutive W E A B s g w (decode (witness (payload ok))) (decode u)
+          (witness ok) z
+          (pair (one x w (inl (witness ok)) (witness (payload ok)) related (first (payload (payload ok))))
+            (next (witness ok) (witness (payload ok)) (decode (witness (payload ok))) z u
+              refl (second (payload (payload ok))))))
+        (fun err => inc (StepWitness W E A B s g w z (decode u))
+          (inr (pack (witness err)
+            (pair (one x w (inr (witness err)) u related (first (payload err)))
+                  (second (payload err)))))) step)
+
+def matchUpdate : (X W E P R : Type 0) -> (decode : X -> W) ->
+  (xs : IsSet X) -> (ws : IsSet W) -> (rs : IsSet (Result E R)) ->
+  (start : Cmd X E P) -> (read : P -> Cmd X E R) -> (commit : P -> Cmd X E Unit) ->
+  (make : Cmd W E P) -> (observe : P -> Cmd W E R) -> (finish : P -> Cmd W E Unit) ->
+  Sim X W E P decode start make ->
+  ((p : P) -> Sim X W E R decode (read p) (observe p)) ->
+  ((p : P) -> Sim X W E Unit decode (commit p) (finish p)) ->
+  Sim X W E R decode (updateCmd X E P R xs rs start read commit)
+    (updateCmd W E P R ws rs make observe finish) :=
+  fun X W E P R decode xs ws rs start read commit make observe finish one two three =>
+    matchBind X W E P R decode start (afterPropose X E P R xs rs read commit)
+      make (afterPropose W E P R ws rs observe finish) one
+      (fun p => matchBind X W E R R decode (read p) (afterRead X E R xs rs (commit p))
+        (observe p) (afterRead W E R ws rs (finish p)) (two p)
+        (fun r => matchBind X W E Unit R decode (commit p) (fun a => returnCmd X E R xs rs r)
+          (finish p) (fun a => returnCmd W E R ws rs r) (three p)
+          (fun a => matchReturn X W E R decode xs ws rs r)))

@@ -1,0 +1,48 @@
+-- Exactly the covered, unchanged cells must still agree.
+def Stable : (J : Type 0) -> (F : J -> Type 0) ->
+  (J -> Flag) -> Cells J F -> Cells J F -> Cells J F -> Type 0 :=
+  fun J F r b t d => (k : J) -> Yes (r k) -> Path (Cell (F k)) (b k) (t k) ->
+    Path (Cell (F k)) (d k) (t k)
+
+def restoreAt : (A : Type 0) -> (b t d : Cell A) -> (f : Flag) ->
+  (Yes f -> Path (Cell A) b t) ->
+  (Path (Cell A) b t -> Path (Cell A) d t) ->
+  Path (Cell A) (act A (effective A f t) d) t :=
+  fun A b t d f => caseInd Flag (fun g =>
+    (Yes g -> Path (Cell A) b t) ->
+    (Path (Cell A) b t -> Path (Cell A) d t) ->
+    Path (Cell A) (act A (effective A g t) d) t)
+    (fun reflect stable => stable (reflect refl)) (fun reflect stable => refl) f
+
+def stableAt : (A : Type 0) -> (eq : Equality (Cell A)) ->
+  (r : Flag) -> (b t d : Cell A) ->
+  (Yes r -> Path (Cell A) b t -> Path (Cell A) d t) ->
+  Path (Cell A)
+    (act A (effective A (witness eq b (flagIf r t b)) (flagIf r t b)) d)
+    (flagIf r t d) :=
+  fun A eq r b t d => caseInd Flag (fun f =>
+    (Yes f -> Path (Cell A) b t -> Path (Cell A) d t) ->
+    Path (Cell A) (act A (effective A (witness eq b (flagIf f t b)) (flagIf f t b)) d)
+      (flagIf f t d))
+    (fun stable => restoreAt A b t d (witness eq b t) (second (payload eq) b t) (stable refl))
+    (fun stable (i : I) => second (inheritCell A eq b b d refl @ i)) r
+
+def stableSuffices : (J : Type 0) -> (F : J -> Type 0) ->
+  (eq : Decisions J F) -> (r : J -> Flag) -> (b t d : Cells J F) ->
+  Stable J F r b t d ->
+  Path (Cells J F) (rebase J F eq b (cut J F r b t) d) (cut J F r d t) :=
+  fun J F eq r b t d stable (i : I) k =>
+    stableAt (F k) (eq k) (r k) (b k) (t k) (d k) (stable k) @ i
+
+def stableNecessary : (J : Type 0) -> (F : J -> Type 0) ->
+  (eq : Decisions J F) -> (r : J -> Flag) -> (b t d : Cells J F) ->
+  Agree J F r (rebase J F eq b (cut J F r b t) d) t ->
+  Stable J F r b t d :=
+  fun J F eq r b t d agree k here same =>
+    chain (Cell (F k)) (d k) (rebase J F eq b (cut J F r b t) d k) (t k)
+      (backwards (Cell (F k)) (rebase J F eq b (cut J F r b t) d k) (d k)
+        (fun i => second (unchanged J F eq b (cut J F r b t) d k
+          (chain (Cell (F k)) (b k) (t k) (cut J F r b t k) same
+            (backwards (Cell (F k)) (cut J F r b t k) (t k)
+              (insideCut J F r b t k here))) @ i)))
+      (agree k here)

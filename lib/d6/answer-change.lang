@@ -1,0 +1,48 @@
+def changeAnswer : Scheme -> (h : Mode) -> Equality (Prod (Root h) Endpoints) ->
+  Root h -> Request -> Changes h -> State_h h ->
+  Decision (PageReply h (Patch_h h)) :=
+  fun s h eq d q w c => answerWith Unit (PageReply h (Patch_h h))
+    (fun x => pair (coverage h q w) (pair (editsOf h w) (proposed h w c)))
+    (verifyChange s h eq d q w c)
+
+-- The success branch actually emits unit. Recover that fact from the
+-- final comparison instead of assuming that every open term reduces.
+def checkedMarker : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) Endpoints)) ->
+  (d : Root h) -> (q : Request) -> (w : Changes h) -> (c : State_h h) -> (x : Unit) ->
+  Path (Decision Unit) (verifyChange s h eq d q w c) (inl x) ->
+  Path Unit x unit :=
+  fun s h eq d q w c x ok =>
+    (fun (result : Sigma (valid : Yes (validChange (witness s) h q w))
+      (Path (Decision Unit) (afterStructure s h eq d q w c (contextOf (witness s) h d q w valid))
+        (inl x))) => backwards Unit unit x
+          (fun i => second (screenLaw Unit
+            (witness eq (sealFor s h q w (witness (builtFrom h w c))) (expectedSeal h d w))
+            unit x (payload result) @ i)))
+    (admitted (Context (witness s) h d q w) Unit (validChange (witness s) h q w)
+      (contextOf (witness s) h d q w) (afterStructure s h eq d q w c) x ok)
+
+def changeAnswerLaw : ByteReflect -> (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) Endpoints)) ->
+  (t : Complete h) -> (d : Root h) -> (q : Request) -> (w : Changes h) ->
+  (c : State_h h) -> (out : PageReply h (Patch_h h)) ->
+  Path (Root h) (commitment s h (witness t)) d ->
+  BindingFor s h (rebuilt h q w (proposed h w c)) (witness t) ->
+  Path (Decision (PageReply h (Patch_h h))) (changeAnswer s h eq d q w c) (inl out) ->
+  Path (Prod (Decision Unit) (PageReply h (Patch_h h)))
+    (pair (verifyChange s h eq d q w c) out)
+    (pair (inl unit) (pair (coverage h q w)
+      (pair (editsOf h w) (cut (K_h h) (V_h h) (coveredKey h q w) c (witness t))))) :=
+  fun reflect s h eq t d q w c out trusted binding =>
+    answerPath Unit (PageReply h (Patch_h h))
+      (fun x => pair (coverage h q w) (pair (editsOf h w) (proposed h w c)))
+      (verifyChange s h eq d q w c) out unit
+      (pair (coverage h q w)
+        (pair (editsOf h w) (cut (K_h h) (V_h h) (coveredKey h q w) c (witness t))))
+      (fun x ok (i : I) => pair (checkedMarker s h eq d q w c x ok @ i)
+        (pair (coverage h q w)
+          (pair (editsOf h w)
+            (installedChange h q w c (witness t)
+              (soundChange reflect s h eq t d q w c trusted binding
+                (chain (Decision Unit) (verifyChange s h eq d q w c) (inl x) (inl unit) ok
+                  (fun j => inl (checkedMarker s h eq d q w c x ok @ j)))) @ i))))

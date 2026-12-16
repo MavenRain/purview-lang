@@ -1,0 +1,3 @@
+def notConstant : (x : List (Fin 256)) ->
+  Path (Option (List (Fin 256))) (pageRun 1 x) (pageRun 2 x) :=
+  fun x => refl

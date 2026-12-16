@@ -144,8 +144,9 @@ static void show_byte(const ByteIR *ir,const char *format,Budget b,size_t size) 
   hash_hex(ir->entry.rules,rules);
   hash_hex(ir->entry.type,type);
   printf("%s entry=%s hash=%s type=%s rules=%s\n",format,ir->entry.name,def,type,rules);
-  printf("instructions=1 byteRun=%u input=be64+bytes output=00+(00|01+be64+bytes) "
-         "input_max=%u output_max=%u artifact_bytes=%zu\n",ir->op,BYTE_IN,BYTE_OUT,size);
+  printf("instructions=1 %s=%u input=be64+bytes output=00+(00|01+be64+bytes) "
+         "input_max=%u output_max=%u artifact_bytes=%zu\n",
+         ir->pages?"pageRun":"byteRun",ir->op,BYTE_IN,BYTE_OUT,size);
   printf("steps=%llu frames=%llu stack=%llu bytes=%llu\n",
          (unsigned long long)b.steps,(unsigned long long)b.frames,
          (unsigned long long)b.stack,(unsigned long long)b.bytes);
@@ -156,7 +157,7 @@ int byte_profile(Kernel *k,size_t slot,const char *cmd,int argc,char **argv) {
   ByteIR *ir=checked_bytes(k,slot);
   if (cert) {
     if (argc) refuse(k,"REFUSE_ARGS","certify expects one entry name");
-    show_byte(ir,"bytes-v1",ir->cost,0);
+    show_byte(ir,ir->pages?"pages-v1":"bytes-v1",ir->cost,0);
     return 0;
   }
   if (argc!=1) refuse(k,"REFUSE_ARGS","expected one byte string for evaluation");
@@ -187,14 +188,15 @@ static int byte_target(Kernel *k,size_t slot,const char *cmd,int argc,char **arg
     if (argc) return save(k,argv[1],data,n);
     if (!strcmp(cmd,"build")) print_hex(data,n);
     else {
-      show_byte(ir,wasm?"wasm-bytes-v1":"pvir-v2",cost,n);
+      show_byte(ir,ir->pages?(wasm?"wasm-pages-v1":"pvir-v3"):
+                             (wasm?"wasm-bytes-v1":"pvir-v2"),cost,n);
       if (wasm) printf("run(i32)->i32 memory=1:1 input_at=%u output_at=%u reject=0\n",
                        BYTE_AT,BYTE_RESULT);
     }
     return 0;
   }
   size_t n;
-  if (load_file(k,argv[0],data,wasm?BYTE_MODULE:IR_MAX_BYTES,&n)) return 2;
+  if (load_file(k,argv[0],data,wasm?module_bound(ir):IR_MAX_BYTES,&n)) return 2;
   if (wasm) e=byte_validate(ir,data,n,space,cap,&cost);
   else {
     ByteIR *decoded=allocate(k,sizeof *decoded);

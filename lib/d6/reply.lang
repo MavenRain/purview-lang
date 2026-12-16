@@ -1,0 +1,27 @@
+-- A verified reply reports the inclusive interval, the observed rows
+-- or point patch, and the proposed local state. It has no cursor field.
+def PageReply : Mode -> Type 0 -> Type 0 :=
+  fun h A => Prod Interval (Prod A (State_h h))
+def answerWith : (A B : Type 0) -> (A -> B) -> Decision A -> Decision B :=
+  fun A B f z => either (fun x => inl (f x)) (fun err => inr err) z
+
+-- Recover the underlying acceptance and the expected reply together.
+def answerPath : (A B : Type 0) -> (f : A -> B) -> (z : Decision A) ->
+  (out : B) -> (v : A) -> (target : B) ->
+  ((x : A) -> Path (Decision A) z (inl x) ->
+    Path (Prod A B) (pair x (f x)) (pair v target)) ->
+  Path (Decision B) (answerWith A B f z) (inl out) ->
+  Path (Prod (Decision A) B) (pair z out) (pair (inl v) target) :=
+  fun A B f z out v target => caseInd (Decision A)
+    (fun d => ((x : A) -> Path (Decision A) d (inl x) ->
+      Path (Prod A B) (pair x (f x)) (pair v target)) ->
+      Path (Decision B) (answerWith A B f d) (inl out) ->
+      Path (Prod (Decision A) B) (pair d out) (pair (inl v) target))
+    (fun x proof ok => chain (Prod (Decision A) B)
+      (pair (inl x) out) (pair (inl x) (f x)) (pair (inl v) target)
+      (fun i => pair (inl x)
+        (second (receipt B out (backwards (Decision B) (inl (f x)) (inl out) ok @ i))))
+      (fun i => pair (inl (first (proof x refl @ i))) (second (proof x refl @ i))))
+    (fun err proof ok => impossible
+      (Path (Prod (Decision A) B) (pair (inr err) out) (pair (inl v) target))
+      (fun i => first (receipt B out (ok @ i)))) z

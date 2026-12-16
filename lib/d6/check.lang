@@ -1,0 +1,47 @@
+-- The frame law only uses pointwise agreement. No source map or
+-- minimality hypothesis appears here.
+def checkedAt : (A : Type 0) -> (f : Flag) -> (e : Edit A) -> (c t : Cell A) ->
+  (Yes f -> Path (Cell A) (act A (flagIf f e (keep A)) c) t) ->
+  Path (Cell A) (act A (flagIf f e (keep A)) c) (flagIf f t c) :=
+  fun A f e c t => caseInd Flag (fun g =>
+    (Yes g -> Path (Cell A) (act A (flagIf g e (keep A)) c) t) ->
+    Path (Cell A) (act A (flagIf g e (keep A)) c) (flagIf g t c))
+    (fun h => h refl) (fun h => refl) f
+def checkedPage : (J : Type 0) -> (F : J -> Type 0) -> (r : J -> Flag) ->
+  (p : Writes J F) -> (c t : Cells J F) ->
+  Agree J F r (overlay J F (mask J F r p) c) t ->
+  Path (Cells J F) (overlay J F (mask J F r p) c) (cut J F r c t) :=
+  fun J F r p c t agree (i : I) k =>
+    checkedAt (F k) (r k) (p k) (c k) (t k) (agree k) @ i
+
+-- Binding only for this pair, at this commitment function.
+def Binds : (J : Type 0) -> (F : J -> Type 0) -> (Cmt : Type 0) ->
+  (Cells J F -> Cmt) -> Cells J F -> Cells J F -> Type 0 :=
+  fun J F Cmt root u t => Path Cmt (root u) (root t) -> Path (Cells J F) u t
+def authenticate : (J : Type 0) -> (F : J -> Type 0) -> (Cmt : Type 0) ->
+  (root : Cells J F -> Cmt) -> (u t : Cells J F) -> (computed : Cmt) ->
+  Binds J F Cmt root u t -> Path Cmt computed (root u) -> Path Cmt computed (root t) ->
+  Path (Cells J F) u t :=
+  fun J F Cmt root u t computed binds rebuild accepted =>
+    binds (chain Cmt (root u) computed (root t)
+      (backwards Cmt computed (root u) rebuild) accepted)
+
+def forkAgreement : (J : Type 0) -> (F : J -> Type 0) -> (r : J -> Flag) ->
+  (x t : Cells J F) -> Path (Cells J F) (cut J F r t x) t -> Agree J F r x t :=
+  fun J F r x t auth k here =>
+    chain (Cell (F k)) (x k) (cut J F r t x k) (t k)
+      (backwards (Cell (F k)) (cut J F r t x k) (x k) (insideCut J F r t x k here))
+      (fun i => (auth @ i) k)
+
+def verifiedCut : (J : Type 0) -> (F : J -> Type 0) ->
+  (r : J -> Flag) -> (p : Writes J F) -> (c t : Cells J F) ->
+  (Cmt : Type 0) -> (root : Cells J F -> Cmt) -> (computed : Cmt) ->
+  Binds J F Cmt root (cut J F r t (overlay J F (mask J F r p) c)) t ->
+  Path Cmt computed (root (cut J F r t (overlay J F (mask J F r p) c))) ->
+  Path Cmt computed (root t) ->
+  Path (Cells J F) (overlay J F (mask J F r p) c) (cut J F r c t) :=
+  fun J F r p c t Cmt root computed binds rebuild accepted =>
+    checkedPage J F r p c t
+      (forkAgreement J F r (overlay J F (mask J F r p) c) t
+        (authenticate J F Cmt root (cut J F r t (overlay J F (mask J F r p) c)) t
+          computed binds rebuild accepted))

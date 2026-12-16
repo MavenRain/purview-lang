@@ -329,6 +329,14 @@ and the existing conversion rules. No rule reflects a digest equality
 into a view path or a directed edge into equality. Source checking
 fuel and arena limits are separate from [R1](BYTE-TARGETS.md).
 
+S8 adds `pageRun : Fin 11 -> List (Fin 256) -> Option (List (Fin 256))`
+at a distinct head. The same argument order, stuck cases, input
+and output limits, substitution argument and refusal rules apply.
+The selector domain is smaller, so a `byteRun` selector cannot be
+substituted freely. See [checking and artifact identity](PAGE-TARGETS.md#checking-and-artifact-identity)
+for the fuel charge and profile. The finite laws use ordinary paths
+with premises. There is no elimination from a command step to a path.
+
 ## Comparing named applications
 
 Unfolding a shared family on both sides can duplicate a large

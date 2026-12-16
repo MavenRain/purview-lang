@@ -1,0 +1,38 @@
+verified|0|=ok|build/langc check build/s8/verified.lang
+changes|0|=ok|build/langc check build/s8/changes.lang
+boundaries|0|=ok|build/langc check build/s8/boundaries.lang
+collection|0|=ok|build/langc check build/s8/collection.lang
+greedy|0|kernel=s8-v6 transparent=all name=collectionLaw|build/langc evidence build/s8/collection.lang collectionLaw
+cursor|0|kernel=s8-v6 transparent=all name=continuationLaw|build/langc evidence build/s8/collection.lang continuationLaw
+no-cursor|1|TYPE_REFL|build/langc check build/s8/no-cursor.lang
+stability|0|=ok|build/langc check build/s8/stability.lang
+commands|0|=ok|build/langc check build/s8/commands.lang
+children|0|=ok|build/langc check build/s8/children.lang
+correspondence|0|=ok|build/langc check build/s8/correspondence.lang
+install|0|kernel=s8-v6 transparent=all name=installRangeChecked|build/langc evidence build/s8/verified.lang installRangeChecked
+verify-change|0|kernel=s8-v6 transparent=all name=soundChange|build/langc evidence build/s8/changes.lang soundChange
+consistent|0|kernel=s8-v6 transparent=all name=boundaryDecisions|build/langc evidence build/s8/boundaries.lang boundaryDecisions
+logical|0|kernel=s8-v6 transparent=all name=accountTerminal|build/langc evidence build/s8/boundaries.lang accountTerminal
+no-decoder|1|TYPE_MISMATCH|build/langc check build/s8/no-decoder.lang
+change-maps|0|kernel=s8-v6 transparent=all name=changeInstallation|build/langc evidence build/s8/changes.lang changeInstallation
+range-reply|0|kernel=s8-v6 transparent=all name=rangeAnswerLaw|build/langc evidence build/s8/verified.lang rangeAnswerLaw
+change-reply|0|kernel=s8-v6 transparent=all name=changeAnswerLaw|build/langc evidence build/s8/changes.lang changeAnswerLaw
+survivor|0|kernel=s8-v6 transparent=all name=retainedChild|build/langc evidence build/s8/commands.lang retainedChild
+commit|0|kernel=s8-v6 transparent=all name=staleAfterUndo|build/langc evidence build/s8/commands.lang staleAfterUndo
+restart|0|kernel=s8-v6 transparent=all name=restartLaw|build/langc evidence build/s8/commands.lang restartLaw
+restart-fault|0|kernel=s8-v6 transparent=all name=restartFailed|build/langc evidence build/s8/commands.lang restartFailed
+transitions|0|kernel=s8-v6 transparent=all name=matchCompleted|build/langc evidence build/s8/children.lang matchCompleted
+update|0|kernel=s8-v6 transparent=all name=matchUpdate|build/langc evidence build/s8/children.lang matchUpdate
+observe|0|kernel=s8-v6 transparent=all name=observeLaw|build/langc evidence build/s8/correspondence.lang observeLaw
+no-structure|1|TYPE_REFL|build/langc check build/s8/no-structure.lang
+no-swap|1|TYPE_MISMATCH|build/langc check build/s8/no-swap.lang
+no-repin|1|TYPE_MISMATCH|build/langc check build/s8/no-repin.lang
+no-root-identity|1|TYPE_REFL|build/langc check build/s8/no-root-identity.lang
+no-owner|1|TYPE_MISMATCH|build/langc check build/s8/no-owner.lang
+no-revision|1|TYPE_MISMATCH|build/langc check build/s8/no-revision.lang
+no-right|1|TYPE_MISMATCH|build/langc check build/s8/no-right.lang
+no-mode|1|TYPE_MISMATCH|build/langc check build/s8/no-mode.lang
+no-public|1|TYPE_MISMATCH|build/langc check build/s8/no-public.lang
+no-stable|1|TYPE_REFL|build/langc check build/s8/no-stable.lang
+no-completion|1|TYPE_REFL|build/langc check build/s8/no-completion.lang
+no-collapse|1|TYPE_REFL|build/langc check build/s8/no-collapse.lang

@@ -22,6 +22,16 @@ is a local admission check. It supplies no proof to a remote party.
 Keep data commitments, program identity and the proof transcript
 in separate domains.
 
+[S8](PAGE-TARGETS.md) adds a second byte instruction. Include the
+trusted mode, commitment, full request, supplied witness and resulting
+coverage in the relation for a page check. Constrain validation,
+reconstruction, each fork and the returned result, including errors.
+For a trace bind the initial world, each completed call, its result
+and successor. Distinguish refusal before entry from a completed
+error. The [finite correspondence](COMMANDS.md) covers a model of
+these calls. Relating it to the machine and proving execution with
+quantum soundness and privacy remain open.
+
 ## Statement and relation
 
 Fix canonical, versioned encodings and a verification profile. Bind the

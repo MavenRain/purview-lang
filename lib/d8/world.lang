@@ -1,0 +1,83 @@
+-- The head can be a delayed batch. The other fields are materialized
+-- and shared with the model, including the index, archive, pending
+-- rights, read handles, completed image and worker status.
+def Runtime : (h : Mode) -> (i : Instance h) -> Type 0 :=
+  fun h i => Prod (Prod (Revision h i) (Batch_h h))
+    (Prod (History h i) (Prod (Registry h i) (Persistence h)))
+def decodeWorld : (h : Mode) -> (i : Instance h) -> Runtime h i -> World h i :=
+  fun h i r => pair (pair (first (first (first r)))
+    (child h (second (first (first r))) (second (first r)))) (second r)
+def RepWorld : (h : Mode) -> (i : Instance h) -> Runtime h i -> World h i -> Type 0 :=
+  fun h i r w => Path (World h i) (decodeWorld h i r) w
+def saveWorld : (h : Mode) -> (i : Instance h) -> World h i -> Runtime h i :=
+  fun h i w => pair (pair (first w) nil) (second w)
+def Reply : (h : Mode) -> Instance h -> Type 0 -> Type 0 :=
+  fun h i A => Option (Prod (Result Failure A) (Runtime h i))
+def writeReply : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  OutcomeAt h i A -> Reply h i A :=
+  fun h i A z => option none (fun result =>
+    some (pair (first result) (saveWorld h i (second result)))) z
+def readReply : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  Reply h i A -> OutcomeAt h i A :=
+  fun h i A z => option none (fun result =>
+    some (pair (first result) (decodeWorld h i (second result)))) z
+def recorded : (h : Mode) -> (i : Instance h) -> (A : Type 0) -> (z : OutcomeAt h i A) ->
+  Path (OutcomeAt h i A) z (readReply h i A (writeReply h i A z)) :=
+  fun h i A z => caseInd (OutcomeAt h i A) (fun value =>
+    Path (OutcomeAt h i A) value (readReply h i A (writeReply h i A value)))
+    refl (fun step => refl) z
+
+-- A call takes the construction algorithm as a parameter. Actions
+-- without a child ignore it. All choices are fixed for this one call.
+def Program : (h : Mode) -> (i : Instance h) -> Type 0 -> Type 0 :=
+  fun h i A => Build h -> Action h i A
+def byPatch : (h : Mode) -> Build h :=
+  fun h m xs => apply_h h (norm_h h xs) m
+def implementations : (h : Mode) -> Path (Build h) (child h) (byPatch h) :=
+  fun h (j : I) m xs => childPatch h m xs @ j
+def runCall : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  Program h i A -> Runtime h i -> Reply h i A :=
+  fun h i A call r => writeReply h i A (call (child h) (decodeWorld h i r))
+def Completed : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  Program h i A -> Runtime h i -> Result Failure A -> Runtime h i -> Type 0 :=
+  fun h i A call r z out => Path (Reply h i A) (runCall h i A call r) (some (pair z out))
+def specification : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  Program h i A -> Cmd (World h i) Failure A :=
+  fun h i A call => asCmd h i A (call (byPatch h))
+
+def decodeCompletion : (h : Mode) -> (i : Instance h) -> (A : Type 0) ->
+  (call : Program h i A) -> (r : Runtime h i) -> (z : Result Failure A) -> (out : Runtime h i) ->
+  Completed h i A call r z out -> Path (OutcomeAt h i A)
+    (call (child h) (decodeWorld h i r)) (some (pair z (decodeWorld h i out))) :=
+  fun h i A call r z out done =>
+    chain (OutcomeAt h i A) (call (child h) (decodeWorld h i r))
+      (readReply h i A (runCall h i A call r)) (some (pair z (decodeWorld h i out)))
+      (recorded h i A (call (child h) (decodeWorld h i r)))
+      (fun j => readReply h i A (done @ j))
+
+def matchCompleted : (h : Mode) -> (i : Instance h) -> (A : Type 0) -> (call : Program h i A) ->
+  (r : Runtime h i) -> (w : World h i) -> (z : Result Failure A) -> (out : Runtime h i) ->
+  RepWorld h i r w -> Completed h i A call r z out ->
+  Sigma (v : World h i) (Prod (witness (specification h i A call w z v)) (RepWorld h i out v)) :=
+  fun h i A call r w z out related done =>
+    pack (decodeWorld h i out)
+      (pair (inc (Path (OutcomeAt h i A) (call (byPatch h) w)
+          (some (pair z (decodeWorld h i out))))
+        (chain (OutcomeAt h i A) (call (byPatch h) w) (call (child h) (decodeWorld h i r))
+          (some (pair z (decodeWorld h i out)))
+          (backwards (OutcomeAt h i A) (call (child h) (decodeWorld h i r)) (call (byPatch h) w)
+            (fun j => call (implementations h @ j) (related @ j)))
+          (decodeCompletion h i A call r z out done))) refl)
+
+def newCall : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  PropId h i -> Option (PropId h i) -> Batch_h h -> Program h i (PropId h i) :=
+  fun h i eq fresh source xs build => propose h i build eq fresh source xs
+def allocationStep : (h : Mode) -> (i : Instance h) ->
+  (eq : Equality (PropId h i)) -> (fresh : PropId h i) ->
+  (source : Option (PropId h i)) -> (xs : Batch_h h) ->
+  (r : Runtime h i) -> (w : World h i) -> (z : Result Failure (PropId h i)) -> (out : Runtime h i) ->
+  RepWorld h i r w -> Completed h i (PropId h i) (newCall h i eq fresh source xs) r z out ->
+  Sigma (v : World h i) (Prod
+    (witness (asCmd h i (PropId h i) (propose h i (byPatch h) eq fresh source xs) w z v))
+    (RepWorld h i out v)) :=
+  fun h i eq fresh source xs => matchCompleted h i (PropId h i) (newCall h i eq fresh source xs)

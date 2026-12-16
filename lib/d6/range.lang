@@ -1,0 +1,51 @@
+def Listed : Mode -> Type 0 :=
+  fun h => Prod (Complete h) (Prod (Option Bytes) (Prod (Rows Bytes) Endpoints))
+def sliceAt : Scheme -> (h : Mode) -> State_h h -> Interval -> Rows Bytes :=
+  fun s h m part =>
+    filterRows Bytes (interval (first part) (second part)) (publicRows s h m)
+def RangeClaim : Scheme -> (h : Mode) -> State_h h -> Interval -> Interval -> Rows Bytes -> Type 0 :=
+  fun s h t req r xs => Prod (PrefixOf req r) (Path (Rows Bytes) (sliceAt s h t r) xs)
+def validList : Scheme -> (h : Mode) -> Equality Endpoints -> Request -> Listed h -> Flag :=
+  fun s h edges q w =>
+    flagIf (rangeAllowed (first q) (first (second (second w))))
+    (flagIf (anchored (second (first q)) (first (second w))
+      (lastKeyOf (Entry Bytes) (fun e => witness (first e)) (first (second (second w)))))
+    (flagIf (ordered Bytes (first (second (second w))))
+    (flagIf (allowed (Entry Bytes) (first (second (second w))) (second q))
+      (witness edges
+        (endpoints s h (witness (first w)) (partOf (first q) (first (second w))))
+        (second (second (second w)))) flagNo) flagNo) flagNo) flagNo
+def verifyRange : Scheme -> (h : Mode) -> Equality (Prod (Root h) (Rows Bytes)) ->
+  Equality Endpoints -> Root h -> Request -> Listed h -> Decision (Rows Bytes) :=
+  fun s h eq edges d q w => review (Root h) (Rows Bytes) eq
+    (acceptsPrefix (first q) (first (second w)) (validList s h edges q w))
+    d (commitment s h (witness (first w)))
+    (sliceAt s h (witness (first w)) (partOf (first q) (first (second w))))
+    (first (second (second w)))
+def interpretRange : (s : Scheme) -> (h : Mode) ->
+  (t u : State_h h) -> (d : Root h) -> (req : Interval) -> (hi : Option Bytes) ->
+  (more : Flag) -> (xs : Rows Bytes) ->
+  Path (Root h) (commitment s h t) d -> BindingFor s h u t ->
+  Prod (Yes (acceptsPrefix req hi more))
+    (Path (Prod (Root h) (Rows Bytes))
+      (pair (commitment s h u) (sliceAt s h u (partOf req hi))) (pair d xs)) ->
+  RangeClaim s h t req (partOf req hi) xs :=
+  fun s h t u d req hi more xs trusted binding facts =>
+    pair (acceptedPrefix req hi more (first facts))
+      (interpretation s h u t d (Rows Bytes) (fun m => sliceAt s h m (partOf req hi))
+        xs trusted binding (second facts))
+def soundRange : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) (Rows Bytes))) -> (edges : Equality Endpoints) ->
+  (t : Complete h) -> (d : Root h) -> (q : Request) -> (w : Listed h) -> (xs : Rows Bytes) ->
+  Path (Root h) (commitment s h (witness t)) d ->
+  BindingFor s h (witness (first w)) (witness t) ->
+  Path (Decision (Rows Bytes)) (verifyRange s h eq edges d q w) (inl xs) ->
+  RangeClaim s h (witness t) (first q) (partOf (first q) (first (second w))) xs :=
+  fun s h eq edges t d q w xs trusted binding accepted =>
+    interpretRange s h (witness t) (witness (first w)) d (first q) (first (second w))
+      (validList s h edges q w) xs trusted binding
+      (reviewLaw (Root h) (Rows Bytes) eq
+        (acceptsPrefix (first q) (first (second w)) (validList s h edges q w))
+        d (commitment s h (witness (first w)))
+        (sliceAt s h (witness (first w)) (partOf (first q) (first (second w))))
+        (first (second (second w))) xs accepted)

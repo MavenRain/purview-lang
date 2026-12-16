@@ -1,0 +1,12 @@
+add|0|generation=1|build/langc --db $DB --tx first add test/db/s8/end.lang --proof endFirst
+ref|0|generate hash=|build/langc --db $DB query references endFirst
+caller|0|endFirst hash=|build/langc --db $DB query callers request
+evidence|0|rule=TYPE_REFL|build/langc --db $DB query evidence endFirst
+wrong-call|1|TYPE_REFL|build/langc --db $DB --tx call update test/db/s8/wrong-call.lang
+missing-call|1|DB_UNKNOWN|build/langc --db $DB query transaction call
+wrong-mode|1|TYPE_REFL|build/langc --db $DB --tx mode update test/db/s8/wrong-request.lang
+missing-mode|1|DB_UNKNOWN|build/langc --db $DB query transaction mode
+unchanged|0|generation=1|build/langc --db $DB query details endFirst
+sound|0|ordinary=1 dependent=0 rebindings=1|build/langc --db $DB --tx sound update test/db/s8/same.lang
+receipt|0|generation=2|build/langc --db $DB query transaction sound
+verify|0|generation=2|build/langc --db $DB verify

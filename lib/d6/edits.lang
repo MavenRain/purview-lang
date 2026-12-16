@@ -1,0 +1,37 @@
+-- Point edits have only put and single-key delete. Each payload has
+-- already been interpreted at that key. In particular it contains no
+-- derived storage root.
+def PointEdit : Mode -> Type 0 :=
+  fun h => Sigma (k : K_h h) (Cell (V_h h k))
+def pointPatch : (h : Mode) -> List (PointEdit h) -> Patch_h h :=
+  fun h xs => listInd (PointEdit h) (fun ys => Patch_h h) (epsilon_h h)
+    (fun e tail ih => then_h h (place_h h (witness e) (some (payload e))) ih) xs
+def allInside : (h : Mode) -> (K_h h -> Flag) -> List (PointEdit h) -> Flag :=
+  fun h r xs => listInd (PointEdit h) (fun ys => Flag) flagYes
+    (fun e tail ih => flagIf (r (witness e)) ih flagNo) xs
+def avoid : (A : Type 0) -> (x : Cell A) -> (test : Flag) ->
+  (Yes test -> Yes flagNo) -> Path (Cell A) (gate A test x) none :=
+  fun A x test => caseInd Flag (fun b =>
+    (Yes b -> Yes flagNo) -> Path (Cell A) (gate A b x) none)
+    (fun contradiction => impossible (Path (Cell A) x none) (contradiction refl))
+    (fun n => refl) test
+def insidePoint : ByteReflect -> (h : Mode) -> (r : K_h h -> Flag) ->
+  (e : PointEdit h) -> Yes (r (witness e)) ->
+  InRange (K_h h) (V_h h) r (place_h h (witness e) (some (payload e))) :=
+  fun reflect h r e good k away =>
+    avoid (Cell (V_h h k)) (copy_h h (witness e) (some (payload e)) k)
+      (eq_h h (witness e) k)
+      (fun eq => chain Flag flagNo (r k) flagYes (backwards Flag (r k) flagNo away)
+        (chain Flag (r k) (r (witness e)) flagYes
+          (fun i => r (backwards (K_h h) (witness e) k
+            (reflectKey_h reflect h (witness e) k eq) @ i)) good))
+def listedInRange : ByteReflect -> (h : Mode) -> (r : K_h h -> Flag) ->
+  (ops : List (PointEdit h)) -> Yes (allInside h r ops) ->
+  InRange (K_h h) (V_h h) r (pointPatch h ops) :=
+  fun reflect h r ops => listInd (PointEdit h)
+    (fun xs => Yes (allInside h r xs) -> InRange (K_h h) (V_h h) r (pointPatch h xs))
+    (fun valid k away => refl)
+    (fun e tail ih valid k away (i : I) => later (V_h h k)
+      (insidePoint reflect h r e
+        (first (bothYes (r (witness e)) (allInside h r tail) valid)) k away @ i)
+      (ih (second (bothYes (r (witness e)) (allInside h r tail) valid)) k away @ i)) ops

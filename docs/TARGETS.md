@@ -3,8 +3,9 @@
 S6 implements the common first-order IR and its first target, WebAssembly.
 The compiler and checked launcher are part of the TinyCC host. The S1 kit
 has a different language, writer and runner. It cannot certify this profile.
-For S7's list of bytes, different budget and different module layout,
-see [byte entries](BYTE-TARGETS.md). Both profiles use the same current
+For byte lists, separate budgets and module layouts, see [row
+entries](BYTE-TARGETS.md) and [page entries](PAGE-TARGETS.md).
+All three profiles use the same current
 rules identity. Regenerate files produced with earlier rules.
 
 ## Run an entry
@@ -99,14 +100,15 @@ See [cells and histories](CELLS.md) for the general results.
 trace, before the separate profile demands. Follow the durable proof
 links back to earlier slots, including type inputs and support. Hash
 the needed types and definitions in forward order with the existing
-[s7-v5 encoder](../src/db/record.c). Every reference in a record
+[s8-v6 encoder](../src/db/record.c). Every reference in a record
 therefore uses its checked dependency hash. Unrelated slots and local
 binder names need no new identities. Changing a written type can
 invalidate an artifact even if it would still return the same number.
 The entry name is an additional selector. No store is opened or
 upgraded. These hashes rely on the same identity assumptions as S5.
 The [client test](../test/target/client.c) retains the exact S6
-`price` IR and checks its rejection as well as the new bytes.
+and S7 `price` IR and S7 `rootRows` IR. It checks their rejection
+and compares the current bytes, including S8 `provePoint`.
 Fresh checking and exact byte comparison are both required.
 
 The C interfaces are internal. Follow the [CLI](../src/kernel/main.c)

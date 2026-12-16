@@ -43,5 +43,6 @@ void pv_keccak256(const uint8_t *p,unsigned n,uint8_t *out);
 /* For the state trie use account keys only. For a storage trie use
    the suffix after scope. An empty scope also serves standalone slots. */
 int pv_fold(unsigned mode,const Table *t,Slice scope,const Forest *forest,uint8_t *out);
+int pv_trail(unsigned mode,const Table *t,Slice scope,Slice query,Writer *out);
 
 #endif

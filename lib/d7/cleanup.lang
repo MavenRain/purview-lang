@@ -1,0 +1,61 @@
+-- Compare two cleanups on a surviving child with captured maps b and t.
+-- The suffix can contain arbitrary later proposals. Its surviving
+-- references determine whether the child is still live in each case.
+def retainedChild : (h : Mode) -> (i : Instance h) -> (eq : Equality (PropId h i)) ->
+  (p fresh id : PropId h i) -> (r : RevId h i) -> (b t : State_h h) ->
+  (live : List (PropId h i)) -> (xs : List (Proposal h i)) ->
+  Path Flag (witness eq p id) flagNo -> Path Flag (witness eq fresh id) flagNo ->
+  Path Flag (witness eq fresh p) flagNo ->
+  Yes (memberOf (PropId h i) eq id (first (sweep h i eq p r live xs))) ->
+  Yes (memberOf (PropId h i) eq id (first (sweep h i eq fresh r live xs))) ->
+  Path (Prod (Sweep h i) (Sweep h i))
+    (pair
+      (sweep h i eq p r live (cons (pair id (pair (inr p) (pair b t))) xs))
+      (sweep h i eq fresh r live (cons (pair id (pair (inr p) (pair b t))) xs)))
+    (pair
+      (preserveParent h i (pair id (pair (inr p) (pair b t))) (inl r)
+        (sweep h i eq p r live xs))
+      (preserveParent h i (pair id (pair (inr p) (pair b t))) (inr p)
+        (sweep h i eq fresh r live xs))) :=
+  fun h i eq p fresh id r b t live xs other distinct apart keep keepAgain (j : I) =>
+    pair
+      (flagIf (other @ j) (sweep h i eq p r live xs)
+        (flagIf (keep @ j)
+          (preserveParent h i (pair id (pair (inr p) (pair b t)))
+            (directChild h i eq p r @ j) (sweep h i eq p r live xs))
+          (sweep h i eq p r live xs)))
+      (flagIf (distinct @ j) (sweep h i eq fresh r live xs)
+        (flagIf (keepAgain @ j)
+          (preserveParent h i (pair id (pair (inr p) (pair b t)))
+            (differentChild h i eq fresh p r apart @ j) (sweep h i eq fresh r live xs))
+          (sweep h i eq fresh r live xs)))
+
+def unreferenced : (A : Type 0) -> (done live : Flag) -> (tail kept : A) ->
+  Path Flag live flagNo -> Path A (flagIf done tail (flagIf live kept tail)) tail :=
+  fun A done live tail kept away => caseInd Flag
+    (fun d => Path A (flagIf d tail (flagIf live kept tail)) tail)
+    refl (fun j => flagIf (away @ j) kept tail) done
+
+def pruned : (h : Mode) -> (i : Instance h) -> (eq : Equality (PropId h i)) ->
+  (done : PropId h i) -> (r : RevId h i) -> (parent : Parent h i) ->
+  (b t : State_h h) -> (dead : Proposal h i) ->
+  (live : List (PropId h i)) -> (xs : List (Proposal h i)) ->
+  Path Flag (memberOf (PropId h i) eq (first dead) (first (sweep h i eq done r live xs))) flagNo ->
+  Path (Prod (Sweep h i) (Sweep h i))
+    (pair
+      (sweep h i eq done r live (cons (pair done (pair parent (pair b t))) xs))
+      (sweep h i eq done r live (cons dead xs)))
+    (pair (sweep h i eq done r live xs) (sweep h i eq done r live xs)) :=
+  fun h i eq done r parent b t dead live xs gone (j : I) =>
+    pair
+      (flagIf (first (payload eq) done @ j) (sweep h i eq done r live xs)
+        (flagIf (memberOf (PropId h i) eq done (first (sweep h i eq done r live xs)))
+          (preserveParent h i (pair done (pair parent (pair b t)))
+            (newParent h i eq done r parent) (sweep h i eq done r live xs))
+          (sweep h i eq done r live xs)))
+      (unreferenced (Sweep h i) (witness eq done (first dead))
+        (memberOf (PropId h i) eq (first dead) (first (sweep h i eq done r live xs)))
+        (sweep h i eq done r live xs)
+        (preserveParent h i dead
+          (newParent h i eq done r (first (second dead))) (sweep h i eq done r live xs))
+        gone @ j)

@@ -12,8 +12,8 @@ static inline int input_ok(const uint8_t *in,unsigned n) {
   for (unsigned i=0;i<6;i++) if (in[i]) return 0;
   return (unsigned)in[6]*256+in[7]==n-8;
 }
-static inline unsigned byte_packet(unsigned op,const uint8_t *in,unsigned n,uint8_t *out) {
-  unsigned len=pv_bytes(op,in+8,n-8,out+10);
+static inline unsigned packet(unsigned pages,unsigned op,const uint8_t *in,unsigned n,uint8_t *out) {
+  unsigned len=pages?pv_page(op,in+8,n-8,out+10):pv_bytes(op,in+8,n-8,out+10);
   out[0]=0;
   out[1]=len!=PV_NONE;
   if (len==PV_NONE) return 2;
@@ -21,5 +21,8 @@ static inline unsigned byte_packet(unsigned op,const uint8_t *in,unsigned n,uint
   out[8]=(uint8_t)(len>>8);
   out[9]=(uint8_t)len;
   return len+10;
+}
+static inline unsigned byte_packet(unsigned op,const uint8_t *in,unsigned n,uint8_t *out) {
+  return packet(0,op,in,n,out);
 }
 #endif

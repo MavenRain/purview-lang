@@ -2,8 +2,8 @@ bounds|0|=ok|build/langc check test/target/bounds.lang
 kernel-max|0|inputs=8 instructions=256 frames=1|build/langc certify test/target/bounds.lang limit
 kernel-limit|0|=ok some 0|build/langc eval test/target/bounds.lang limit 1 2 3 4 5 6 7 8
 price-ir|0|ir-v1 entry=price|build/langc ir test/target/bounds.lang price
-rules|0|rules=2bafe3588760b923c4c49903292ada68cb384605628a025fbac981b958c590a8|build/langc ir test/target/bounds.lang price
-binding|0|hash=1f6c583fae326c6eb73a6442f802d5bc9005651ea448e36e989bdbe0b18975ee|build/langc abi test/target/bounds.lang price
+rules|0|rules=2db125f81d1cdc3313ff135c7b89780c31598c732e1c640de565a7080a518a00|build/langc ir test/target/bounds.lang price
+binding|0|hash=0230516917717d9efd7d80be8b2766a4eb98cf5c229acfa80db09717796f27b7|build/langc abi test/target/bounds.lang price
 limit-ir|0|inputs=8 instructions=256|build/langc ir test/target/bounds.lang limit
 limit-abi|0|input_bytes=64 output_max=10|build/langc abi test/target/bounds.lang limit
 profile|0|max_inputs=8 max_instructions=256 max_input_bytes=64 max_output_bytes=10 max_ir_bytes=4096|build/langc ir test/target/bounds.lang limit

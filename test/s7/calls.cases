@@ -1,6 +1,6 @@
 kernel|0|=ok|build/langc check test/s7/primitives.lang
 program|0|=ok|build/langc check lib/d4/entries.lang
-identity|0|kernel=s7-v5 transparent=all name=reduceBoth|build/langc evidence test/s7/primitives.lang reduceBoth
+identity|0|kernel=s8-v6 transparent=all name=reduceBoth|build/langc evidence test/s7/primitives.lang reduceBoth
 sha-empty|0|=0x00010000000000000020e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855|build/langc eval-hex lib/d4/entries.lang sha256 0x0000000000000000
 keccak-abc|0|=0x000100000000000000204e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45|build/langc eval-hex lib/d4/entries.lang keccak256 0x0000000000000003616263
 merkle-empty|0|=0x000100000000000000020100|build/langc eval-hex lib/d4/entries.lang rootRows 0x0000000000000009010000000000000000

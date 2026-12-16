@@ -1,0 +1,4 @@
+def contentsAreEnough : (h : Mode) -> (i : Instance h) ->
+  (r : Runtime h i) -> (w : World h i) ->
+  Path (State_h h) (second (first (decodeWorld h i r))) (second (first w)) ->
+  RepWorld h i r w := fun h i r w agree => refl

@@ -1,0 +1,2 @@
+def changedBase : (h : Mode) -> (w : Changes h) -> (b c : State_h h) ->
+  ProposalFrom h b w -> ProposalFrom h c w := fun h w b c proposal => proposal

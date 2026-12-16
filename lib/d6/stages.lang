@@ -1,0 +1,107 @@
+def proceed : (A B : Type 0) -> Decision A -> (A -> Decision B) -> Decision B :=
+  fun A B step next => either next (fun err => inr err) step
+def admitIf : (A : Type 0) -> (b : Flag) -> (Yes b -> A) -> Decision A :=
+  fun A b => caseInd Flag (fun t => (Yes t -> A) -> Decision A)
+    (fun ok => inl (ok refl)) (fun bad => inr unit) b
+def admitted : (A B : Type 0) -> (b : Flag) -> (make : Yes b -> A) ->
+  (next : A -> Decision B) -> (z : B) ->
+  Path (Decision B) (proceed A B (admitIf A b make) next) (inl z) ->
+  Sigma (ok : Yes b) (Path (Decision B) (next (make ok)) (inl z)) :=
+  fun A B b => caseInd Flag (fun f => (make : Yes f -> A) ->
+    (next : A -> Decision B) -> (z : B) ->
+    Path (Decision B) (proceed A B (admitIf A f make) next) (inl z) ->
+    Sigma (ok : Yes f) (Path (Decision B) (next (make ok)) (inl z)))
+    (fun make next z accepted => pack refl accepted)
+    (fun make next z accepted => impossible
+      (Sigma (ok : Yes flagNo) (Path (Decision B) (next (make ok)) (inl z)))
+      (fun i => first (receipt B z (accepted @ i)))) b
+
+def structure : (decode : Decoder) -> (h : Mode) -> (d : Root h) -> (q : Request) ->
+  (w : Changes h) -> Decision (Context decode h d q w) :=
+  fun decode h d q w => admitIf (Context decode h d q w)
+    (validChange decode h q w) (contextOf decode h d q w)
+def ProposalFrom : (h : Mode) -> State_h h -> Changes h -> Type 0 :=
+  fun h c w => Sigma (x : State_h h)
+    (Sigma (origin : Prod (State_h h) (Changes h))
+      (Path (Prod (Prod (State_h h) (Changes h)) (State_h h))
+        (pair origin x) (pair (pair c w) (proposed h w c))))
+def builtFrom : (h : Mode) -> (w : Changes h) -> (c : State_h h) -> ProposalFrom h c w :=
+  fun h w c => pack (proposed h w c) (pack (pair c w) refl)
+def candidate : (h : Mode) -> (w : Changes h) -> (c : State_h h) -> Decision (ProposalFrom h c w) :=
+  fun h w c => inl (builtFrom h w c)
+
+-- Authenticate one temporary reconstruction. The state returned by
+-- candidate is never modified by these calculations.
+def sealFor : Scheme -> (h : Mode) -> Request -> Changes h -> State_h h ->
+  Prod (Root h) Endpoints :=
+  fun s h q w x => pair (commitment s h (rebuilt h q w x))
+    (endpoints s h (rebuilt h q w x) (coverage h q w))
+def expectedSeal : (h : Mode) -> Root h -> Changes h -> Prod (Root h) Endpoints :=
+  fun h d w => pair d (first (second (second w)))
+def finishChange : (s : Scheme) -> (h : Mode) -> Equality (Prod (Root h) Endpoints) ->
+  (d : Root h) -> (q : Request) -> (w : Changes h) -> Context (witness s) h d q w ->
+  (c : State_h h) -> ProposalFrom h c w -> Decision Unit :=
+  fun s h eq d q w ctx c fromC =>
+    screen Unit (witness eq (sealFor s h q w (witness fromC)) (expectedSeal h d w)) unit
+def afterStructure : (s : Scheme) -> (h : Mode) -> Equality (Prod (Root h) Endpoints) ->
+  (d : Root h) -> (q : Request) -> (w : Changes h) -> State_h h ->
+  Context (witness s) h d q w -> Decision Unit :=
+  fun s h eq d q w c ctx => proceed (ProposalFrom h c w) Unit (candidate h w c)
+    (finishChange s h eq d q w ctx c)
+def verifyChange : Scheme -> (h : Mode) -> Equality (Prod (Root h) Endpoints) ->
+  Root h -> Request -> Changes h -> State_h h -> Decision Unit :=
+  fun s h eq d q w c => proceed (Context (witness s) h d q w) Unit (structure (witness s) h d q w)
+    (afterStructure s h eq d q w c)
+def sealed : (A : Type 0) -> (eq : Equality A) -> (u v : A) ->
+  Path (Decision Unit) (screen Unit (witness eq u v) unit) (inl unit) -> Path A u v :=
+  fun A eq u v ok => second (payload eq) u v
+    (fun i => first (screenLaw Unit (witness eq u v) unit unit ok @ i))
+def checkedSeal : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) Endpoints)) ->
+  (d : Root h) -> (q : Request) -> (w : Changes h) ->
+  (ctx : Context (witness s) h d q w) -> (c : State_h h) -> (p : ProposalFrom h c w) ->
+  Path (Decision Unit) (finishChange s h eq d q w ctx c p) (inl unit) ->
+  Path (Prod (Root h) Endpoints) (sealFor s h q w (witness p)) (expectedSeal h d w) :=
+  fun s h eq d q w ctx c p =>
+    sealed (Prod (Root h) Endpoints) eq (sealFor s h q w (witness p)) (expectedSeal h d w)
+def proceeded : (A : Type 0) -> (a : A) -> (next : A -> Decision Unit) ->
+  Path (Decision Unit) (proceed A Unit (inl a) next) (inl unit) ->
+  Path (Decision Unit) (next a) (inl unit) :=
+  fun A a next ok => ok
+def replaceInput : (A B : Type 0) -> (f : A -> B) -> (a b : A) -> (b0 : B) ->
+  Path A a b -> Path B (f a) b0 -> Path B (f b) b0 :=
+  fun A B f a b b0 p eq =>
+    chain B (f b) (f a) b0 (fun i => f (backwards A a b p @ i)) eq
+def fromProposal : (s : Scheme) -> (h : Mode) -> (d : Root h) -> (q : Request) ->
+  (w : Changes h) -> (c : State_h h) -> (p : ProposalFrom h c w) ->
+  Path (Prod (Root h) Endpoints) (sealFor s h q w (witness p)) (expectedSeal h d w) ->
+  Path (Prod (Root h) Endpoints) (sealFor s h q w (proposed h w c)) (expectedSeal h d w) :=
+  fun s h d q w c p ok =>
+    replaceInput (State_h h) (Prod (Root h) Endpoints) (sealFor s h q w)
+      (witness p) (proposed h w c) (expectedSeal h d w)
+      (fun j => second (payload (payload p) @ j)) ok
+def checkedBuild : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) Endpoints)) ->
+  (d : Root h) -> (q : Request) -> (w : Changes h) -> (c : State_h h) ->
+  (ctx : Context (witness s) h d q w) ->
+  Path (Decision Unit) (afterStructure s h eq d q w c ctx) (inl unit) ->
+  Path (Prod (Root h) Endpoints) (sealFor s h q w (proposed h w c)) (expectedSeal h d w) :=
+  fun s h eq d q w c ctx ok =>
+    fromProposal s h d q w c (builtFrom h w c)
+      (checkedSeal s h eq d q w ctx c (builtFrom h w c)
+        (proceeded (ProposalFrom h c w) (builtFrom h w c)
+          (finishChange s h eq d q w ctx c) ok))
+def validateSeal : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) Endpoints)) ->
+  (d : Root h) -> (q : Request) -> (w : Changes h) -> (c : State_h h) ->
+  Path (Decision Unit) (verifyChange s h eq d q w c) (inl unit) ->
+  Prod (Context (witness s) h d q w)
+    (Path (Prod (Root h) Endpoints) (sealFor s h q w (proposed h w c)) (expectedSeal h d w)) :=
+  fun s h eq d q w c ok =>
+    (fun (result : Sigma (valid : Yes (validChange (witness s) h q w))
+      (Path (Decision Unit) (afterStructure s h eq d q w c (contextOf (witness s) h d q w valid))
+        (inl unit))) =>
+      pair (contextOf (witness s) h d q w (witness result))
+        (checkedBuild s h eq d q w c (contextOf (witness s) h d q w (witness result)) (payload result)))
+    (admitted (Context (witness s) h d q w) Unit (validChange (witness s) h q w)
+      (contextOf (witness s) h d q w) (afterStructure s h eq d q w c) unit ok)

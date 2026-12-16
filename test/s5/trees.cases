@@ -1,5 +1,5 @@
 tree|0|=ok|build/langc check test/s5/raw/tree.lang
-tree-trace|0|kernel=s7-v5 transparent=all name=beta|build/langc evidence test/s5/raw/tree.lang beta
+tree-trace|0|kernel=s8-v6 transparent=all name=beta|build/langc evidence test/s5/raw/tree.lang beta
 tree-demand|1|REFUSE_DEMAND|build/langc certify test/s5/raw/tree.lang pickResult
 negative-position|1|REFUSE_REC|build/langc check test/s5/raw/bad-negative.lang
 wrong-arity|1|TYPE_MISMATCH|build/langc check test/s5/raw/bad-arity.lang

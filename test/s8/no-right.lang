@@ -1,0 +1,1 @@
+def notRight : (h : Mode) -> (i : Instance h) -> Handle h i -> PropId h i := fun h i x => x

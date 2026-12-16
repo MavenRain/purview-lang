@@ -1,0 +1,55 @@
+-- No digest participates in this table. The left component is the
+-- ordinary decision, the right component the decision allowing rebase.
+def Choices : Type 0 -> Type 0 := fun A => Prod (Result Failure A) (Result Failure A)
+def bothWays : (A : Type 0) -> Option Flag -> A -> A -> Choices A :=
+  fun A relation direct fresh => option (pair (inr notLatest) (inr notCommitted))
+    (fun latest => flagIf latest (pair (inl direct) (inl direct))
+      (pair (inr notLatest) (inl fresh))) relation
+def decisions : (A : Type 0) -> (direct fresh : A) ->
+  Path (Prod (Choices A) (Prod (Choices A) (Choices A)))
+    (pair (bothWays A none direct fresh)
+      (pair (bothWays A (some flagNo) direct fresh) (bothWays A (some flagYes) direct fresh)))
+    (pair (pair (inr notLatest) (inr notCommitted))
+      (pair (pair (inr notLatest) (inl fresh)) (pair (inl direct) (inl direct)))) :=
+  fun A direct fresh => refl
+
+def onLatest : (h : Mode) -> (i : Instance h) -> Decisions (K_h h) (V_h h) ->
+  Revision h i -> State_h h -> State_h h -> PropId h i -> Proposal h i :=
+  fun h i cells head b t fresh =>
+    pair fresh (pair (inl (first head))
+      (pair (second head) (rebase (K_h h) (V_h h) cells b t (second head))))
+def resolve : (h : Mode) -> (i : Instance h) -> Equality (RevId h i) ->
+  Decisions (K_h h) (V_h h) -> Revision h i -> Proposal h i -> PropId h i ->
+  Choices (Proposal h i) :=
+  fun h i revs cells head p fresh => bothWays (Proposal h i)
+    (either (fun j => some (witness revs j (first head))) (fun pending => none)
+      (first (second p))) p
+    (onLatest h i cells head (first (second (second p))) (contents h i p) fresh)
+def staleAfterUndo : (h : Mode) -> (i : Instance h) ->
+  (revs : Equality (RevId h i)) -> (cells : Decisions (K_h h) (V_h h)) ->
+  (old now : RevId h i) -> (p fresh : PropId h i) -> (m t : State_h h) ->
+  Path Flag (witness revs old now) flagNo ->
+  Path (Choices (Proposal h i))
+    (resolve h i revs cells (pair now m) (pair p (pair (inl old) (pair m t))) fresh)
+    (pair (inr notLatest) (inl (onLatest h i cells (pair now m) m t fresh))) :=
+  fun h i revs cells old now p fresh m t stale (j : I) =>
+    bothWays (Proposal h i) (some (stale @ j))
+      (pair p (pair (inl old) (pair m t))) (onLatest h i cells (pair now m) m t fresh)
+
+-- Only eligible candidates reach the internal node comparison.
+-- An absent node is inl unit, including in Ethereum mode. A public
+-- commitment can supply a digest for that same empty state.
+def NodeRoot : Mode -> Type 0 := fun h => Sum Unit (Digest_h h)
+def selectHead : (h : Mode) -> (i : Instance h) -> Flag -> Revision h i ->
+  RevId h i -> State_h h -> Revision h i :=
+  fun h i matchNode r j u => flagIf matchNode r (pair j u)
+def chooseHead : (h : Mode) -> (i : Instance h) -> (r : Revision h i) ->
+  (j : RevId h i) -> (u : State_h h) ->
+  Path (Prod (Revision h i) (Revision h i))
+    (pair (selectHead h i flagYes r j u) (selectHead h i flagNo r j u))
+    (pair r (pair j u)) := fun h i r j u => refl
+def logicalReuse : (h : Mode) -> (nodes : State_h h -> NodeRoot h) -> (eq : Equality (NodeRoot h)) ->
+  (c u : State_h h) -> (Path (NodeRoot h) (nodes u) (nodes c) -> Path (State_h h) u c) ->
+  Yes (witness eq (nodes u) (nodes c)) -> Path (State_h h) u c :=
+  fun h nodes eq c u binding same =>
+    binding (second (payload eq) (nodes u) (nodes c) same)

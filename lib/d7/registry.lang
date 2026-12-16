@@ -1,0 +1,75 @@
+-- Finite rights have extensional membership. Consumption eliminates
+-- every occurrence, even on an input with repeated names.
+def memberOf : (A : Type 0) -> Equality A -> A -> List A -> Flag :=
+  fun A eq a xs => listInd A (fun rest => Flag) flagNo
+    (fun x rest ih => orElse (witness eq a x) ih) xs
+def consume : (A : Type 0) -> Equality A -> A -> List A -> List A :=
+  fun A eq a xs => listInd A (fun rest => List A) nil
+    (fun x rest ih => flagIf (witness eq a x) ih (cons x ih)) xs
+def spentStep : (A : Type 0) -> (eq : Equality A) -> (a x : A) -> (xs : List A) ->
+  Path Flag (memberOf A eq a xs) flagNo ->
+  Path Flag (memberOf A eq a (flagIf (witness eq a x) xs (cons x xs))) flagNo :=
+  fun A eq a x xs ih => caseInd Flag (fun b => Path Flag (witness eq a x) b ->
+    Path Flag (memberOf A eq a (flagIf b xs (cons x xs))) flagNo)
+    (fun same => ih) (fun apart (j : I) => orElse (apart @ j) (ih @ j)) (witness eq a x) refl
+def spent : (A : Type 0) -> (eq : Equality A) -> (a : A) -> (xs : List A) ->
+  Path Flag (memberOf A eq a (consume A eq a xs)) flagNo :=
+  fun A eq a xs => listInd A
+    (fun ys => Path Flag (memberOf A eq a (consume A eq a ys)) flagNo)
+    refl (fun x tail ih => spentStep A eq a x (consume A eq a tail) ih) xs
+def relinquish : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  PropId h i -> World h i -> World h i :=
+  fun h i eq p w => register h i w
+    (pair (first (registry h i w)) (pair (consume (PropId h i) eq p (rights h i w)) (held h i w)))
+def rightsAfterDrop : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  PropId h i -> World h i -> Prod (List (Proposal h i)) Flag :=
+  fun h i eq p w => pair (first (registry h i (relinquish h i eq p w)))
+    (memberOf (PropId h i) eq p (rights h i (relinquish h i eq p w)))
+def releaseLaw : (h : Mode) -> (i : Instance h) -> (eq : Equality (PropId h i)) ->
+  (p : PropId h i) -> (w : World h i) ->
+  Path (Prod (List (Proposal h i)) Flag)
+    (rightsAfterDrop h i eq p w) (pair (first (registry h i w)) flagNo) :=
+  fun h i eq p w (j : I) =>
+    pair (first (registry h i w)) (spent (PropId h i) eq p (rights h i w) @ j)
+
+def newParent : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  PropId h i -> RevId h i -> Parent h i -> Parent h i :=
+  fun h i eq p r parent => either (fun old => inl old)
+    (fun q => flagIf (witness eq p q) (inl r) (inr q)) parent
+def directChild : (h : Mode) -> (i : Instance h) ->
+  (eq : Equality (PropId h i)) -> (p : PropId h i) -> (r : RevId h i) ->
+  Path (Parent h i) (newParent h i eq p r (inr p)) (inl r) :=
+  fun h i eq p r (j : I) => flagIf (first (payload eq) p @ j) (inl r) (inr p)
+def differentChild : (h : Mode) -> (i : Instance h) ->
+  (eq : Equality (PropId h i)) -> (p q : PropId h i) -> (r : RevId h i) ->
+  Path Flag (witness eq p q) flagNo ->
+  Path (Parent h i) (newParent h i eq p r (inr q)) (inr q) :=
+  fun h i eq p q r apart (j : I) => flagIf (apart @ j) (inl r) (inr q)
+
+-- Parents precede children in allocation order. The right fold marks
+-- live ancestors while retaining the order used by lookups.
+def Sweep : (h : Mode) -> (i : Instance h) -> Type 0 :=
+  fun h i => Prod (List (PropId h i)) (List (Proposal h i))
+def preserveParent : (h : Mode) -> (i : Instance h) -> Proposal h i -> Parent h i ->
+  Sweep h i -> Sweep h i :=
+  fun h i x parent seen => pair
+    (either (fun revision => first seen) (fun p => cons p (first seen)) parent)
+    (cons (pair (first x) (pair parent (second (second x)))) (second seen))
+def sweep : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  PropId h i -> RevId h i -> List (PropId h i) -> List (Proposal h i) -> Sweep h i :=
+  fun h i eq done rev live proposals =>
+    listInd (Proposal h i) (fun ps => Sweep h i) (pair live nil)
+      (fun p rest tail => flagIf (witness eq done (first p)) tail
+        (flagIf (memberOf (PropId h i) eq (first p) (first tail))
+          (preserveParent h i p (newParent h i eq done rev (first (second p))) tail) tail))
+      proposals
+def cleanup : (h : Mode) -> (i : Instance h) -> Equality (PropId h i) ->
+  PropId h i -> RevId h i -> World h i -> World h i :=
+  fun h i eq p r w => register h i w
+    (pair (second (sweep h i eq p r (rights h i w) (first (registry h i w))))
+      (pair (rights h i w) (held h i w)))
+def cleanupRead : (h : Mode) -> (i : Instance h) -> (w : World h i) ->
+  (eq : Equality (PropId h i)) -> (p : PropId h i) -> (r : RevId h i) ->
+  Path (Prod (Revision h i) (Prod (List (PropId h i)) (Held h i)))
+    (liveRead h i (cleanup h i eq p r w)) (liveRead h i w) :=
+  fun h i w eq p r => refl

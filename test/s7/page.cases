@@ -1,4 +1,4 @@
-readback|0|kernel=s7-v5 transparent=all name=readBack|build/langc evidence build/roots.lang readBack
-page|0|kernel=s7-v5 transparent=all name=publishedPage|build/langc evidence build/roots.lang publishedPage
-typed-key|0|kernel=s7-v5 transparent=all name=keyInDomain|build/langc evidence build/roots.lang keyInDomain
-whole-page|0|kernel=s7-v5 transparent=all name=installChanges|build/langc evidence build/roots.lang installChanges
+readback|0|kernel=s8-v6 transparent=all name=readBack|build/langc evidence build/roots.lang readBack
+page|0|kernel=s8-v6 transparent=all name=publishedPage|build/langc evidence build/roots.lang publishedPage
+typed-key|0|kernel=s8-v6 transparent=all name=keyInDomain|build/langc evidence build/roots.lang keyInDomain
+whole-page|0|kernel=s8-v6 transparent=all name=installChanges|build/langc evidence build/roots.lang installChanges

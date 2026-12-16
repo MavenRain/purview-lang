@@ -1,0 +1,41 @@
+-- The root is read before commit. The commit relation can include
+-- interleavings between these calls. Its successor is preserved.
+def afterRead : (W E R : Type 0) -> IsSet W -> IsSet (Result E R) ->
+  Cmd W E Unit -> R -> Cmd W E R :=
+  fun W E R ws rs commit r =>
+    bindCmd W E Unit R commit (fun done => returnCmd W E R ws rs r)
+def afterPropose : (W E P R : Type 0) -> IsSet W -> IsSet (Result E R) ->
+  (P -> Cmd W E R) -> (P -> Cmd W E Unit) -> P -> Cmd W E R :=
+  fun W E P R ws rs read commit p =>
+    bindCmd W E R R (read p) (afterRead W E R ws rs (commit p))
+def updateCmd : (W E P R : Type 0) -> IsSet W -> IsSet (Result E R) ->
+  Cmd W E P -> (P -> Cmd W E R) -> (P -> Cmd W E Unit) -> Cmd W E R :=
+  fun W E P R ws rs start read commit =>
+    bindCmd W E P R start (afterPropose W E P R ws rs read commit)
+def consecutive : (W E A B : Type 0) -> (c : Cmd W E A) -> (f : A -> Cmd W E B) ->
+  (w u v : W) -> (a : A) -> (z : Result E B) ->
+  Prod (witness (c w (inl a) u)) (witness (f a u z v)) -> witness (bindCmd W E A B c f w z v) :=
+  fun W E A B c f w u v a z steps =>
+    inc (StepWitness W E A B c f w z v) (inl (pack a (pack u steps)))
+def updateReceipt : (W E P R : Type 0) -> (ws : IsSet W) -> (rs : IsSet (Result E R)) ->
+  (start : Cmd W E P) -> (read : P -> Cmd W E R) -> (commit : P -> Cmd W E Unit) ->
+  (w a b c : W) -> (p : P) -> (r : R) ->
+  witness (start w (inl p) a) -> witness (read p a (inl r) b) ->
+  witness (commit p b (inl unit) c) ->
+  witness (updateCmd W E P R ws rs start read commit w (inl r) c) :=
+  fun W E P R ws rs start read commit w a b c p r made saved done =>
+    consecutive W E P R start (afterPropose W E P R ws rs read commit) w a c p (inl r)
+      (pair made (consecutive W E R R (read p) (afterRead W E R ws rs (commit p)) a b c r (inl r)
+        (pair saved (consecutive W E Unit R (commit p) (fun x => returnCmd W E R ws rs r)
+          b c c unit (inl r) (pair done (returned W E R ws rs r c))))))
+def updateLost : (W E P R : Type 0) -> (ws : IsSet W) -> (rs : IsSet (Result E R)) ->
+  (start : Cmd W E P) -> (read : P -> Cmd W E R) -> (commit : P -> Cmd W E Unit) ->
+  (w a b c : W) -> (p : P) -> (r : R) -> (e : E) ->
+  witness (start w (inl p) a) -> witness (read p a (inl r) b) ->
+  witness (commit p b (inr e) c) ->
+  witness (updateCmd W E P R ws rs start read commit w (inr e) c) :=
+  fun W E P R ws rs start read commit w a b c p r e made saved failed =>
+    consecutive W E P R start (afterPropose W E P R ws rs read commit) w a c p (inr e)
+      (pair made (consecutive W E R R (read p) (afterRead W E R ws rs (commit p)) a b c r (inr e)
+        (pair saved
+          (thenError W E Unit R (commit p) (fun x => returnCmd W E R ws rs r) b c e failed))))

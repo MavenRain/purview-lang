@@ -1,0 +1,1 @@
+def crossMode : (p : Persistence Ethereum) -> Persistence MerkleDB := fun p => p

@@ -53,10 +53,9 @@ gives an optional payload. An input payload can contain a stale storage
 root. A published payload uses the slots visible in this state.
 `Mode`, `K_h`, `V_h`, `Payload_h`, `State_h`, `Rows_h`, tagged roots
 (`Root` / `Digest_h`) and batch mode checks (`sameMode`,
-`checkedBatch_h`) come from [S4](VIEWS.md). `Db h`, mode checking when
-opening a data instance and instance-indexed handles are D4/D7 design
-items not supplied by S4 or S7; by design, opening a data instance stays
-separate from S3 program receipts.
+`checkedBatch_h`) come from [S4](VIEWS.md). [S8](COMMANDS.md) models
+mode and instance indices, held handles and successful reopen.
+Opening a data instance stays separate from S3 program receipts.
 
 - A MerkleDB key is a byte list of length at most 1,024, including the
   empty key. A present value can be empty. A key can be a proper prefix
@@ -378,9 +377,9 @@ child. A digest alone cannot prove its child's size or shape.
 
 Adding target exterior commitments can give the full target root while
 a local replacement keeps a different exterior and produces another
-root. Check the supplied pieces structurally here. Binding, coverage,
-the connection to a trusted root and a verified proposal from a frozen
-witness remain D6 to D8 work for S8. S7 defines no proof wire format.
+root. Check the supplied pieces structurally here. [S8 verification](VERIFICATION.md)
+relates a frozen witness and a trusted root to certified coverage,
+under binding for that check. The concrete wire format remains open.
 
 For the exact finite checks and outstanding obligations see
 [validation](VALIDATION.md) and [the target profile](BYTE-TARGETS.md).

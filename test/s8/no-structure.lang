@@ -1,0 +1,4 @@
+def unsoundStructure : (J : Type 0) -> (F : J -> Type 0) ->
+  (r : J -> Flag) -> (p : Writes J F) -> (c t : Cells J F) ->
+  InRange J F r p -> Agree J F r (overlay J F p c) t :=
+  fun J F r p c t shape k here => refl

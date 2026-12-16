@@ -12,7 +12,9 @@ static uint32_t operation32(unsigned op,uint32_t a,uint32_t b) {
   case 0x49: return a<b;
   case 0x4a: return (a^0x80000000u)>(b^0x80000000u);
   case 0x4b: return a>b;
+  case 0x4c: return (a^0x80000000u)<=(b^0x80000000u);
   case 0x4d: return a<=b;
+  case 0x4e: return (a^0x80000000u)>=(b^0x80000000u);
   case 0x4f: return a>=b;
   case 0x6a: return a+b;
   case 0x6b: return a-b;
@@ -129,6 +131,9 @@ unsigned byte_execute(ByteMachine *m,const uint8_t *input,unsigned n) {
       break;
     case 0x41: case 0x42: s[f->sp++]=i->value; break;
     case 0x45: case 0x50: s[h-1]=!s[h-1]; break;
+    case 0x51: s[h-2]=s[h-2]==s[h-1]; f->sp--; break;
+    case 0x52: s[h-2]=s[h-2]!=s[h-1]; f->sp--; break;
+    case 0x54: s[h-2]=s[h-2]<s[h-1]; f->sp--; break;
     case 0xa7: case 0xad: s[h-1]=(uint32_t)s[h-1]; break;
     default:
       if (i->op<0x80) s[h-2]=operation32(i->op,(uint32_t)s[h-2],(uint32_t)s[h-1]);

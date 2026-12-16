@@ -1,0 +1,41 @@
+-- The sole error in this abstraction means rejection. The byte model
+-- distinguishes the failures that collapse to that branch here.
+def Decision : Type 0 -> Type 0 := fun A => Result Unit A
+def screen : (A : Type 0) -> Flag -> A -> Decision A :=
+  fun A valid x => flagIf valid (inl x) (inr unit)
+def receipt : (A : Type 0) -> A -> Decision A -> Prod Flag A :=
+  fun A fallback z => either (fun x => pair flagYes x) (fun err => pair flagNo fallback) z
+def screenLaw : (A : Type 0) -> (ok : Flag) -> (x a : A) ->
+  Path (Decision A) (screen A ok x) (inl a) ->
+  Path (Prod Flag A) (pair ok x) (pair flagYes a) :=
+  fun A ok x a => caseInd Flag (fun b =>
+    Path (Decision A) (screen A b x) (inl a) ->
+    Path (Prod Flag A) (pair b x) (pair flagYes a))
+    (fun accepted i => receipt A x (accepted @ i))
+    (fun accepted i => receipt A x (accepted @ i)) ok
+
+def review : (R A : Type 0) -> Equality (Prod R A) -> Flag -> R -> R -> A -> A -> Decision A :=
+  fun R A eq valid trusted computed seen claimed =>
+    screen A (flagIf valid (witness eq (pair computed seen) (pair trusted claimed)) flagNo) claimed
+def splitReview : (R A : Type 0) -> (eq : Equality (Prod R A)) -> (valid : Flag) ->
+  (trusted computed : R) -> (seen claimed a : A) ->
+  Path (Prod Flag A)
+    (pair (flagIf valid (witness eq (pair computed seen) (pair trusted claimed)) flagNo) claimed)
+    (pair flagYes a) ->
+  Prod (Yes valid) (Path (Prod R A) (pair computed seen) (pair trusted a)) :=
+  fun R A eq valid trusted computed seen claimed a p =>
+    pair (first (bothYes valid (witness eq (pair computed seen) (pair trusted claimed))
+      (fun i => first (p @ i))))
+    (chain (Prod R A) (pair computed seen) (pair trusted claimed) (pair trusted a)
+      (second (payload eq) (pair computed seen) (pair trusted claimed)
+        (second (bothYes valid (witness eq (pair computed seen) (pair trusted claimed))
+          (fun i => first (p @ i)))))
+      (fun i => pair trusted (second (p @ i))))
+def reviewLaw : (R A : Type 0) -> (eq : Equality (Prod R A)) -> (valid : Flag) ->
+  (trusted computed : R) -> (seen claimed a : A) ->
+  Path (Decision A) (review R A eq valid trusted computed seen claimed) (inl a) ->
+  Prod (Yes valid) (Path (Prod R A) (pair computed seen) (pair trusted a)) :=
+  fun R A eq valid trusted computed seen claimed a ok =>
+    splitReview R A eq valid trusted computed seen claimed a
+      (screenLaw A (flagIf valid (witness eq (pair computed seen) (pair trusted claimed)) flagNo)
+        claimed a ok)

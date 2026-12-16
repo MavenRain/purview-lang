@@ -1,0 +1,3 @@
+def assumesComplete : (s : Scheme) -> (h : Mode) -> (r : FiniteView h) ->
+  Path (Result (Rows Bytes) (List (Prod Bytes Bytes))) (readAll s h r)
+    (inl (entriesOf s h (materialize h r))) := fun s h r => refl

@@ -1,0 +1,84 @@
+-- Inside the page the temporary fork uses x by definition. Outside,
+-- successful authentication identifies its exterior with the target.
+def reconcile : (A : Type 0) -> (b : Flag) -> (x ext t : A) ->
+  Path A (flagIf b x ext) t -> Path A (flagIf b x ext) (flagIf b x t) :=
+  fun A b x ext t => caseInd Flag (fun f => Path A (flagIf f x ext) t ->
+    Path A (flagIf f x ext) (flagIf f x t)) (fun equal => refl) (fun equal => equal) b
+def reconstruction : (h : Mode) -> (q : Request) -> (w : Changes h) -> (x t : State_h h) ->
+  Path (State_h h) (rebuilt h q w x) t ->
+  Path (State_h h) (rebuilt h q w x) (cut (K_h h) (V_h h) (coveredKey h q w) t x) :=
+  fun h q w x t auth (i : I) k =>
+    reconcile (Cell (V_h h k)) (coveredKey h q w k) (x k) (second (second (second w)) k)
+      (t k) (fun j => (auth @ j) k) @ i
+def interior : (h : Mode) -> (q : Request) -> (w : Changes h) -> (x t : State_h h) ->
+  Path (State_h h) (rebuilt h q w x) t ->
+  Agree (K_h h) (V_h h) (coveredKey h q w) x t :=
+  fun h q w x t auth =>
+    forkAgreement (K_h h) (V_h h) (coveredKey h q w) x t
+      (chain (State_h h) (cut (K_h h) (V_h h) (coveredKey h q w) t x)
+        (rebuilt h q w x) t
+        (backwards (State_h h) (rebuilt h q w x)
+          (cut (K_h h) (V_h h) (coveredKey h q w) t x)
+          (reconstruction h q w x t auth)) auth)
+
+def actualPage : (J : Type 0) -> (F : J -> Type 0) -> (r : J -> Flag) ->
+  (p : Writes J F) -> (c t : Cells J F) ->
+  InRange J F r p -> Agree J F r (overlay J F p c) t ->
+  Path (Cells J F) (overlay J F p c) (cut J F r c t) :=
+  fun J F r p c t valid agree =>
+    chain (Cells J F) (overlay J F p c) (overlay J F (mask J F r p) c) (cut J F r c t)
+      (fun i => overlay J F (backwards (Writes J F) (mask J F r p) p
+        (maskInRange J F r p valid) @ i) c)
+      (checkedPage J F r p c t (fun k here =>
+        chain (Cell (F k)) (overlay J F (mask J F r p) c k) (overlay J F p c k) (t k)
+          (fun i => overlay J F (maskInRange J F r p valid @ i) c k) (agree k here)))
+
+def interpretChange : ByteReflect -> (s : Scheme) -> (h : Mode) ->
+  (t : State_h h) -> (d : Root h) -> (q : Request) -> (w : Changes h) -> (c : State_h h) ->
+  Path (Root h) (commitment s h t) d ->
+  BindingFor s h (rebuilt h q w (proposed h w c)) t ->
+  Prod (Context (witness s) h d q w)
+    (Path (Prod (Root h) Endpoints) (sealFor s h q w (proposed h w c)) (expectedSeal h d w)) ->
+  ChangeClaim h q w c t :=
+  fun reflect s h t d q w c trusted binding result =>
+    pair (first (validation reflect (witness s) h d q w (first result)))
+      (pair (second (validation reflect (witness s) h d q w (first result)))
+        (interior h q w (proposed h w c) t
+          (identify s h (rebuilt h q w (proposed h w c)) t d trusted binding
+            (fun i => first (second result @ i)))))
+def soundChange : ByteReflect -> (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) Endpoints)) ->
+  (t : Complete h) -> (d : Root h) -> (q : Request) -> (w : Changes h) ->
+  (c : State_h h) ->
+  Path (Root h) (commitment s h (witness t)) d ->
+  BindingFor s h (rebuilt h q w (proposed h w c)) (witness t) ->
+  Path (Decision Unit) (verifyChange s h eq d q w c) (inl unit) ->
+  ChangeClaim h q w c (witness t) :=
+  fun reflect s h eq t d q w c trusted binding ok =>
+    interpretChange reflect s h (witness t) d q w c trusted binding
+      (validateSeal s h eq d q w c ok)
+
+def installedChange : (h : Mode) -> (q : Request) -> (w : Changes h) -> (c t : State_h h) ->
+  ChangeClaim h q w c t ->
+  Path (State_h h) (proposed h w c) (cut (K_h h) (V_h h) (coveredKey h q w) c t) :=
+  fun h q w c t claim =>
+    actualPage (K_h h) (V_h h) (coveredKey h q w) (editsOf h w) c t
+      (first (second claim)) (second (second claim))
+
+-- The proposal is a local cut. Only the temporary fork is identified
+-- with the whole target.
+def changeInstallation : ByteReflect -> (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) Endpoints)) ->
+  (t : Complete h) -> (d : Root h) -> (q : Request) -> (w : Changes h) ->
+  (c : State_h h) ->
+  Path (Root h) (commitment s h (witness t)) d ->
+  BindingFor s h (rebuilt h q w (proposed h w c)) (witness t) ->
+  Path (Decision Unit) (verifyChange s h eq d q w c) (inl unit) ->
+  Path (Prod (State_h h) (State_h h))
+    (pair (proposed h w c) (rebuilt h q w (proposed h w c)))
+    (pair (cut (K_h h) (V_h h) (coveredKey h q w) c (witness t)) (witness t)) :=
+  fun reflect s h eq t d q w c trusted binding accepted (i : I) =>
+    pair (installedChange h q w c (witness t)
+      (soundChange reflect s h eq t d q w c trusted binding accepted) @ i)
+      (identify s h (rebuilt h q w (proposed h w c)) (witness t) d trusted binding
+        (fun j => first (second (validateSeal s h eq d q w c accepted) @ j)) @ i)

@@ -1,0 +1,27 @@
+-- Sequential construction computes independently of normalization.
+def Build : Mode -> Type 0 := fun h => State_h h -> Batch_h h -> State_h h
+def child : (h : Mode) -> Build h := fun h m xs => run_h h xs m
+def childPatch : (h : Mode) -> (m : State_h h) -> (xs : Batch_h h) ->
+  Path (State_h h) (child h m xs) (apply_h h (norm_h h xs) m) :=
+  fun h m xs => backwards (State_h h) (apply_h h (norm_h h xs) m)
+    (run_h h xs m) (fusion_h h xs m)
+def childAppend : (h : Mode) -> (xs : Batch_h h) -> (m : State_h h) -> (ys : Batch_h h) ->
+  Path (State_h h) (child h (child h m xs) ys)
+    (child h m (catList (Op_h h) xs ys)) :=
+  fun h xs => listInd (Op_h h) (fun ops => (m : State_h h) -> (ys : Batch_h h) ->
+    Path (State_h h) (child h (child h m ops) ys)
+      (child h m (catList (Op_h h) ops ys)))
+    (fun m ys => refl)
+    (fun op tail ih m ys => ih (apply_h h (atom_h h op) m) ys) xs
+def twoChildren : (h : Mode) -> (m : State_h h) -> (xs ys : Batch_h h) ->
+  Path (State_h h) (child h (child h m xs) ys)
+    (child h m (catList (Op_h h) xs ys)) := fun h m xs => childAppend h xs m
+
+def capture : (h : Mode) -> (i : Instance h) -> Build h -> PropId h i ->
+  Parent h i -> State_h h -> Batch_h h -> Proposal h i :=
+  fun h i build p x m xs => pair p (pair x (pair m (build m xs)))
+def captured : (h : Mode) -> (i : Instance h) -> (p : PropId h i) ->
+  (x : Parent h i) -> (m : State_h h) -> (xs : Batch_h h) ->
+  Path (Proposal h i) (capture h i (child h) p x m xs)
+    (pair p (pair x (pair m (apply_h h (norm_h h xs) m)))) :=
+  fun h i p x m xs (j : I) => pair p (pair x (pair m (childPatch h m xs @ j)))

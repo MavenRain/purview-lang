@@ -1,0 +1,74 @@
+-- The caller supplies a fresh name. Allocate after capturing the
+-- parent. Appending keeps parents earlier than all their descendants.
+def recordProposal : (h : Mode) -> (i : Instance h) -> Flag ->
+  Proposal h i -> World h i -> World h i :=
+  fun h i grant p w => register h i w
+    (pair (catList (Proposal h i) (first (registry h i w)) (cons p nil))
+      (pair (flagIf grant (cons (first p) (rights h i w)) (rights h i w)) (held h i w)))
+def allocated : (h : Mode) -> (i : Instance h) -> (p : Proposal h i) -> (w : World h i) ->
+  Path (Prod (Revision h i) (Prod (List (PropId h i)) (Held h i)))
+    (liveRead h i (recordProposal h i flagYes p w))
+    (pair (first w) (pair (cons (first p) (rights h i w)) (held h i w))) :=
+  fun h i p w => refl
+def recordCheck : (h : Mode) -> (i : Instance h) -> Flag -> Proposal h i ->
+  Action h i (PropId h i) :=
+  fun h i accepted p w => some
+    (pair (flagIf accepted (inl (first p)) (inr malformedProof)) (recordProposal h i accepted p w))
+def failedCheck : (h : Mode) -> (i : Instance h) -> (p : Proposal h i) -> (w : World h i) ->
+  witness (asCmd h i (PropId h i) (recordCheck h i flagNo p) w
+    (inr malformedProof) (recordProposal h i flagNo p w)) :=
+  fun h i p w => inc
+    (Path (OutcomeAt h i (PropId h i)) (recordCheck h i flagNo p w)
+      (some (pair (inr malformedProof) (recordProposal h i flagNo p w)))) refl
+
+def propose : (h : Mode) -> (i : Instance h) -> Build h -> Equality (PropId h i) ->
+  PropId h i -> Option (PropId h i) -> Batch_h h -> Action h i (PropId h i) :=
+  fun h i build eq fresh parent xs w =>
+    option (option
+      (recordCheck h i flagYes
+        (capture h i build fresh (inl (first (first w))) (second (first w)) xs) w)
+      (fun id => flagIf (memberOf (PropId h i) eq id (rights h i w))
+        (option (some (pair (inr unowned) w))
+          (fun p => recordCheck h i flagYes
+            (capture h i build fresh (inr id) (contents h i p) xs) w)
+          (pick (Proposal h i) (fun p => witness eq id (first p)) (first (registry h i w))))
+        (some (pair (inr unowned) w))) parent)
+      (fun used => some (pair (inr unowned) w))
+      (pick (Proposal h i) (fun p => witness eq fresh (first p)) (first (registry h i w)))
+
+def eligibleBase : (h : Mode) -> (i : Instance h) -> Origin h i -> Flag :=
+  fun h i source => either (fun committed => flagYes) (fun pending => flagNo) source
+def linearSources : (h : Mode) -> (i : Instance h) -> (r : RevId h i) -> (p : PropId h i) ->
+  Path (Prod Flag (Prod Flag Flag))
+    (pair (eligibleBase h i (inl (some r)))
+      (pair (eligibleBase h i (inl none)) (eligibleBase h i (inr p))))
+    (pair flagYes (pair flagYes flagNo)) := fun h i r p => refl
+def retire : (h : Mode) -> (i : Instance h) -> Equality (Handle h i) ->
+  Handle h i -> Held h i -> Held h i :=
+  fun h i eq a xs => listInd (Prod (Handle h i) (Pinned h i)) (fun ys => Held h i)
+    nil (fun x rest ih => flagIf (witness eq a (first x)) ih (cons x ih)) xs
+def rebuildView : (h : Mode) -> (i : Instance h) -> Equality (Handle h i) -> Build h ->
+  Handle h i -> Handle h i -> State_h h -> Batch_h h -> World h i -> World h i :=
+  fun h i eq build old fresh m xs w => register h i w
+    (pair (first (registry h i w)) (pair (rights h i w)
+      (cons (pair fresh (pair (inl none) (build m xs))) (retire h i eq old (held h i w)))))
+def rebuiltView : (h : Mode) -> (i : Instance h) -> (eq : Equality (Handle h i)) ->
+  (a b : Handle h i) -> (m : State_h h) -> (xs : Batch_h h) -> (w : World h i) ->
+  Path (Prod (List (PropId h i)) (Held h i))
+    (second (liveRead h i (rebuildView h i eq (child h) a b m xs w)))
+    (pair (rights h i w) (cons (pair b (pair (inl none) (apply_h h (norm_h h xs) m)))
+      (retire h i eq a (held h i w)))) :=
+  fun h i eq a b m xs w (j : I) =>
+    pair (rights h i w) (cons (pair b (pair (inl none) (childPatch h m xs @ j)))
+      (retire h i eq a (held h i w)))
+def reconstructView : (h : Mode) -> (i : Instance h) -> Equality (Handle h i) -> Build h ->
+  Handle h i -> Handle h i -> Batch_h h -> Action h i (Handle h i) :=
+  fun h i eq build old fresh xs w =>
+    option
+      (option (some (pair (inr missingRevision) w))
+        (fun entry => flagIf (eligibleBase h i (first (second entry)))
+          (some (pair (inl fresh) (rebuildView h i eq build old fresh (second (second entry)) xs w)))
+          (some (pair (inr missingRevision) w)))
+        (pick (Prod (Handle h i) (Pinned h i)) (fun p => witness eq old (first p)) (held h i w)))
+      (fun used => some (pair (inr unowned) w))
+      (pick (Prod (Handle h i) (Pinned h i)) (fun p => witness eq fresh (first p)) (held h i w))

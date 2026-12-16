@@ -23,7 +23,7 @@ build/langc check build/s4/bad-fusion.lang
 ```
 
 The two checks before evaluation print `ok`. The evidence summary
-starts with `kernel=s7-v5 transparent=all name=fusion`. The scalar results are
+starts with `kernel=s8-v6 transparent=all name=fusion`. The scalar results are
 `ok 0` and `ok 1`. The last check must fail with `TYPE_REFL`.
 The [Makefile](../Makefile) joins the files in `VIEWS` in dependency
 order. The combined file is an ordinary submission. Append definitions
@@ -234,7 +234,8 @@ law on canonical account fields. S7's bounded implementation checks
 the stored account format and derives roots from the supplied slots.
 Correcting a legacy account can change its byte observation.
 The S3 program database models
-R7 and R8 only. S4 introduces no authenticated world transitions.
+R7 and R8 only. [S8](VERIFICATION.md) checks authenticated prefixes
+and uses [separate worlds](COMMANDS.md) for changes to views.
 
 S5 shares eleven definitions through [base.lang](../lib/base.lang).
 Use the Makefile order, which loads that file between `view.lang`

@@ -9,8 +9,10 @@
 #define PV_INPUT 8192u
 #define PV_OUTPUT 9216u
 #define PV_OPERATIONS 17u
+#define PV_PAGE_OPS 11u
 #define PV_NONE UINT32_MAX
 
 unsigned pv_bytes(unsigned selector, const uint8_t *p, unsigned n, uint8_t *out);
+unsigned pv_page(unsigned selector, const uint8_t *p, unsigned n, uint8_t *out);
 
 #endif

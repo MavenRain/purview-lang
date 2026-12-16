@@ -1,0 +1,43 @@
+-- Lookup and proof errors, parent decisions, interrupted scans,
+-- persistence failures and ownership failures are distinct.
+def Failure : Type 0 :=
+  Sum (Sum Unit Unit) (Sum (Sum Unit Unit) (Sum (Rows Bytes) (Sum Unit Unit)))
+def missingRevision : Failure := inl (inl unit)
+def malformedProof : Failure := inl (inr unit)
+def notLatest : Failure := inr (inl (inl unit))
+def notCommitted : Failure := inr (inl (inr unit))
+def partialRead : Rows Bytes -> Failure := fun rows => inr (inr (inl rows))
+def deferred : Failure := inr (inr (inr (inl unit)))
+def unowned : Failure := inr (inr (inr (inr unit)))
+
+-- Once fresh names and scheduling choices have been supplied an
+-- action can give an outcome, or it can still be waiting.
+def OutcomeAt : (h : Mode) -> Instance h -> Type 0 -> Type 0 :=
+  fun h i A => Option (Prod (Result Failure A) (World h i))
+def Action : (h : Mode) -> (i : Instance h) -> Type 0 -> Type 0 :=
+  fun h i A => World h i -> OutcomeAt h i A
+def asCmd : (h : Mode) -> (i : Instance h) -> (A : Type 0) -> Action h i A ->
+  Cmd (World h i) Failure A :=
+  fun h i A run w z v => hide (Path (OutcomeAt h i A) (run w) (some (pair z v)))
+def rootCall : (h : Mode) -> (i : Instance h) -> (State_h h -> Root h) ->
+  Action h i (Root h) :=
+  fun h i root w => some (pair (inl (root (second (first w)))) w)
+def readHead : (h : Mode) -> (i : Instance h) -> (root : State_h h -> Root h) ->
+  (w : World h i) -> witness (asCmd h i (Root h) (rootCall h i root) w
+    (inl (root (second (first w)))) w) :=
+  fun h i root w => inc (Path (OutcomeAt h i (Root h)) (rootCall h i root w)
+    (some (pair (inl (root (second (first w)))) w))) refl
+
+def pick : (A : Type 0) -> (A -> Flag) -> List A -> Option A :=
+  fun A p xs => listInd A (fun ys => Option A) none
+    (fun x rest tail => flagIf (p x) (some x) tail) xs
+def firstMatch : (A : Type 0) -> (p : A -> Flag) -> (x : A) -> (xs : List A) ->
+  Yes (p x) -> Path (Option A) (pick A p (cons x xs)) (some x) :=
+  fun A p x xs matches (j : I) => flagIf (matches @ j) (some x) (pick A p xs)
+def retain : (h : Mode) -> (i : Instance h) -> World h i -> History h i -> World h i :=
+  fun h i w past => pair (first w) (pair past (second (second w)))
+def independentRetention : (h : Mode) -> (i : Instance h) -> (w : World h i) ->
+  (past : History h i) ->
+  Path (Prod (Held h i) (Registry h i))
+    (pair (held h i (retain h i w past)) (registry h i (retain h i w past)))
+    (pair (held h i w) (registry h i w)) := fun h i w past => refl

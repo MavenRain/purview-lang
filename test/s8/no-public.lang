@@ -1,0 +1,5 @@
+-- The public default digest is not the identity of an absent node.
+def publicShortcut : (h : Mode) -> (root : State_h h -> Root h) -> (eq : Equality (Root h)) ->
+  (c u : State_h h) -> (Path (Root h) (root u) (root c) -> Path (State_h h) u c) ->
+  Yes (witness eq (root u) (root c)) -> Path (State_h h) u c :=
+  fun h root eq c u binding same => logicalReuse h root eq c u binding same

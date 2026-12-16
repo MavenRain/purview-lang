@@ -329,6 +329,9 @@ Logical agreement determines inheritance on rebase. A slot change
 can also change published account bytes, so the patch describing
 published changes can have an additional write. The D5 laws work
 pointwise for dependent cells without a finite-observer assumption.
+The [stability paths](COMMANDS.md#a-saved-root-and-a-verified-page)
+use this pointwise agreement at every covered key. Agreement only at
+chosen watches cannot discharge that premise.
 
 ## What the watches see
 

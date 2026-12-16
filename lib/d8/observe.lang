@@ -1,0 +1,50 @@
+def PublicRows : Type 0 := List (Prod Bytes Bytes)
+def expose : Rows Bytes -> PublicRows :=
+  mapList (Entry Bytes) (Prod Bytes Bytes) (fun p => pair (witness (first p)) (second p))
+def entriesOf : Scheme -> (h : Mode) -> State_h h -> PublicRows :=
+  fun s h m => expose (publicRows s h m)
+def readOne : Scheme -> (h : Mode) -> FiniteView h -> Bytes -> Cell Bytes :=
+  fun s h r => publicAt s h (materialize h r)
+def readOneLaw : (s : Scheme) -> (h : Mode) -> (r : FiniteView h) -> (m : State_h h) ->
+  Rep h r m -> (k : Bytes) -> Path (Cell Bytes) (readOne s h r k) (publicAt s h m k) :=
+  fun s h r m represented k (j : I) => publicAt s h (represented @ j) k
+
+def scanTake : Rows Bytes -> List Unit -> Rows Bytes :=
+  fun rows => listInd (Entry Bytes) (fun ys => List Unit -> Rows Bytes)
+    (fun quota => nil)
+    (fun x tail ih quota => listInd Unit (fun rest => Rows Bytes) nil
+      (fun tick remaining ignored => cons x (ih remaining)) quota) rows
+def stream : Rows Bytes -> Option (List Unit) -> Result (Rows Bytes) PublicRows :=
+  fun rows failAt => option (inl (expose rows)) (fun n => inr (scanTake rows n)) failAt
+def readAll : Scheme -> (h : Mode) -> FiniteView h -> Result (Rows Bytes) PublicRows :=
+  fun s h r => stream (publicRows s h (materialize h r)) (second (second r))
+def rootOf : Scheme -> (h : Mode) -> FiniteView h -> Root h :=
+  fun s h r => rootOfRows (second (second (payload s))) h (publicRows s h (materialize h r))
+def streamLaw : (ys : Rows Bytes) -> (failAt : Option (List Unit)) -> (rows : PublicRows) ->
+  Path (Result (Rows Bytes) PublicRows) (stream ys failAt) (inl rows) ->
+  Path PublicRows (expose ys) rows :=
+  fun ys failAt rows => caseInd (Option (List Unit)) (fun failure =>
+    Path (Result (Rows Bytes) PublicRows) (stream ys failure) (inl rows) ->
+    Path PublicRows (expose ys) rows)
+    (fun ok (j : I) => valueOr PublicRows (Rows Bytes) (expose ys) (ok @ j))
+    (fun n ok => impossible (Path PublicRows (expose ys) rows)
+      (fun j => either (fun x => flagYes) (fun e => flagNo) (ok @ j))) failAt
+def observation : (A R : Type 0) -> (listing : A -> PublicRows) -> (root : A -> R) ->
+  (a b : A) -> (rows : PublicRows) -> (d : R) -> Path A a b ->
+  Path PublicRows (listing a) rows -> Path R (root a) d ->
+  Path (Prod PublicRows R) (pair rows d) (pair (listing b) (root b)) :=
+  fun A R listing root a b rows d same read digest =>
+    chain (Prod PublicRows R) (pair rows d) (pair (listing a) (root a)) (pair (listing b) (root b))
+      (backwards (Prod PublicRows R) (pair (listing a) (root a)) (pair rows d)
+        (fun j => pair (read @ j) (digest @ j)))
+      (fun j => pair (listing (same @ j)) (root (same @ j)))
+def observeLaw : (s : Scheme) -> (h : Mode) -> (r : FiniteView h) -> (m : State_h h) ->
+  (rows : List (Prod Bytes Bytes)) -> (d : Root h) -> Rep h r m ->
+  Path (Result (Rows Bytes) (List (Prod Bytes Bytes))) (readAll s h r) (inl rows) ->
+  Path (Root h) (rootOf s h r) d ->
+  Path (Prod (List (Prod Bytes Bytes)) (Root h)) (pair rows d)
+    (pair (entriesOf s h m) (commitment s h m)) :=
+  fun s h r m rows d represented read digest =>
+    observation (State_h h) (Root h) (entriesOf s h) (commitment s h)
+      (materialize h r) m rows d represented
+      (streamLaw (publicRows s h (materialize h r)) (second (second r)) rows read) digest

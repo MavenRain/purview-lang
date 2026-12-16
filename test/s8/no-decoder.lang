@@ -1,0 +1,3 @@
+def switched : (a b : Decoder) -> (h : Mode) -> (d : Root h) ->
+  (q : Request) -> (w : Changes h) -> Context a h d q w -> Context b h d q w :=
+  fun a b h d q w ctx => ctx

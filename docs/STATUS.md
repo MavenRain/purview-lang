@@ -1,5 +1,7 @@
 # purview-lang status
 
+S8 checks [finite verification](VERIFICATION.md), [completed commands
+and correspondence](COMMANDS.md) and [page entries](PAGE-TARGETS.md).
 S7 checks [publication, roots and differences](ROOTS.md) and runs
 [bounded byte entries](BYTE-TARGETS.md). It builds on the S2 kernel,
 [S3 program database](TRANSACTIONS.md), [S4 views and patches](VIEWS.md),
@@ -15,6 +17,25 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
 [current commands](../README.md#try-purview-lang).
 
 ## What works
+
+- **Verified pages.** Check a point, a complete range or a change
+  against a caller's mode and commitment. Keep an absent endpoint,
+  a returned inclusive bound and a continuation separate. For changes,
+  keep the frozen witness and local base through finish. Authenticate
+  a fork with the target exterior, including storage, and install only
+  the certified prefix. Structure alone cannot certify agreement.
+- **Completed calls.** Track revision and proposal identity, pinned
+  contents, registration and rights. Check return, bind, error
+  successors, ordinary and rebasing decisions, cleanup, stale update
+  and page stability. Model partial reads, worker state, visibility
+  and successful reopen separately. D8 relates a finite delayed log
+  to normalized updates and pairs published rows with the public root
+  in one path. Its completed transitions match results and successors.
+- **Page entries.** `make check-s8` checks eight separate law bundles,
+  eleven `pageRun` selectors, explicit witnesses, collector and envelope
+  limits, traces and independent target comparisons. The finite tests
+  use at most 16 rows per map and 64 commands per trace. The general
+  laws have no such bounds.
 
 - **Publication.** Logical Ethereum accounts omit their storage root.
   The executable validates canonical RLP, derives the missing field
@@ -73,7 +94,7 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   Parsing a typed key's bytes recovers it. Account observations erase
   the supplied root. Slot observations retain their payload.
 - **Dependent cases.** `caseInd` checks dependent branches for
-  `Flag`, `Option` and `Sum`. The current `s7-v5` rules refuse all
+  `Flag`, `Option` and `Sum`. The current `s8-v6` rules refuse all
   earlier stores with `DB_VERSION`. Keep the originals intact and
   recheck source in a fresh store.
 
@@ -128,8 +149,9 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   describe bounded refusal, the hand proof and its assumptions.
 - **Target limits.** Each executable uses one fixed page. Read the
   [scalar obligations](TARGETS.md#certificate-and-caller-obligations)
-  and [byte obligations](BYTE-TARGETS.md#native-stack-and-host-contract).
-  The scalar body is straight-line. The byte program admits bounded
+  and the [row](BYTE-TARGETS.md#native-stack-and-host-contract)
+  and [page](PAGE-TARGETS.md#stack-and-storage) obligations.
+  The scalar body is straight-line. Both byte programs admit bounded
   loops and a checked acyclic graph of direct calls.
   `js` and `evm` remain disabled with `REFUSE_TARGET` until their
   checks pass in S9 and S10. `src/wasm.c` belongs only to the S1 kit,
@@ -152,7 +174,11 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   concrete decoder and finite comparisons. It assumes a complete
   state when computing a full root. Equivalence of the bounded code
   and mathematical folds remains a hand argument with finite checks.
-  Authentication, held snapshots and commit transitions remain in S8.
+  S8 assumes binding for each pair, reflection of the supplied tests
+  and validity of the finite inputs. It supplies no general proof of
+  collision resistance, C or Rust correspondence, concrete wire
+  decoding, crash recovery or durable storage. The command relation
+  describes completed calls and carries no fairness guarantee.
 - **Open slices and proof gaps.** S5 covers the stated container scheme.
   There is no arbitrary recursive HIT declaration or general
   productivity inference. Full `Hist` can be infinite. Finite views

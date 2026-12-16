@@ -1,0 +1,38 @@
+def rangeAnswer : Scheme -> (h : Mode) -> Equality (Prod (Root h) (Rows Bytes)) ->
+  Equality Endpoints -> Root h -> Request -> Listed h -> State_h h ->
+  Decision (PageReply h (Rows Bytes)) :=
+  fun s h eq edges d q w c => answerWith (Rows Bytes) (PageReply h (Rows Bytes))
+    (fun xs => pair (partOf (first q) (first (second w))) (pair xs (fromRange s h q w c)))
+    (verifyRange s h eq edges d q w)
+
+def rangeAnswerLaw : (s : Scheme) -> (h : Mode) ->
+  (eq : Equality (Prod (Root h) (Rows Bytes))) -> (edges : Equality Endpoints) ->
+  (t : Complete h) -> (d : Root h) -> (q : Request) -> (w : Listed h) ->
+  (c : State_h h) -> (out : PageReply h (Rows Bytes)) ->
+  Path (Root h) (commitment s h (witness t)) d ->
+  BindingFor s h (witness (first w)) (witness t) ->
+  Path (Decision (PageReply h (Rows Bytes))) (rangeAnswer s h eq edges d q w c) (inl out) ->
+  Path (Prod (Decision (Rows Bytes)) (PageReply h (Rows Bytes)))
+    (pair (verifyRange s h eq edges d q w) out)
+    (pair (inl (sliceAt s h (witness t) (partOf (first q) (first (second w)))))
+      (pair (partOf (first q) (first (second w)))
+        (pair (sliceAt s h (witness t) (partOf (first q) (first (second w))))
+          (cutInterval h (partOf (first q) (first (second w))) c (witness t))))) :=
+  fun s h eq edges t d q w c out trusted binding =>
+    answerPath (Rows Bytes) (PageReply h (Rows Bytes))
+      (fun xs => pair (partOf (first q) (first (second w))) (pair xs (fromRange s h q w c)))
+      (verifyRange s h eq edges d q w) out
+      (sliceAt s h (witness t) (partOf (first q) (first (second w))))
+      (pair (partOf (first q) (first (second w)))
+        (pair (sliceAt s h (witness t) (partOf (first q) (first (second w))))
+          (cutInterval h (partOf (first q) (first (second w))) c (witness t))))
+      (fun xs ok (i : I) =>
+        (fun (install :
+          Path (Decision (Rows Bytes)) (verifyRange s h eq edges d q w) (inl xs) ->
+          Path (Prod (Rows Bytes) (State_h h))
+            (pair xs (fromRange s h q w c))
+            (pair (sliceAt s h (witness t) (partOf (first q) (first (second w))))
+              (cutInterval h (partOf (first q) (first (second w))) c (witness t)))) =>
+          pair (first (install ok @ i))
+            (pair (partOf (first q) (first (second w))) (install ok @ i)))
+        (installRangeChecked s h eq edges t d q w xs c trusted binding))

@@ -2,9 +2,9 @@ aliases|0|=ok|build/langc check test/s5/raw/alias.lang
 conversion|0|=ok|build/langc check test/s5/raw/conversion.lang
 unequal-arguments|1|TYPE_REFL|build/langc check test/s5/raw/bad-delta.lang
 unequal-names|1|TYPE_REFL|build/langc check test/s5/raw/bad-closed.lang
-action|0|kernel=s7-v5 transparent=all name=actionComputes|build/langc evidence build/history.lang actionComputes
-indexed-action|0|kernel=s7-v5 transparent=all name=actionComputes_h|build/langc evidence build/indexed.lang actionComputes_h
-tick|0|kernel=s7-v5 transparent=all name=tickEntry|build/langc evidence build/cells.lang tickEntry
+action|0|kernel=s8-v6 transparent=all name=actionComputes|build/langc evidence build/history.lang actionComputes
+indexed-action|0|kernel=s8-v6 transparent=all name=actionComputes_h|build/langc evidence build/indexed.lang actionComputes_h
+tick|0|kernel=s8-v6 transparent=all name=tickEntry|build/langc evidence build/cells.lang tickEntry
 invert|0|inputs=1 instructions=4|build/langc certify build/cells.lang invert
 invert-false|0|=ok 1|build/langc eval build/cells.lang invert 0
 invert-true|0|=ok 0|build/langc eval build/cells.lang invert 1

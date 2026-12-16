@@ -1,10 +1,10 @@
 trie|0|=ok|build/langc check build/trie.lang
 examples|0|=ok|build/langc check build/s7/radix.lang
-insert|0|kernel=s7-v5 transparent=all name=readInserted|build/langc evidence build/trie.lang readInserted
-congruent|0|kernel=s7-v5 transparent=all name=canonicalCong|build/langc evidence build/trie.lang canonicalCong
+insert|0|kernel=s8-v6 transparent=all name=readInserted|build/langc evidence build/trie.lang readInserted
+congruent|0|kernel=s8-v6 transparent=all name=canonicalCong|build/langc evidence build/trie.lang canonicalCong
 encodings|0|=ok|build/langc check build/encoding.lang
 all-bytes|0|=ok|build/langc check build/s7/byte-lookup.lang
-thresholds|0|kernel=s7-v5 transparent=all name=twoThresholds|build/langc evidence build/s7/encoding.lang twoThresholds
-tree-root|0|kernel=s7-v5 transparent=all name=merkleLink|build/langc evidence build/s7/radix.lang merkleLink
-slots|0|kernel=s7-v5 transparent=all name=storageLink|build/langc evidence build/s7/radix.lang storageLink
-accounts|0|kernel=s7-v5 transparent=all name=ethereumLink|build/langc evidence build/s7/radix.lang ethereumLink
+thresholds|0|kernel=s8-v6 transparent=all name=twoThresholds|build/langc evidence build/s7/encoding.lang twoThresholds
+tree-root|0|kernel=s8-v6 transparent=all name=merkleLink|build/langc evidence build/s7/radix.lang merkleLink
+slots|0|kernel=s8-v6 transparent=all name=storageLink|build/langc evidence build/s7/radix.lang storageLink
+accounts|0|kernel=s8-v6 transparent=all name=ethereumLink|build/langc evidence build/s7/radix.lang ethereumLink

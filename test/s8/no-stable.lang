@@ -1,0 +1,2 @@
+def keepEveryPage : Agree Flag Colour coveredBoth movedPage targetPage :=
+  fun k inside => refl

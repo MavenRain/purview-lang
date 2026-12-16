@@ -1,0 +1,1 @@
+def notRevision : (h : Mode) -> (i : Instance h) -> PropId h i -> RevId h i := fun h i x => x

@@ -1,0 +1,4 @@
+def Packet : Type 0 := List (Fin 256)
+def request : Packet := cons 1 (cons 0 (cons 0 (cons 0 (cons 0 (cons 0 nil)))))
+def generate : Packet -> Option Packet := fun x => pageRun 5 x
+def endFirst : Path (Option Packet) (generate request) (some (cons 3 nil)) := refl

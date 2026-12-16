@@ -1,0 +1,1 @@
+def anotherOwner : (h : Mode) -> (i j : Instance h) -> RevId h i -> RevId h j := fun h i j x => x

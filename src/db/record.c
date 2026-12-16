@@ -54,7 +54,8 @@ static const Rule rules[] = {
   {LEAF,2,"leaf T x:T (T=Free C B X,x:X)"},
   {FORK,3,"fork T c f:T (T=Free C B X,c:C,f:B c->T)"},
   {FREE_IND,5,"freeInd T P l n t:P t (leaf x=>l x,fork c f=>n c f (ind.f))"},
-  {BYTE_RUN,2,"byteRun:Fin17->Bytes->Option Bytes (Bytes=List Fin256; rows-v1; SHA256 Keccak256 forget publish canonical root delta changes rebase replace apply mask logical storage exterior prefix lookup; caps 8192/9216/16/2048/1024)"}
+  {BYTE_RUN,2,"byteRun:Fin17->Bytes->Option Bytes (Bytes=List Fin256; rows-v1; SHA256 Keccak256 forget publish canonical root delta changes rebase replace apply mask logical storage exterior prefix lookup; caps 8192/9216/16/2048/1024)"},
+  {PAGE_RUN,2,"pageRun:Fin11->Bytes->Option Bytes (Bytes=List Fin256; pages-v1; provePoint checkPoint ethGetProof proveRange checkRange proveChanges changeStructure checkChanges collectItems checkEnvelope completedCalls; parse only on parent miss; caps 8192/9216/16/2048/1024/65536/5242880/32/1/6291456/64/128)"}
 };
 
 void set_word(unsigned char *p, uint64_t v, int width) {

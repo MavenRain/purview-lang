@@ -1,0 +1,57 @@
+def mapMaybe : (A B : Type 0) -> (A -> B) -> Option A -> Option B :=
+  fun A B f x => option none (fun a => some (f a)) x
+def orElseView : (A : Type 0) -> Option A -> Option A -> Option A :=
+  fun A x y => option y (fun a => some a) x
+def committedAt : (A : Type 0) -> Option A -> Option A -> Option A -> Option A :=
+  fun A memory emptyView store => orElseView A memory (orElseView A emptyView store)
+def priority : (A : Type 0) -> Option A -> Option A -> Option A -> Option A ->
+  Result Failure A :=
+  fun A pending memory emptyView store =>
+    option (inr missingRevision) (fun a => inl a)
+      (orElseView A pending (committedAt A memory emptyView store))
+def dynamicRevision : (A : Type 0) -> Option A -> Option A -> Option A ->
+  Result Failure (Option A) :=
+  fun A memory emptyView store => inl (committedAt A memory emptyView store)
+def lookupPriority : (A : Type 0) -> (p m e a : A) ->
+  Path (Prod (Result Failure A) (Prod (Result Failure A) (Prod (Result Failure A) (Result Failure A))))
+    (pair (priority A (some p) (some m) (some e) (some a))
+      (pair (priority A none (some m) (some e) (some a))
+        (pair (priority A none none (some e) (some a)) (priority A none none none (some a)))))
+    (pair (inl p) (pair (inl m) (pair (inl e) (inl a)))) := fun A p m e a => refl
+def misses : (A : Type 0) ->
+  Path (Prod (Result Failure A) (Result Failure (Option A)))
+    (pair (priority A none none none none) (dynamicRevision A none none none))
+    (pair (inr missingRevision) (inl none)) := fun A => refl
+
+def synthesize : (h : Mode) -> (i : Instance h) -> Flag -> Option (Pinned h i) :=
+  fun h i matches => flagIf h none
+    (flagIf matches (some (pair (inl none) (fun k => none))) none)
+def defaultLookup : (i : Instance MerkleDB) -> (j : Instance Ethereum) ->
+  Path (Prod (Option (Pinned MerkleDB i)) (Option (Pinned Ethereum j)))
+    (pair (synthesize MerkleDB i flagYes) (synthesize Ethereum j flagYes))
+    (pair none (some (pair (inl none) (fun k => none)))) := fun i j => refl
+
+def byDigest : (h : Mode) -> (A : Type 0) -> Equality (Digest_h h) -> Digest_h h ->
+  List (Prod (Digest_h h) A) -> Option A :=
+  fun h A eq d xs => mapMaybe (Prod (Digest_h h) A) A (fun p => second p)
+    (pick (Prod (Digest_h h) A) (fun p => witness eq d (first p)) xs)
+def matchingRoot : (h : Mode) -> Equality (Digest_h h) -> Digest_h h -> Root h -> Flag :=
+  fun h eq d r => option flagNo (witness eq d) r
+def lookupView : (h : Mode) -> (i : Instance h) -> (State_h h -> Root h) ->
+  Equality (Digest_h h) -> Digest_h h -> Flag -> World h i -> Result Failure (Pinned h i) :=
+  fun h i root eq d general w => priority (Pinned h i)
+    (flagIf general
+      (mapMaybe (Proposal h i) (Pinned h i)
+        (fun p => pair (inr (first p)) (contents h i p))
+        (pick (Proposal h i) (fun p => matchingRoot h eq d (root (contents h i p)))
+          (first (registry h i w)))) none)
+    (mapMaybe (Revision h i) (Pinned h i) (fun r => pair (inl (some (first r))) (second r))
+      (byDigest h (Revision h i) eq d (first (second (first (second w))))))
+    (synthesize h i (matchingRoot h eq d (root (fun k => none))))
+    (mapMaybe (State_h h) (Pinned h i) (fun m => pair (inl none) m)
+      (byDigest h (State_h h) eq d (second (second (first (second w))))))
+def holdLookup : (h : Mode) -> (i : Instance h) -> (State_h h -> Root h) ->
+  Equality (Digest_h h) -> Digest_h h -> Flag -> Handle h i -> Action h i (Handle h i) :=
+  fun h i root eq d general fresh w =>
+    either (fun v => some (pair (inl fresh) (pin h i fresh v w)))
+      (fun e => some (pair (inr e) w)) (lookupView h i root eq d general w)

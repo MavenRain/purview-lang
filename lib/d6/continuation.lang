@@ -1,0 +1,39 @@
+-- An absent report is a serialization failure. A present report gives
+-- the header size, frame count and decoded body size, in that order.
+def FrameInfo : Type 0 := Prod Nat (Prod Nat Nat)
+def frameTests : FrameInfo -> Prod Flag (Prod Flag Flag) :=
+  fun stats => pair (natEq (first stats) 32)
+    (pair (natEq (first (second stats)) 1) (natLe (second (second stats)) 6291456))
+def threeTests : Prod Flag (Prod Flag Flag) -> Flag :=
+  fun r => flagIf (first r) (flagIf (first (second r)) (second (second r)) flagNo) flagNo
+def envelope : Option FrameInfo -> Option Flag :=
+  fun input => option none (fun stats => some (threeTests (frameTests stats))) input
+def testsPassed : (a b c : Flag) -> Yes (flagIf a (flagIf b c flagNo) flagNo) ->
+  Path (Prod Flag (Prod Flag Flag)) (pair a (pair b c)) (pair flagYes (pair flagYes flagYes)) :=
+  fun a b c ok (i : I) => pair (first (bothYes a (flagIf b c flagNo) ok) @ i)
+    (pair (first (bothYes b c (second (bothYes a (flagIf b c flagNo) ok))) @ i)
+      (second (bothYes b c (second (bothYes a (flagIf b c flagNo) ok))) @ i))
+def decodedLaw : (stats : FrameInfo) ->
+  Path (Option Flag) (envelope (some stats)) (some flagYes) ->
+  Path (Prod Flag (Prod Flag Flag)) (frameTests stats)
+    (pair flagYes (pair flagYes flagYes)) :=
+  fun stats ok => testsPassed (first (frameTests stats)) (first (second (frameTests stats)))
+    (second (second (frameTests stats))) (fun i => option flagNo (fun f => f) (ok @ i))
+
+-- A query bound can be longer than a write key. This operation never
+-- constructs evidence of coverage for the next interval.
+def shortOf : Bytes -> Option Bytes -> Flag :=
+  fun k end => option flagYes (fun u => before k u) end
+def nextQuery : Interval -> Option Bytes -> Flag -> Option Interval :=
+  fun q last hasEnd => flagIf hasEnd
+    (option none (fun k => flagIf (shortOf k (second q))
+      (some (pair (some (catList Byte k (cons 0 nil))) (second q))) none) last) none
+
+def continuationLaw : (q : Interval) -> (k : Bytes) -> Yes (shortOf k (second q)) ->
+  Path (Prod (Option Interval) (Prod (Option Interval) (Option Interval)))
+    (pair (nextQuery q (some k) flagYes)
+      (pair (nextQuery q none flagYes) (nextQuery q (some k) flagNo)))
+    (pair (some (pair (some (catList Byte k (cons 0 nil))) (second q))) (pair none none)) :=
+  fun q k beforeEnd (i : I) => pair
+    (flagIf (beforeEnd @ i) (some (pair (some (catList Byte k (cons 0 nil))) (second q))) none)
+    (pair none none)

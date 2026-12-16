@@ -7,6 +7,15 @@ can the client delete? The [design](design/DESIGN.md) lets the client
 replace that certified prefix and keep the remaining keys until the
 next page arrives.
 
+**S8 verified pages and completed commands.** [Check a finite witness](docs/VERIFICATION.md)
+against a trusted mode and root. The range check returns the inclusive
+prefix you can install. A change check can succeed without the starting
+revision. [The command model](docs/COMMANDS.md) shows exactly when
+rebasing keeps that agreement and gives an example where it fails.
+Run `make check-s8` for the paths, negative cases and [bounded comparisons](docs/PAGE-TARGETS.md)
+on the evaluator, IR and Wasm. Binding for the compared states is a
+premise. The wire codec and storage layer remain abstract.
+
 **S7 publication, roots and differences.** [The library](docs/ROOTS.md)
 checks that forgetting a publication recovers the logical state,
 under explicit codec and validity hypotheses. It proves which edits
@@ -44,7 +53,7 @@ putting `ab` keeps `ab` and `b`. Reversing the operations keeps only `b`.
 definitions, inferred types and checking evidence in one portable
 database. An edit either publishes one checked generation or leaves
 the previous generation visible. Use `query` to inspect types, callers,
-proof obligations and dependencies. The `s7-v5` kernel refuses older
+proof obligations and dependencies. The `s8-v6` kernel refuses older
 stores with `DB_VERSION`. Keep the original store and recheck source
 into a fresh path.
 
@@ -77,7 +86,8 @@ lattice assumptions.
 | Compare against the S1 Wasm sample kit | `make kit` | Run the unchanged S1 differential suite under `build/kit/`. |
 | Check the independent finite models | [S1 probes](probe/CAPABILITY.md) | Compare directed graphs, Dedekind forms, histories and update replays. |
 | Compute roots, rebase or replace a complete range | `make check-s7` | Replace a prefix through `ab` and keep `b`. |
-| Authenticate a page | [Design](design/DESIGN.md), planned for S8 | Establish which keys a proof covers before installing them. |
+| Authenticate a page | [Finite verification](docs/VERIFICATION.md) | Establish which keys a proof covers before installing them. |
+| Rebase a verified proposal | [Completed commands](docs/COMMANDS.md) | Check stability on covered keys the proposal left unchanged. |
 | Automate files, processes or HTTP | errand-lang | Run a check and summarize its diagnostics. |
 
 ## Try purview-lang
@@ -113,17 +123,20 @@ prints `ok none` without trapping. `byteEq 0 255` prints `ok 0`.
 The Wasm example returns `0x0000`, a successful false flag. Choose a
 fresh output file each time. `-o` never overwrites a file.
 
-Building `langc` also builds and checks a fixed Wasm module for
-the byte operations. Use the pinned Clang and `wasm-ld` in [PIN](PIN).
-For `make check-target`, `make check-s7`, `make check` and the sanitizer gate, provide
-`wasm-validate` from WABT and the Wasmtime C API. Set
-`WASMTIME_PREFIX` if its `include` and `lib` directories are outside
-`/opt/homebrew`. The compiler itself uses the built-in checked interpreter.
-`make check` runs Clang warning checks, the S2 kernel suite (210 CLI
-cases), the S3 database tests, the S4 library tests (58 CLI cases),
-the S5 tests, six database bundles, both target suites and the
-isolated S1 comparison kit. Allow time for the database to check
-the edited sources again in independent stores.
+Building `langc` also builds and digest-checks both fixed Wasm modules
+(`build/bytes.wasm` and `build/pages.wasm`) for the byte and page
+operations. Use the pinned Clang and `wasm-ld` in [PIN](PIN).
+For `make check-target`, `make check-s7`, `make check-s8`, `make check`
+and the sanitizer gate, provide `wasm-validate` from WABT and the
+Wasmtime C API. Set `WASMTIME_PREFIX` if its `include` and `lib`
+directories are outside `/opt/homebrew`. The compiler itself uses the
+built-in checked interpreter. `make check` runs Clang warning checks,
+the S2 kernel suite (210 CLI cases), the S3, S7 and S8 database CLI
+tests, the S4 library tests (58 CLI cases), the S5 tests, six database
+bundles, all three target suites (`check-target`, `check-s7` and
+`check-s8`), the isolated S1 comparison kit and the dash check. Allow
+time for the database to check the edited sources again in independent
+stores.
 
 ### Try a checked update
 

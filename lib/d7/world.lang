@@ -1,0 +1,77 @@
+-- A serial number is meaningful only within its namespace.
+def Serial : Type 0 := List Unit
+def Token : (A : Type 0) -> A -> Type 0 :=
+  fun A tag => Sigma (actual : A) (Prod (Path A actual tag) Serial)
+def token : (A : Type 0) -> (tag : A) -> Serial -> Token A tag :=
+  fun A tag n => pack tag (pair refl n)
+def Instance : Mode -> Type 0 := Token Mode
+def Role : Type 0 := Sum Unit Flag
+def LocalId : (h : Mode) -> Instance h -> Role -> Type 0 :=
+  fun h i role => Token (Prod (Instance h) Role) (pair i role)
+def RevId : (h : Mode) -> Instance h -> Type 0 := fun h i => LocalId h i (inl unit)
+def PropId : (h : Mode) -> Instance h -> Type 0 := fun h i => LocalId h i (inr flagYes)
+def Handle : (h : Mode) -> Instance h -> Type 0 := fun h i => LocalId h i (inr flagNo)
+def Parent : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Sum (RevId h i) (PropId h i)
+def Revision : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Prod (RevId h i) (State_h h)
+def Proposal : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Prod (PropId h i) (Prod (Parent h i) (Prod (State_h h) (State_h h)))
+def contents : (h : Mode) -> (i : Instance h) -> Proposal h i -> State_h h :=
+  fun h i p => second (second (second p))
+
+-- First arm is an eligible committed or linear source. The second
+-- names a read-only proposal snapshot, never a commit right.
+def Origin : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Sum (Option (RevId h i)) (PropId h i)
+def Pinned : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Prod (Origin h i) (State_h h)
+def Held : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => List (Prod (Handle h i) (Pinned h i))
+def Registry : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Prod (List (Proposal h i)) (Prod (List (PropId h i)) (Held h i))
+def Worker : Type 0 := Sum Unit (Sum Unit Unit)
+def healthy : Worker := inl unit
+def faulted : Worker := inr (inl unit)
+def joined : Worker := inr (inr unit)
+-- Sequence numbers, pending snapshots, worker and completed image.
+def Sequence : Type 0 := List Unit
+def Submission : Mode -> Type 0 := fun h => Prod Sequence (State_h h)
+def Persistence : Mode -> Type 0 :=
+  fun h => Prod Sequence
+    (Prod Sequence (Prod (List (Submission h)) (Prod Worker (Option (State_h h)))))
+def Index : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => List (Prod (Digest_h h) (Revision h i))
+def Archive : Mode -> Type 0 := fun h => List (Prod (Digest_h h) (State_h h))
+-- Store older recent revisions in reverse order. The last revision
+-- is represented separately by the required head of World.
+def History : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Prod (List (Revision h i)) (Prod (Index h i) (Archive h))
+def World : (h : Mode) -> Instance h -> Type 0 :=
+  fun h i => Prod (Revision h i) (Prod (History h i) (Prod (Registry h i) (Persistence h)))
+def registry : (h : Mode) -> (i : Instance h) -> World h i -> Registry h i :=
+  fun h i w => first (second (second w))
+def rights : (h : Mode) -> (i : Instance h) -> World h i -> List (PropId h i) :=
+  fun h i w => first (second (registry h i w))
+def held : (h : Mode) -> (i : Instance h) -> World h i -> Held h i :=
+  fun h i w => second (second (registry h i w))
+def storage : (h : Mode) -> (i : Instance h) -> World h i -> Persistence h :=
+  fun h i w => second (second (second w))
+def register : (h : Mode) -> (i : Instance h) -> World h i -> Registry h i -> World h i :=
+  fun h i w reg => pair (first w) (pair (first (second w)) (pair reg (storage h i w)))
+def pin : (h : Mode) -> (i : Instance h) -> Handle h i -> Pinned h i -> World h i -> World h i :=
+  fun h i a view w => register h i w
+    (pair (first (registry h i w)) (pair (rights h i w) (cons (pair a view) (held h i w))))
+def pinProposal : (h : Mode) -> (i : Instance h) ->
+  Handle h i -> Proposal h i -> World h i -> World h i :=
+  fun h i a p => pin h i a (pair (inr (first p)) (contents h i p))
+def liveRead : (h : Mode) -> (i : Instance h) -> World h i ->
+  Prod (Revision h i) (Prod (List (PropId h i)) (Held h i)) :=
+  fun h i w => pair (first w) (pair (rights h i w) (held h i w))
+def pinned : (h : Mode) -> (i : Instance h) -> (v : World h i) ->
+  (p : Proposal h i) -> (a : Handle h i) ->
+  Path (Prod (Revision h i) (Prod (List (PropId h i)) (Held h i)))
+    (liveRead h i (pinProposal h i a p v))
+    (pair (first v) (pair (rights h i v)
+      (cons (pair a (pair (inr (first p)) (contents h i p))) (held h i v)))) :=
+  fun h i v p a => refl

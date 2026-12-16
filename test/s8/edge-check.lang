@@ -1,0 +1,6 @@
+def edgeCases : Path (Prod Flag (Prod Flag (Prod Flag Flag)))
+  (pair (anchored none (some nil) none)
+    (pair (anchored none (some nil) (some (cons 1 nil)))
+      (pair (anchored none (some nil) (some nil))
+        (anchored (some nil) (some nil) none))))
+  (pair flagNo (pair flagNo (pair flagYes flagYes))) := refl
