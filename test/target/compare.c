@@ -236,6 +236,39 @@ static void vary(Kernel *k, unsigned arg, unsigned pos) {
   }
 }
 
+#ifdef TEST_EVM
+/* Reproduce the inputs from test/js/boundary.mjs. The independent
+   BigInt driver compares each pair and the entire framed answer. */
+static int full_words;
+static uint64_t next_word(uint64_t *x) {
+  *x^=*x<<13;
+  *x^=*x>>7;
+  *x^=*x<<17;
+  return *x;
+}
+static void pair_case(Kernel *k,uint64_t a,uint64_t b) {
+  integer(input,a);
+  integer(input+8,b);
+  good(k);
+}
+static void arithmetic_cases(Kernel *k) {
+  CHECK(size==16);
+  uint64_t x=UINT64_C(0x4312fedca765890b);
+  for (unsigned j=0;j<1024;j++) {
+    uint64_t a=next_word(&x);
+    uint64_t b=next_word(&x);
+    uint64_t d=b>>(j%64);
+    if (!d) d=1;
+    pair_case(k,a,b);
+    pair_case(k,a,d);
+    pair_case(k,a,UINT64_MAX-a);
+    pair_case(k,UINT64_MAX/d,d);
+    if (d>1) pair_case(k,UINT64_MAX/d+1,d);
+    pair_case(k,a,a);
+  }
+}
+#endif
+
 static void check_one(Kernel *env, const char *name) {
   which=name;
   size=0;
@@ -257,9 +290,14 @@ static void check_one(Kernel *env, const char *name) {
   for (unsigned i=0;i<entry->plan.count;i++)
     seen|=1u<<entry->plan.code[i].op;
   instantiate();
+  oracle_entry(modules,entry,NULL,&image);
   vector_entry(modules,env->file,name,&image);
   unsigned before=answers, errors=refusals, empty=absences;
   malformed(&k);
+#ifdef TEST_EVM
+  if (full_words) arithmetic_cases(&k);
+  else
+#endif
   if (size==64) {
     for (unsigned i=0;i<EDGES;i++) {
       for (unsigned j=0;j<8;j++) integer(input+8*j,edge[i]);
@@ -307,10 +345,32 @@ static void suite(const char *path, const char *const *names) {
   arena_release(&k.arena);
 }
 
-int main(void) {
+int main(int argc,char **argv) {
   which="engine";
   engine=wasm_engine_new();
   CHECK(engine);
+#ifdef TEST_EVM
+  if (argc==2 && !strcmp(argv[1],"--words")) {
+    const char *ops[]={"plus","times","minus","divide","modulo","lessEq","equal",NULL};
+    full_words=1;
+    suite("test/kernel/entries.lang",ops);
+    wasm_engine_delete(engine);
+    CHECK(modules==7 && answers==42756 && refusals==14);
+    oracle_end(7,42756,14);
+    return 0;
+  }
+  if (argc==2 && !strcmp(argv[1],"--fixtures")) {
+    const char *old[]={"price",NULL}, *added[]={"measured","observed",NULL};
+    suite("test/target/bounds.lang",old);
+    suite("test/evm/laws.lang",added);
+    wasm_engine_delete(engine);
+    CHECK(modules==3 && answers==1571 && absences==235 && refusals==13);
+    oracle_end(3,1571,13);
+    return 0;
+  }
+#endif
+  (void)argv;
+  CHECK(argc==1);
   const char *base[]={"plus","times","divide","modulo","minus","lessEq","equal",
     "answer","double","ticket","fromIndex","choose","done","maybe","chooseOp","a7",NULL};
   const char *more[]={"limit","wide","mix","withEvidence","noneNat","yes","no","star","lastWord",
@@ -323,6 +383,7 @@ int main(void) {
   suite("build/cells.lang",cells);
   suite("build/history.lang",history);
   wasm_engine_delete(engine);
+  oracle_end(31,136057,93);
   CHECK(seen==(1u<<(M_MOD+1))-1 && absences && refusals && modules==31);
   printf("target: %u modules, %u answers (%u none), %u refused inputs and %u negative export lengths, "
          "all %u opcodes, zero mismatches\n",modules,answers,absences,refusals,modules,M_MOD+1);

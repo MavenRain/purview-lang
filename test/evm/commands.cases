@@ -1,0 +1,47 @@
+laws|0|=ok|build/langc check test/evm/laws.lang
+value|0|=0x00015555555555555555|build/langc eval-hex test/evm/laws.lang measured 0x00ffffffffffffffff0000000000000003
+overflow|0|=0x0000|build/langc eval-hex test/evm/laws.lang measured 0x01ffffffffffffffff0000000000000002
+word|0|evm-v1 entry=measured|build/langc evm test/evm/laws.lang measured
+byte|0|evm-v1 entry=observed|build/langc evm test/evm/laws.lang observed
+sum|0|evm-v1 entry=plus|build/langc evm test/kernel/entries.lang plus
+limit|0|input_max=64 output_max=10|build/langc evm test/target/bounds.lang limit
+fork|0|fork=cancun|build/langc evm test/target/bounds.lang price
+identity|0|hash=0230516917717d9efd7d80be8b2766a4eb98cf5c229acfa80db09717796f27b7|build/langc evm test/target/bounds.lang price
+rules|0|rules=2db125f81d1cdc3313ff135c7b89780c31598c732e1c640de565a7080a518a00|build/langc evm test/target/bounds.lang price
+sha|0|evm-v1 entry=sha256|build/langc evm lib/d4/entries.lang sha256
+keccak|0|evm-v1 entry=keccak256|build/langc evm lib/d4/entries.lang keccak256
+items|0|evm-v1 entry=collectItems|build/langc evm lib/d6/entries.lang collectItems
+report|0|evm-v1 entry=checkEnvelope|build/langc evm lib/d6/entries.lang checkEnvelope
+absent|1|REFUSE_ENTRY|build/langc evm test/evm/laws.lang absent
+entry|1|REFUSE_ARGS|build/langc evm test/evm/laws.lang
+output|1|REFUSE_ARGS|build/langc evm test/evm/laws.lang measured -o
+option|1|REFUSE_ARGS|build/langc evm test/evm/laws.lang measured --skip x
+check|1|REFUSE_ARGS|build/langc check-evm test/evm/laws.lang measured
+extra|1|REFUSE_ARGS|build/langc check-evm test/evm/laws.lang measured x y
+run|1|REFUSE_ARGS|build/langc run-evm test/evm/laws.lang measured missing
+no-gas|1|REFUSE_GAS|build/langc run-evm test/evm/laws.lang measured missing 0x
+partial|1|REFUSE_ARGS|build/langc run-evm test/evm/laws.lang measured x 0x --gas 1 --limits 1
+wrong|1|REFUSE_ARGS|build/langc run-evm test/evm/laws.lang measured x 0x --fee 1
+first-arg|1|REFUSE_ARGS|build/langc evm test/target/bounds.lang firstWide
+first-step|1|REFUSE_STEPS|build/langc evm test/target/bounds.lang firstOver
+path|1|REFUSE_TYPE|build/langc evm test/target/bounds.lang endpoint
+path-use|1|REFUSE_DEMAND|build/langc evm test/target/bounds.lang pathResult
+transport|1|REFUSE_DEMAND|build/langc evm test/target/bounds.lang carried
+kan|1|REFUSE_DEMAND|build/langc evm test/target/bounds.lang residual
+dead|1|REFUSE_DEMAND|build/langc evm test/target/bounds.lang unselected
+higher|1|REFUSE_TYPE|build/langc evm test/kernel/entries.lang higher
+type|1|REFUSE_TYPE|build/langc evm test/kernel/entries.lang pairOut
+dependent|1|REFUSE_TYPE|build/langc evm test/kernel/entries.lang any
+index|1|REFUSE_INDEX|build/langc evm test/kernel/entries.lang noInputs
+evidence|1|REFUSE_TYPE|build/langc evm test/kernel/entries.lang guarded
+overflow-risk|1|REFUSE_TRAP|build/langc evm test/kernel/bad-add.lang sum
+divide-risk|1|REFUSE_PARTIAL|build/langc evm test/kernel/bad-div.lang unsafe
+bad-law|1|TYPE_REFL|build/langc evm test/kernel/bad-refl.lang price
+dynamic|1|REFUSE_DEMAND|build/langc evm test/s7/bad-selector.lang select
+compound|1|REFUSE_DEMAND|build/langc evm test/s7/bad-body.lang extra
+dynamic-page|1|REFUSE_DEMAND|build/langc evm test/s8/dynamic.lang choosePage
+recursion|1|REFUSE_REC|build/langc evm test/check/rec.lang run
+import|1|PARSE_EXPECT|build/langc evm probe/kit/import.lang run
+root|1|REFUSE_TARGET|build/langc evm lib/d4/entries.lang rootRows
+range|1|REFUSE_TARGET|build/langc evm lib/d6/entries.lang checkRange
+world|1|REFUSE_TARGET|build/langc evm lib/d6/entries.lang completedCalls

@@ -381,6 +381,7 @@ static void compile(unsigned op) {
         b.stack==22624 && b.bytes==851334);
 #endif
   instantiate(p);
+  oracle_entry(op,NULL,&p->ir,&p->image);
   vector_entry(op,source.file,names[op],&p->image);
   limits(p);
   arena_release(&k.arena);
@@ -471,9 +472,11 @@ int main(void) {
   arena_release(&source.arena);
   free(scratch);
 #ifdef TEST_PAGES
+  oracle_end(11,15064,56);
   printf("S8 target %d modules, %u cases, %u refusals, %u bad exports\n",
          OPERATIONS,checks,refusals,negative);
 #else
+  oracle_end(17,42344,85);
   printf("S7 target %d modules, %u cases, %u MerkleDB and %u Ethereum model comparisons, "
          "%u refusals, %u bad exports\n",
          OPERATIONS,cases,prior-cases,checks-prior,refusals,negative);

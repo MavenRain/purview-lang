@@ -10,6 +10,7 @@
 #include "target/wasm.h"
 #include "target/byte.h"
 #include "target/js.h"
+#include "target/evm.h"
 
 static int io(Kernel *k, const char *path) {
   diag_fail(&k->diag,"IO",NULL,"cannot read or create artifact %s",path);
@@ -248,7 +249,66 @@ static int js_target(Kernel *k,size_t slot,int argc,char **argv,int run,int chec
   return 0;
 }
 
+static void show_evm(EvmEntry entry,const EvmFile *file) {
+  const EntryId *id=entry.scalar?&entry.scalar->entry:&entry.packet->entry;
+  char def[65],rules[65],type[65];
+  hash_hex(id->definition,def);
+  hash_hex(id->rules,rules);
+  hash_hex(id->type,type);
+  const EvmCert *c=&file->cert;
+  printf("evm-v1 entry=%s hash=%s type=%s rules=%s\n",id->name,def,type,rules);
+  printf("fork=cancun cost_version=1 value=0 input_max=%u output_max=%u\n",c->input,c->output);
+  printf("body=%u runtime=%u init=%zu ops=%u peak=%u memory=%u depth=%u\n",
+         c->body,c->runtime,file->len,c->vm.ops,c->vm.peak,c->vm.memory,c->depth);
+  printf("gas=%llu call_total_max=%llu create_frame=%llu create_total=%llu\n",
+         (unsigned long long)c->vm.gas,(unsigned long long)c->call,
+         (unsigned long long)c->create,(unsigned long long)c->deploy);
+  printf("steps=%llu frames=%llu stack=%llu bytes=%llu\n",
+         (unsigned long long)c->host.steps,(unsigned long long)c->host.frames,
+         (unsigned long long)c->host.stack,(unsigned long long)c->host.bytes);
+}
+
+static int evm_target(Kernel *k,size_t slot,const char *cmd,int argc,char **argv) {
+  int run=!strcmp(cmd,"run-evm"),check=!strcmp(cmd,"check-evm");
+  if (run) {
+    if (argc==2) refuse(k,"REFUSE_GAS","supply --gas at entry");
+    if ((argc!=4 && (argc!=9 || strcmp(argv[4],"--limits"))) || strcmp(argv[2],"--gas"))
+      refuse(k,"REFUSE_ARGS","expected artifact, input, --gas G and optional four limits");
+  } else if (check?argc!=1:(argc && (argc!=2 || strcmp(argv[0],"-o"))))
+    refuse(k,"REFUSE_ARGS","wrong target arguments");
+  EvmEntry entry={0};
+  if (byte_candidate(k->defs[slot].value)) entry.packet=checked_bytes(k,slot);
+  else entry.scalar=checked_entry(k,slot);
+  EvmFile *file=allocate(k,sizeof *file);
+  const char *e=evm_build(entry,file);
+  if (e) refuse(k,e,"cannot encode checked EVM entry");
+  if (!run && !check) {
+    if (argc) return save(k,argv[1],file->bytes,file->len);
+    show_evm(entry,file);
+    return 0;
+  }
+  if (load_file(k,argv[0],file->bytes,sizeof file->bytes,&file->len)) return 2;
+  e=evm_validate(entry,file->bytes,file->len,&file->cert);
+  if (e) refuse(k,e,"expected the complete EVM artifact for this entry");
+  if (check) { puts("ok"); return 0; }
+  /* Fixed order: limits refuse before gas. */
+  Budget host=limits(k,argc-2,argv+2,file->cert.host);
+  uint64_t gas=scalar_decimal(k,argv[3]);
+  EvmPermit permit={host,gas,file->cert.depth};
+  uint8_t *input=allocate(k,BYTE_IN),*output=allocate(k,BYTE_OUT);
+  size_t n=file->cert.input,written;
+  if (entry.scalar) scalar_hex(k,argv[1],input,(unsigned)n);
+  else n=byte_hex(k,argv[1],input,0);
+  e=evm_launch(entry,file->bytes,file->len,&permit,allocate(k,EVM_SPACE),EVM_SPACE,
+               input,n,output,BYTE_OUT,&written);
+  if (e) refuse(k,e,"EVM admission failed");
+  print_hex(output,written);
+  return 0;
+}
+
 int target_command(Kernel *k, size_t slot, const char *cmd, int argc, char **argv) {
+  if (!strcmp(cmd,"evm") || !strcmp(cmd,"check-evm") || !strcmp(cmd,"run-evm"))
+    return evm_target(k,slot,cmd,argc,argv);
   int run=!strcmp(cmd,"run-wasm") || !strcmp(cmd,"run-ir") || !strcmp(cmd,"run-js");
   int abi=!strcmp(cmd,"abi"), check=!strcmp(cmd,"check-wasm") || !strcmp(cmd,"check-js");
   if (run) {

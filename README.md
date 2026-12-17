@@ -7,6 +7,12 @@ can the client delete? The [design](design/DESIGN.md) lets the client
 replace that certified prefix and keep the remaining keys until the
 next page arrives.
 
+**S10 offline EVM bytecode.** The third target checks scalar entries,
+SHA-256, Keccak-256, `collectItems` and `checkEnvelope` on Cancun.
+[Try the price example](docs/EVM-TARGETS.md#try-a-scalar) to inspect
+the image, bind it to source and run it with an explicit gas grant.
+The other row and page selectors remain disabled on this target.
+
 **S9 JS ES modules.** [Build and check a self-contained module](docs/JS-TARGETS.md)
 for a scalar, row or page entry. Wasm is the first target. Both
 targets use the same checked IR and answer bytes. The JS launcher
@@ -69,7 +75,6 @@ directed twisted cubes, separate Dedekind equality paths, `hcomp`,
 `transp`, `Glue`, checked univalence at `Type 0` and `Type 1`, fixed
 higher inductive types (`Coeq`, `Trunc`, `SetTrunc`) and a bounded
 scalar evaluator with R1 refusals.
-`evm` still gives `REFUSE_TARGET`.
 The S1 Wasm kit remains available separately via `make kit`
 as a comparison baseline. Authenticated publication, physical traversal
 and execution proofs remain future work.
@@ -90,6 +95,7 @@ lattice assumptions.
 | Check cells, bounded observations or history equality | `make check-cells` | Compare keep and delete on a blank map, then after a preceding put. |
 | Compare scalar entries across the evaluator, IR and Wasm | `make check-target` | Check all inputs of `invert` and `presenceEntry` and all byte pairs for `byteEq` and `byteLe`. |
 | Compare JS with the evaluator, IR and Wasm | `make check-js` | Check the same 59 entries, host limits, byte encodings and failures. |
+| Compare EVM with those targets | `make check-evm` | Check Cancun stack, memory, gas and creation bounds. Compare complete replies with the local geth engine. |
 | Compare against the S1 Wasm sample kit | `make kit` | Run the unchanged S1 differential suite under `build/kit/`. |
 | Check the independent finite models | [S1 probes](probe/CAPABILITY.md) | Compare directed graphs, Dedekind forms, histories and update replays. |
 | Compute roots, rebase or replace a complete range | `make check-s7` | Replace a prefix through `ab` and keep `b`. |
@@ -136,18 +142,21 @@ fresh output file each time. `-o` never overwrites a file.
 Building `langc` also builds and digest-checks both fixed Wasm modules
 (`build/bytes.wasm` and `build/pages.wasm`) for the byte and page
 operations. Use the pinned Clang and `wasm-ld` in [PIN](PIN).
-For `make check-target`, `make check-s7`, `make check-s8`, `make check-js`, `make check`
+For `make check-target`, `make check-s7`, `make check-s8`, `make check-js`, `make check-evm`, `make check`
 and the sanitizer gate, provide `wasm-validate` from WABT and the
 Wasmtime C API. Set `WASMTIME_PREFIX` if its `include` and `lib`
 directories are outside `/opt/homebrew`. The checked Wasm launcher
 uses the built-in interpreter. `run-js` and the JS checks require
 Node `v23.10.0` on a trusted search path. See the
 [host contract](docs/JS-TARGETS.md#host-boundary-and-admission).
+The EVM comparisons and sanitizer gate also use the pinned local
+`/opt/homebrew/bin/evm`. The compiler and checked `run-evm` command
+use the built-in machine. They need no network or external engine.
 `make check` runs Clang warning checks,
 the S2 kernel suite (210 CLI cases), the S3, S7 and S8 database CLI
 tests, the S4 library tests (58 CLI cases), the S5 tests, six database
 bundles, the three Wasm suites (`check-target`, `check-s7` and
-`check-s8`), `check-js`, the isolated S1 kit and the dash check. Allow
+`check-s8`), `check-js`, `check-evm`, the isolated S1 kit and the dash check. Allow
 time for the database to check the edited sources again in independent
 stores.
 

@@ -227,6 +227,9 @@ The [S6 to S10 entry contract](../SPEC.md#7-target-and-instance-encoding)
 also excludes uncaught JS exceptions and unsupported host failures.
 No resource exhaustion test was needed to infer the documented Wasm
 allocator limit. A guard verdict measures this run only.
+The table describes the seed. [S10](../docs/EVM-TARGETS.md)
+checks a stateless Cancun subset with a caller-supplied gas grant
+and independent offline engine comparisons.
 
 ## Independent models
 

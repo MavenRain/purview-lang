@@ -49,7 +49,8 @@ distinct from a rejected call.
   during source checking, lowering or admission. An unknown command,
   a missing source-file argument or an artifact I/O failure gives exit 2.
   [S9](JS-TARGETS.md) adds `js`, `check-js` and `run-js` with the
-  same scalar IR and layouts. `evm` still gives `REFUSE_TARGET`.
+  same scalar IR and layouts. [S10](EVM-TARGETS.md) adds `evm`,
+  `check-evm` and `run-evm`. Require the Cancun entry gas separately.
 
 ## What can run
 

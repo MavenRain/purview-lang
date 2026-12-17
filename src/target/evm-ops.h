@@ -1,0 +1,15 @@
+#ifndef PURVIEW_EVM_OPS_H
+#define PURVIEW_EVM_OPS_H
+#include "target/evm.h"
+
+enum {
+  E_ADD=1, E_MUL=2, E_SUB=3, E_DIV=4, E_MOD=6,
+  E_LT=0x10, E_GT=0x11, E_EQ=0x14, E_ZERO=0x15, E_SHR=0x1c, E_HASH=0x20,
+  E_VALUE=0x34, E_LOAD=0x35, E_SIZE=0x36, E_COPY=0x37, E_RETURN_SIZE=0x3d,
+  E_POP=0x50, E_READ=0x51, E_STORE=0x52, E_BYTE=0x53,
+  E_BRANCH=0x57, E_LABEL=0x5b, E_PUSH=0x5f, E_DUP=0x80, E_SWAP=0x90,
+  E_RETURN=0xf3, E_STATIC=0xfa
+};
+enum { E_PAYLOAD=64, E_SHA_GAS=60+12*(PV_INPUT/32), E_LOOP=480,
+       E_RUNS=(PV_INPUT-9)/16 };
+#endif

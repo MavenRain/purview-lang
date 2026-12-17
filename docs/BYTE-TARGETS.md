@@ -97,7 +97,7 @@ alignment hints, index bounds and the wrapper shape. It rejects
 recursion by computing transitive closure on 32 call bitsets. There
 are no imports, indirect calls, host callbacks, growth, division,
 unreachable instructions or floating point. The pinned program has
-5,229 body instructions including ends. Two more constants initialize
+5,227 body instructions including ends. Two more constants initialize
 the global and the data offset.
 
 The export is `run(i32 framedSize) -> i32`. Zero signals an invalid
@@ -322,5 +322,6 @@ helpers and available stack for a different build or refuse admission.
 See [validation](VALIDATION.md) for the independent Wasm engine and
 validator, refusal tests and open obligations. [S9](JS-TARGETS.md)
 uses the same byte IR, selectors, layouts and resolved operations in
-a JS ES module with separate host checks. EVM bytecode generation
-remains disabled with `REFUSE_TARGET`.
+a JS ES module with separate host checks. [S10](EVM-TARGETS.md)
+supports `sha256` and `keccak256` on Cancun. Other row selectors
+still give `REFUSE_TARGET`.

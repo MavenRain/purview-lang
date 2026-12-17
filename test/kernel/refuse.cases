@@ -20,7 +20,7 @@ no-size|1|REFUSE_STEPS|build/langc certify test/kernel/entries.lang a8
 no-args|1|REFUSE_ARGS|build/langc certify test/kernel/entries.lang tooMany
 wasm|0|0x0061736d01000000|build/langc build test/kernel/entries.lang answer
 js|0|js-v1 entry=plus|build/langc js test/kernel/entries.lang plus
-no-evm|1|REFUSE_TARGET|build/langc evm test/kernel/entries.lang plus
+evm|0|evm-v1 entry=plus|build/langc evm test/kernel/entries.lang plus
 lowering|0|ir-v1 entry=plus|build/langc ir test/kernel/entries.lang plus
 abi|0|wasm-v1 entry=plus|build/langc abi test/kernel/entries.lang plus
 check-extra|1|REFUSE_ARGS|build/langc check test/kernel/entries.lang extra

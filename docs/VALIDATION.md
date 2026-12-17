@@ -8,6 +8,90 @@ All guarded runs use `probe/guard.py` and verify guard verdict `exit`
 separately from the child exit status. A caught trap, timeout, memory
 kill or finite sample never counts as a proof.
 
+## S10 checked EVM bytecode
+
+Use the four guarded commands below with the [S10 pin](../PIN).
+The first two targets and all S9 checks still run. For just the
+third target use the same guard with `make check-evm`. It includes
+`check-evm-pins` and `check-evm-files`. Pin the local geth binary
+by hash before using it. No remote node or account is needed.
+
+### Comparisons
+
+The [C driver](../test/evm/oracle.c) takes the same canonical frames
+as the evaluator, common IR and Wasm runs. It checks the launcher
+and compares complete successful replies with the [independent
+engine](../test/evm/engine.c). Read the final error field even on
+a zero exit. Check first trace gas for each call and the bytes and
+length of every result. The JS reader consumes these same cases.
+Malformed input to the host must fail before delivery. In-band
+`none` stays a successful answer.
+
+| EVM profile | Images | Answers | Of which none | Shared input refusals |
+|---|---:|---:|---:|---:|
+| Scalar | 31 | 136,057 | 486 | 93 |
+| SHA-256 and Keccak-256 | 2 | 125 | 0 | 10 |
+| Collector and envelope | 2 | 8,176 | 25 | 10 |
+| Total | 35 | 144,358 | 511 | 113 |
+
+The 15 other row and nine other page selectors must fail with
+`REFUSE_TARGET`. Keep their Wasm and JS tests. In particular, the
+9,216-byte output boundary and the 64 partial reads refusal still
+run there. See [the size experiment](EVM-TARGETS.md#comparisons-and-limits)
+for one rejected table layout. It gives no bound on other layouts.
+
+- Separately compare `price`, `measured` and `observed` on 1,571
+  answers, including 235 absent options, and 13 refusals. The
+  [source laws](../test/evm/laws.lang) keep the word, option,
+  finite byte and list types. Check the seven full-width scalar
+  cases on 42,756 answers against the independent BigInt calculation,
+  with 6,097 absent options and 14 refusals. The digest supplement
+  below uses the same messages at every admitted prefix length.
+- Of the six S9 EVM refusals, three scalar entries now succeed.
+  Check `plus` in the kernel suite (74 accepted, 136 refused),
+  `presenceEntry` in S5 (56 and 128) and `price` in S6 (17 and 26).
+  Keep the `rootRows` and both `completedCalls` refusals. The other
+  S9 counts stand. The [new CLI suite](../test/evm/commands.cases)
+  has 14 successes and 33 refusals. The [file client](../test/evm/files.h)
+  checks 16 comparisons on eight images, 73 successful calls and
+  43 exact refusals. Include file, entry, type, rule, canonical body,
+  cost, fork, gas and host limits.
+- Keep the same rules, frames, evidence and database encoding.
+  Compare the six updated programs, the eight additional runs and
+  all eight unedited proof queries as below. Test old versions as
+  before. The EVM image has its own version and is never a store.
+
+### Resources
+
+These are offline Cancun bounds for the examples in the tests.
+Gas at PC 0 excludes the parent. Frame creation includes code
+deposit. Total creation adds intrinsic charges at the actual byte
+values. See [the cost rules](EVM-TARGETS.md#gas-and-sizes) for the
+caller, expansion, forwarding, calldata and host assumptions.
+
+| Entry | Runtime bytes | Init bytes | Peak words | Gas at PC 0 | Creation frame | Total creation |
+|---|---:|---:|---:|---:|---:|---:|
+| `price` | 261 | 271 | 2 | 75 | 52270 | 108628 |
+| `measured` | 518 | 528 | 3 | 382 | 103718 | 163064 |
+| `sha256` | 331 | 341 | 6 | 5169 | 66282 | 123704 |
+| `keccak256` | 314 | 324 | 3 | 3408 | 62876 | 120062 |
+| `collectItems` | 663 | 673 | 3 | 245748 | 132742 | 195414 |
+| `checkEnvelope` | 376 | 386 | 4 | 315 | 75288 | 133422 |
+
+Use [limits.c](../test/evm/limits.c) for arithmetic, mutations,
+exact limits, one short, missing guarantees and the first rejected
+sizes. Check creation separately from direct execution of raw
+initcode. A runtime of 24,576 bytes needs 4,920,976 frame gas.
+A unit less must fail at code deposit. Also reject 24,577 runtime
+bytes and 49,153 init bytes. The counted loop test takes 22,034 gas
+at 511 iterations. A cheap path may leave gas unused. The checked
+host still requires the full certified allowance at entry.
+
+Keep the assumptions and [hand arguments](EVM-TARGETS.md#lowering-arguments)
+separate from finite comparisons. The local checks give no proof of
+remote execution, concrete proof wire, persistent store implementation
+or Rust correspondence. Execution proofs remain open.
+
 ## S9 checked JS ES modules
 
 Use the same pinned tools. Keep Wasm first. Set `D` to a new private
@@ -90,8 +174,8 @@ to the shared input refusals.
 | S8 database | 8 | 4 |
 | S9 | 5 | 30 |
 
-Only five earlier `js` rows for supported entries move from
-`REFUSE_TARGET` to success. Retain every `evm` refusal. Use the
+At S9 five earlier `js` rows for supported entries moved from
+`REFUSE_TARGET` to success. All `evm` rows then failed. Use the
 earlier counts below when reproducing the previous stages. Keep
 the 813 isolated S1 cases, the 31-file corpus, the bounded trace,
 the five record profiles and all replay tests.
@@ -1332,8 +1416,9 @@ Matching traps check the kit baseline only; they do not satisfy R1.
   S7 adds [publication, roots and complete replacements](ROOTS.md)
   and [byte execution](BYTE-TARGETS.md). S8 adds [authenticated
   transitions](COMMANDS.md) and S9 adds [JS ES modules](JS-TARGETS.md).
-  EVM bytecode (S10) and non-lattice
-  post-quantum zero-knowledge execution proofs (S11) remain open.
+  S10 adds [stateless EVM entries](EVM-TARGETS.md).
+  Non-lattice post-quantum zero-knowledge execution proofs (S11)
+  remain open.
 
 ## Design and request integrity
 

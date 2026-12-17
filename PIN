@@ -9,3 +9,7 @@ WASM_CC defaults to /opt/homebrew/opt/llvm@22/bin/clang. WASM_LD defaults to was
 The build checks both module digests. See docs/BYTE-TARGETS.md and docs/PAGE-TARGETS.md.
 Use the tools on PATH. The S0 gate passed on 2026-12-13.
 See docs/VALIDATION.md for the checks and docs/host/README.md for the kit.
+S10 offline EVM tests, /opt/homebrew/bin/evm 1.14.12-stable.
+SHA-256 cc61a22e4e809cebc11fcf58541b9f35df18f24b7991d738392dc2bdd4793b31
+Legacy bytecode, Cancun active from time zero. No post-Cancun rules.
+Cost table 1 and caller assumptions are in docs/EVM-TARGETS.md.

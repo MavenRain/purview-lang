@@ -1,0 +1,22 @@
+-- At the target boundary absence is data, even in either branch.
+def measured : Flag -> Nat -> Nat -> Option Nat :=
+  fun chooseProduct x y =>
+    flagIf chooseProduct (checkedMul x y) (checkedDiv x y)
+def largest := 18446744073709551615
+def edgeResults : Path
+  (Prod (Prod (Option Nat) (Option Nat)) (Prod (Option Nat) (Option Nat)))
+  (pair (pair (measured flagYes largest 1) (measured flagYes largest 2))
+        (pair (measured flagNo largest 3) (measured flagNo largest 0)))
+  (pair (pair (some largest) none)
+        (pair (some 6148914691236517205) none)) := refl
+
+-- Keep the type of a one-byte observation and the unused field.
+def observed : Fin 256 -> Flag -> Fin 1 -> Fin 256 :=
+  fun octet picked unused => flagIf picked octet 0
+def byteEdges : Path (Prod (Fin 256) (Fin 256))
+  (pair (observed 255 flagYes 0) (observed 255 flagNo 0))
+  (pair 255 0) := refl
+
+def malformed : Path
+  (Prod (Option (List (Fin 256))) (Option (List (Fin 256))))
+  (pair (pageRun 8 nil) (pageRun 9 nil)) (pair none none) := refl

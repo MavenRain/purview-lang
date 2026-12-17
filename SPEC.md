@@ -37,8 +37,8 @@ and complete replacements and adds [bounded byte entries](docs/BYTE-TARGETS.md).
 commands](docs/COMMANDS.md) and finite implementation laws, with
 [bounded page and trace entries](docs/PAGE-TARGETS.md).
 [S9](docs/JS-TARGETS.md) implements the JS ES module for those same
-entries. EVM bytecode, execution proofs and authenticated stores
-remain open.
+entries. [S10](docs/EVM-TARGETS.md) checks a stateless subset on
+the EVM. Execution proofs and authenticated stores remain open.
 
 ## 2. Programs
 
@@ -662,6 +662,14 @@ Refuse if even one dynamic allowance is missing. Historical
    costs where applicable. A check that can itself run out of gas is
    insufficient. No deliberate reverts for modeled failures. Keep an
    entry disabled if the caller contract cannot be enforced.
+   [S10](docs/EVM-TARGETS.md) implements legacy Cancun bytecode for
+   scalar IR v1, byte selectors 0 and 1 and page selectors 8 and 9.
+   Bind the exact creation and runtime bytes, including the IR and
+   versioned charges. The checked local launcher requires an explicit
+   grant, meters the code from PC 0 and compares the complete private
+   result with the IR before admitting delivery. Only SHA-256 may
+   make a call, to precompile 2 with fixed gas and bounded spans.
+   All other byte and page selectors stay at `REFUSE_TARGET`.
 
 A loader may refuse before entry. Once admitted, no allowed execution
 can trap, throw, diverge or exhaust a resource. The
@@ -741,8 +749,9 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   with the same admission discipline. General recursion, productive reader
   work and richer compound layouts remain open. S9 checks the JS
   boundary and charges execution and delivery for the three profiles.
-  EVM bytecode with gas accounting (S10) remains disabled with
-  `REFUSE_TARGET`.
+  S10 checks stack, code, memory, gas and the caller boundary for
+  [the Cancun subset](docs/EVM-TARGETS.md). The remaining selectors
+  need separate lowerings and bounds.
 - **O4, S4 to S8.** [Views and patches](docs/VIEWS.md) records the
   checked D1 and D2 laws, byte premises and finite observations.
   [D3](docs/CELLS.md#full-histories) now checks both directions of

@@ -36,6 +36,12 @@ T1_CASES = test/target/commands.cases
 T2 = src/target/js.c src/target/js-host.c
 T2H = build/js-common.inc build/js-scalar.inc build/js-bytes.inc
 T2_CASES = test/js/commands.cases
+T3 = src/target/evm.c src/target/evm-gas.c src/target/evm-check.c src/target/evm-run.c
+T3_CASES = test/evm/commands.cases
+EVM_ORACLE = test/evm/engine.c test/evm/oracle.c
+EVM_LIMITS = test/evm/limits.c src/kernel/machine.c src/target/ir.c src/target/byte-ir.c $(BYTES) $(PAGES) $(T3)
+EVM_DEPS = $(EVM_ORACLE) test/evm/engine.h test/evm/oracle.h test/evm/samples.h test/js/vectors.h $(CORE) $(KH) $(T1) $(T1H) $(T3) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+EVM_DRIVER = $(EVM_ORACLE) $(CORE) $(IR_WASM) $(BYTE_TARGET) src/target/entry.c $(T3) $(PROOFS) build/prelude.c
 S7_DATA = test/s7/cases.c test/s7/reference.c test/s7/model.c test/s7/radix.c
 S8_DATA = test/s8/points.c test/s8/pages.c test/s8/limits.c test/s8/product.c \
           test/s8/storage.c test/s8/world.c test/s7/reference.c test/s7/radix.c
@@ -324,15 +330,15 @@ build/prelude.c: kernel/prelude.lang gen/embed.c
 	mkdir -p build
 	$(TCC) -run gen/embed.c $< $@
 
-build/langc: $(KERNEL) $(KH) $(DATABASE) $(DBH) $(T1) $(T1H) $(T2) $(T2H) build/prelude.c build/sqlite3.o Makefile
-	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(DATABASE) $(T1) $(T2) build/prelude.c
+build/langc: $(KERNEL) $(KH) $(DATABASE) $(DBH) $(T1) $(T1H) $(T2) $(T2H) $(T3) build/prelude.c build/sqlite3.o Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(DATABASE) $(T1) $(T2) $(T3) build/prelude.c
 
 # No Wasmtime dependency in the compiler or the isolated kit.
 build/target-limits build/target-decoder: build/target-%: test/target/%.c $(IR_WASM) $(T1H) $(KH) $(DBH) src/kernel/machine.c Makefile
 	mkdir -p build
 	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< $(IR_WASM) src/kernel/machine.c
 
-build/target-client: test/target/client.c test/js/files.h Makefile
+build/target-client: test/target/client.c test/js/files.h test/evm/files.h Makefile
 	mkdir -p build
 	$(TCC) $(CFLAGS) -o $@ $<
 
@@ -347,7 +353,7 @@ build/s7-native: test/s7/native.c test/s7/checks.h $(S7_DATA) $(BYTES) $(KH) Mak
 build/s7-decode: test/s7/decode.c test/s7/checks.h $(KH) $(T1H) src/target/byte-decode.c Makefile
 	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< src/target/byte-decode.c
 
-build/s7-compare: test/s7/compare.c test/js/vectors.h test/s7/checks.h $(S7_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+build/s7-compare: test/s7/compare.c test/js/vectors.h test/evm/oracle.h test/s7/checks.h $(S7_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
 	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $@ $< $(S7_DATA) $(CORE) $(BYTE_TARGET) \
 	  src/target/ir.c src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
 
@@ -362,11 +368,11 @@ build/s8-native: test/s8/native.c $(S8_DATA) $(S8_HEADERS) $(BYTES) $(PAGES) $(K
 build/s8-decode: test/s8/decode.c $(S8_HEADERS) $(KH) $(T1H) src/target/byte-decode.c Makefile
 	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $< src/target/byte-decode.c
 
-build/s8-compare: test/s7/compare.c test/js/vectors.h $(S8_HEADERS) $(S8_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+build/s8-compare: test/s7/compare.c test/js/vectors.h test/evm/oracle.h $(S8_HEADERS) $(S8_DATA) $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
 	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_PAGES -o $@ $< $(S8_DATA) $(CORE) $(BYTE_TARGET) \
 	  src/target/ir.c src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
 
-build/target-compare: test/target/compare.c test/js/vectors.h $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
+build/target-compare: test/target/compare.c test/js/vectors.h test/evm/oracle.h $(CORE) $(KH) $(T1) $(T1H) $(PROOFS) $(DBH) build/sqlite/sqlite3.h build/prelude.c Makefile
 	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $@ $< $(CORE) $(IR_WASM) src/target/entry.c $(PROOFS) build/prelude.c $(WASMTIME_LIBS)
 
 .PHONY: check-target
@@ -388,6 +394,34 @@ check-js: check-js-files build/target-compare build/s7-compare build/s8-compare 
 	node test/js/compare.mjs build/langc scalar build/target-compare
 	node test/js/compare.mjs build/langc rows build/s7-compare
 	node test/js/compare.mjs build/langc pages build/s8-compare
+
+build/evm-limits: $(EVM_LIMITS) test/evm/samples.h $(KH) $(T1H) $(DBH) Makefile
+	$(TCC) $(CFLAGS) -DPURVIEW_KERNEL -o $@ $(EVM_LIMITS)
+
+build/evm-scalar: test/target/compare.c $(EVM_DEPS)
+	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -o $@ $< $(EVM_DRIVER) $(WASMTIME_LIBS)
+
+build/evm-rows: test/s7/compare.c test/s7/checks.h $(S7_DATA) $(EVM_DEPS)
+	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -o $@ $< $(S7_DATA) $(EVM_DRIVER) $(WASMTIME_LIBS)
+
+build/evm-pages: test/s7/compare.c $(S8_HEADERS) $(S8_DATA) $(EVM_DEPS)
+	$(TCC) $(CFLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -DTEST_PAGES -o $@ $< $(S8_DATA) $(EVM_DRIVER) $(WASMTIME_LIBS)
+
+.PHONY: check-evm-pins check-evm-files check-evm
+check-evm-pins:
+	shasum -a 256 -c test/evm/engine.sha256
+
+check-evm-files: build/langc build/kernel-cli build/target-client build/evm-limits
+	build/evm-limits
+	build/kernel-cli build/langc $(T3_CASES)
+	build/target-client build/langc --evm
+
+check-evm: check-evm-pins check-evm-files build/evm-scalar build/evm-rows build/evm-pages build/views.lang build/cells.lang build/history.lang
+	node test/js/compare.mjs build/langc fixtures build/evm-scalar
+	node test/js/compare.mjs build/langc words build/evm-scalar
+	node test/js/compare.mjs build/langc scalar build/evm-scalar
+	node test/js/compare.mjs build/langc rows build/evm-rows
+	node test/js/compare.mjs build/langc pages build/evm-pages
 
 build/maps: test/kernel/maps.c src/kernel/dim.c src/kernel/dim.h probe/directed.c probe/lattice.c probe/models.h
 	mkdir -p build
@@ -473,6 +507,8 @@ check-clang: build/domain.c build/prelude.c build/sqlite3.o build/bytes.inc buil
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(KERNEL) $(DATABASE) build/prelude.c test/kernel/*.c test/db/*.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) $(T1) $(T2) test/target/*.c test/s7/*.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_PAGES test/s8/*.c test/s7/compare.c
+	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM $(T3) test/evm/*.c test/target/compare.c test/s7/compare.c
+	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -DTEST_PAGES test/s7/compare.c
 	$(CC) $(CLANG_FLAGS) -DREFERENCE_ONLY test/s7/native.c $(S7_DATA)
 	$(CC) $(CLANG_FLAGS) $(SRC) build/domain.c
 	$(CC) $(CLANG_FLAGS) $(FRONT_TOOL)
@@ -521,10 +557,10 @@ check-dashes:
 	if [ "$$status" -eq 0 ]; then echo "FAIL: an em-dash or en-dash is in the repository"; exit 1; \
 	elif [ "$$status" -ne 1 ]; then exit "$$status"; fi
 
-check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-js check-roots-db kit check-dashes
+check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-js check-evm check-roots-db kit check-dashes
 
 SAN_CORE = $(patsubst %.c,$(SAN_DIR)/%.o,$(CORE))
-SAN_T1 = $(patsubst %.c,$(SAN_DIR)/%.o,$(T1) $(T2))
+SAN_T1 = $(patsubst %.c,$(SAN_DIR)/%.o,$(T1) $(T2) $(T3))
 SAN_DB = $(patsubst %.c,$(SAN_DIR)/%.o,$(DATABASE) build/prelude.c) $(SAN_DIR)/sqlite3.o
 SAN_TESTS = $(addprefix $(SAN_DIR)/,records replay store $(DB_ALL))
 
@@ -539,22 +575,23 @@ $(SAN_CORE) $(SAN_T1) $(filter-out $(SAN_DIR)/sqlite3.o,$(SAN_DB)): $(SAN_DIR)/%
 $(SAN_TESTS): $(SAN_DIR)/%: test/db/%.c test/db/temp.h $(SAN_CORE) $(SAN_DB)
 	$(SAN) $(DBFLAGS) -o $@ $< $(SAN_CORE) $(SAN_DB)
 
-check-sanitize: $(SAN_TESTS) $(SAN_T1) build/views.lang $(VIEW_FILES) $(S5_FILES) $(S7_FILES) $(S8_FILES)
+check-sanitize: check-evm-pins $(SAN_TESTS) $(SAN_T1) build/views.lang $(VIEW_FILES) $(S5_FILES) $(S7_FILES) $(S8_FILES)
 	mkdir -p $(SAN_DIR)
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/langc src/kernel/main.c $(SAN_CORE) $(SAN_DB) $(SAN_T1)
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-decoder test/target/decoder.c $(IR_WASM) src/kernel/machine.c
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-limits test/target/limits.c $(IR_WASM) src/kernel/machine.c
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-client test/target/client.c
-	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $(SAN_DIR)/target-compare test/target/compare.c $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
+	$(SAN) -DPURVIEW_KERNEL -o $(SAN_DIR)/evm-limits $(EVM_LIMITS)
+	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -o $(SAN_DIR)/target-compare test/target/compare.c $(EVM_ORACLE) $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
 	$(SAN) -DREFERENCE_ONLY -o $(SAN_DIR)/s7-reference test/s7/native.c $(S7_DATA)
 	$(SAN) -o $(SAN_DIR)/s7-native test/s7/native.c $(S7_DATA) $(BYTES)
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/s7-decode test/s7/decode.c src/target/byte-decode.c
-	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -o $(SAN_DIR)/s7-compare test/s7/compare.c $(S7_DATA) $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
+	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -o $(SAN_DIR)/s7-compare test/s7/compare.c $(S7_DATA) $(EVM_ORACLE) $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
 	$(SAN) -o $(SAN_DIR)/s8-native test/s8/native.c $(S8_DATA) $(BYTES) $(PAGES)
 	$(SAN) -o $(SAN_DIR)/s8-manager test/s8/manager.c $(BYTES)
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/s8-decode test/s8/decode.c src/target/byte-decode.c
-	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_PAGES -o $(SAN_DIR)/s8-compare \
-	  test/s7/compare.c $(S8_DATA) $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
+	$(SAN) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -DTEST_PAGES -o $(SAN_DIR)/s8-compare \
+	  test/s7/compare.c $(S8_DATA) $(EVM_ORACLE) $(SAN_CORE) $(SAN_DB) $(SAN_T1) $(WASMTIME_LIBS)
 	$(SAN) -DPURVIEW_KERNEL -o $(SAN_DIR)/evidence test/kernel/evidence.c $(SAN_CORE)
 	$(SAN) -o $(SAN_DIR)/machine test/kernel/machine.c src/kernel/machine.c
 	$(SAN) -o $(SAN_DIR)/maps test/kernel/maps.c src/kernel/dim.c
@@ -586,6 +623,11 @@ check-sanitize: $(SAN_TESTS) $(SAN_T1) build/views.lang $(VIEW_FILES) $(S5_FILES
 	node test/js/compare.mjs $(SAN_DIR)/langc pages $(SAN_DIR)/s8-compare
 	$(SAN_DIR)/cli $(SAN_DIR)/langc $(T2_CASES)
 	$(SAN_DIR)/target-client $(SAN_DIR)/langc --js
+	$(SAN_DIR)/evm-limits
+	$(SAN_DIR)/cli $(SAN_DIR)/langc $(T3_CASES)
+	$(SAN_DIR)/target-client $(SAN_DIR)/langc --evm
+	node test/js/compare.mjs $(SAN_DIR)/langc fixtures $(SAN_DIR)/target-compare
+	node test/js/compare.mjs $(SAN_DIR)/langc words $(SAN_DIR)/target-compare
 	$(SAN_DIR)/records
 	$(SAN_DIR)/replay
 	$(SAN_DIR)/store

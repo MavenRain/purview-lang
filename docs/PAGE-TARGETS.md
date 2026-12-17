@@ -497,6 +497,10 @@ reads with an 8,521-byte result. Source, IR and independent Wasm
 agree. The checked launcher returns `REFUSE_BOUND` before entry,
 leaving the output and count untouched.
 
+[S10](EVM-TARGETS.md) checks separate Cancun implementations of
+`collectItems` and `checkEnvelope`. The other nine operations,
+including `completedCalls`, give `REFUSE_TARGET` on the EVM.
+
 The caller supplies live, aligned, disjoint buffers, keeps inputs
 and code fixed, reserves physical stack and storage, resolves the
 bounded memory routines in advance and prevents asynchronous

@@ -1,4 +1,4 @@
-# Working on purview-lang at S9
+# Working on purview-lang at S10
 
 `build/langc` combines the S2 kernel and scalar evaluator with the
 S3 checked program database. [S4](docs/VIEWS.md) lives in `lib/*.lang`.
@@ -9,7 +9,9 @@ and [byte operations](docs/BYTE-TARGETS.md). S8 adds [verification](docs/VERIFIC
 in `lib/d6`, [commands and correspondence](docs/COMMANDS.md) in
 `lib/d7` and `lib/d8`, and [page entries](docs/PAGE-TARGETS.md).
 S9 adds [checked JS ES modules](docs/JS-TARGETS.md) for the same
-entries. Wasm remains first.
+entries. S10 adds [offline EVM bytecode](docs/EVM-TARGETS.md) for
+scalars, both hashes, the collector and the envelope. Keep Wasm
+first, JS second and EVM third.
 TinyCC builds the compiler
 with `src/kernel/`, `src/bytes/`, `src/db/` and `kernel/prelude.lang`.
 Both byte modules need the pinned Wasm tools in [PIN](PIN). The S1 sample kit
@@ -32,7 +34,7 @@ compiler on your search path may belong to a different language. See
 | `build/langc certify test/kernel/entries.lang plus` | Prints the `scalar-v1` step, frame and byte certificate for `plus`. |
 | `build/langc eval test/kernel/entries.lang plus 19 23` | Validates inputs and prints `ok some 42` (`18446744073709551615 1` prints `ok none`). |
 | `build/langc eval-hex test/kernel/entries.lang plus 0x00000000000000130000000000000017` | Validates canonical hex bytes and prints `0x0001000000000000002a`. |
-| `make check-kernel` | Runs `maps`, `machine`, `evidence` and all 210 CLI cases (73 accepted, 137 refused). |
+| `make check-kernel` | Runs `maps`, `machine`, `evidence` and all 210 CLI cases (74 accepted, 136 refused). |
 | `make check-db` | Runs wire vectors, replay, store, transactions, integrity, rename, isolation, the S2 corpus and database CLI cases. |
 | `make build/views.lang` | Joins the library in dependency order. Check it with `build/langc check build/views.lang`. |
 | `make check-views` | Checks the S4 laws and examples, including 23 accepted cases and 35 exact refusals. |
@@ -41,7 +43,7 @@ compiler on your search path may belong to a different language. See
 | `build/langc evidence build/history.lang actionComputes` | Shows conversion evidence for the moving action on the full history quotient. |
 | `build/langc evidence build/indexed.lang actionComputes_h` | Checks the mode-indexed moving action and shows its evidence. |
 | `build/langc eval build/history.lang presenceEntry 1 0 1` | Applies a deletion to a present cell and prints `ok 0`. |
-| `make check-cells` | Checks signatures, free trees, productive duals, finite observations and D3 (55 accepts, 129 exact refusals). |
+| `make check-cells` | Checks signatures, free trees, productive duals, finite observations and D3 (56 accepts, 128 exact refusals). |
 | `make check-cells-db` | Checks the S5 database CLI (10 accepts, 2 exact refusals) and compares replay with fresh checks for all three bundles. |
 | `build/langc ir FILE ENTRY [-o NEW]` | Describe the checked program or write its canonical IR. |
 | `build/langc abi FILE ENTRY` | Describe the input, result, Wasm entry and target budget. |
@@ -63,15 +65,21 @@ compiler on your search path may belong to a different language. See
 | `build/langc check-js FILE ENTRY MODULE` | Bind every byte to a fresh lowering of the selected entry. |
 | `build/langc run-js FILE ENTRY MODULE 0xHEX` | Check and deliver the framed JS answer. The same optional `--limits` syntax applies. |
 | `make check-js` | Run the JS boundary, file and target comparisons on Node `v23.10.0`. |
+| `build/langc evm FILE ENTRY [-o NEW]` | Inspect a Cancun certificate or write a new offline creation image. |
+| `build/langc check-evm FILE ENTRY IMAGE` | Rebuild and verify the entire image and the embedded IR. |
+| `build/langc run-evm FILE ENTRY IMAGE 0xHEX --gas G` | Check the grant and deliver the complete framed result. Optional `--limits` follows the gas. |
+| `make check-evm` | Run the bounds, CLI and cross-engine checks using the local pinned geth binary. |
 | `make check-sanitize SAN_DIR=PATH` | Run the kernel, library, database and target suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
 | `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
-| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-s8-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-s8`, `check-js`, `check-roots-db`, `kit` and `check-dashes`. Run before handoff. |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-s8-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-s8`, `check-js`, `check-evm`, `check-roots-db`, `kit` and `check-dashes`. Run before handoff. |
 
 Use [the S6 caller contract](docs/TARGETS.md#certificate-and-caller-obligations),
 [S7 byte contract](docs/BYTE-TARGETS.md) and [S8 page contract](docs/PAGE-TARGETS.md)
 for target changes.
 Use the [JS host contract](docs/JS-TARGETS.md#host-boundary-and-admission)
-for S9. Keep `evm` at `REFUSE_TARGET` until its checks pass.
+for S9 and the [offline Cancun contract](docs/EVM-TARGETS.md) for S10.
+Keep uncertified EVM selectors at `REFUSE_TARGET`. Use the local engine
+from [PIN](PIN) for comparisons. No deployment is needed.
 Tests need WABT and the Wasmtime C API. Set
 `WASMTIME_PREFIX`, or `WASMTIME_CFLAGS` and `WASMTIME_LIBS` for a
 nonstandard installation. The isolated S1 kit (`make kit`) still permits traps
@@ -133,7 +141,6 @@ The following work belongs to later slices in [the plan](docs/PLAN.md).
 
 | Slice | Planned work |
 |---|---|
-| S10 | EVM bytecode comparisons and resource checks. |
 | S11 | Post-quantum STARK/FRI execution proofs against the common machine and separate soundness and privacy arguments. |
 | S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |
 | S13 | Discovery, funding metadata and synthetic USD 0.01 page-check fixtures. |

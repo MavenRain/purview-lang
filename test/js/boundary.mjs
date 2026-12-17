@@ -101,7 +101,7 @@ export function boundary(m, limits, input, want) {
 
 // An independent, exact arithmetic oracle exercises carries, products
 // at the fit threshold and division of full-width operands.
-export function arithmetic(name, m, limits) {
+export function arithmetic(name, m, limits, record) {
   const max = (1n << 64n) - 1n;
   const op = {
     plus: (a,b) => a + b,
@@ -132,6 +132,7 @@ export function arithmetic(name, m, limits) {
     const n = m.run(input, out, ...limits);
     assert.equal(n, expected.length / 2);
     assert.equal(out.toString('hex', 0, n), expected, name + ' ' + a + ' ' + b);
+    if (record) record(Buffer.from(input), Buffer.from(expected, 'hex'));
     comparisons++;
   }
   for (let j = 0; j < 1024; j++) {

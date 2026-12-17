@@ -4,7 +4,8 @@
 checked entries. One file implements one entry. It has no imports,
 Wasm engine, host callback, dependency on a file name or access to a
 program database. The checked launcher uses TinyCC and the Node
-version in [PIN](../PIN). `build/langc evm` still gives `REFUSE_TARGET`.
+version in [PIN](../PIN). [S10](EVM-TARGETS.md) adds a third target
+for a subset of these entries.
 
 ## Try one entry
 
@@ -103,7 +104,7 @@ uses four u32 slots per record. A branch names the label whose
 argument gives the destination pc. Its immediate gives the restored
 operand height. The decoded table has at most 84 functions and
 12,700 instructions. The page profile reaches both bounds. The
-older library has 5,229 instructions. The generated files for
+older library has 5,227 decoded instructions. The generated files for
 `plus`, `rootRows` and `checkRange` are 6,994, 178,610 and 420,319
 bytes respectively on the pinned build.
 
@@ -355,5 +356,5 @@ scalar and literal primitive fragments as T1. It adds no wire
 codec, authenticated disk state, Rust correspondence, remote proof
 or guarantee for another JS engine. The concrete obligations in
 [verification](VERIFICATION.md) and [commands](COMMANDS.md) remain
-open. EVM bytecode, non-lattice post-quantum zero knowledge and
-tooling remain later work.
+open. Non-lattice post-quantum zero knowledge and tooling remain
+later work.

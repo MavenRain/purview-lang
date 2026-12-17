@@ -12,6 +12,8 @@ import {arithmetic, boundary, budget} from './boundary.mjs';
 const [langc, profile, driver, replay] = process.argv.slice(2);
 const totals = {
   scalar: [31, 136057, 486, 93],
+  fixtures: [3, 1571, 235, 13],
+  words: [7, 42756, 6097, 14],
   rows: [17, 42344, 219, 85],
   pages: [11, 15064, 595, 56],
   prefixes: [2, 16386, 0, 10]
@@ -30,7 +32,8 @@ try {
   if (driver === '--replay') assert.ok(replay);
   else {
     assert.equal(replay, undefined);
-    call(driver, [], {...process.env, PURVIEW_JS_VECTORS: path});
+    const flags = profile === 'fixtures' || profile === 'words' ? ['--' + profile] : [];
+    call(driver, flags, {...process.env, PURVIEW_JS_VECTORS: path});
   }
   const data = readFileSync(path), modules = new Map();
   let pos = 0, answers = 0, none = 0, refused = 0, denied = 0, extra = 0;
@@ -59,10 +62,14 @@ try {
       assert.doesNotMatch(source, /\b(WebAssembly|import|eval|BigInt|require|fetch|process)\b/);
       const m = await import(pathToFileURL(dest));
       const limits = budget(m, image);
-      extra += arithmetic(b, m, limits);
       const maybe = image[4] !== 1 || image[103 + image[101] + 9*image[102 + image[101]]] === 4;
+      const exact = [];
+      extra += arithmetic(b, m, limits, profile === 'words' ? (input, result) => {
+        exact.push([input, Uint8Array.from(result)]);
+      } : undefined);
+      exact.reverse();
       const out = new Uint8Array(m.outputMax + 2);
-      modules.set(id, {m, limits, maybe, file: a, name: b, dest, out, tested: false});
+      modules.set(id, {m, limits, maybe, file: a, name: b, dest, out, exact, tested: false});
       continue;
     }
     assert.equal(tag, 'case');
@@ -75,6 +82,11 @@ try {
     const n = m.run(input, out.subarray(1, out.length - 1), ...limits);
     assert.equal(Buffer.compare(input, original), 0, label);
     if (c === 'ok') {
+      if (profile === 'words') {
+        const [pair, result] = state.exact.pop();
+        assert.deepEqual(original, pair, label);
+        assert.deepEqual(want, result, label);
+      }
       assert.ok(want.length && want.length <= m.outputMax);
       assert.equal(n, want.length, label);
       assert.deepEqual(out.subarray(1, n + 1), want, label);
@@ -112,9 +124,14 @@ try {
       }
     }
   }
-  for (const {tested, name} of modules.values()) assert.ok(tested, name);
+  for (const {tested, name, exact} of modules.values()) {
+    assert.ok(tested, name);
+    assert.equal(exact.length, 0, name);
+  }
   assert.deepEqual([modules.size, answers, none, refused], totals[profile]);
   if (profile === 'scalar') assert.ok(extra >= 7*5120);
+  else if (profile === 'words') assert.equal(extra, 42756);
+  else if (profile === 'fixtures') assert.equal(extra, 0);
   else assert.equal(largestIn, 8200);
   if (profile === 'pages') assert.deepEqual([largestOut, exhausted], [9226, 1]);
   console.log('js ' + profile + ': ' + modules.size + ' modules, ' + answers +

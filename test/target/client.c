@@ -406,12 +406,14 @@ static void page_files(void) {
 }
 
 #include "../js/files.h"
+#include "../evm/files.h"
 
 int main(int argc, char **argv) {
   if (argc>1 && !strcmp(argv[1],"--input-type=module")) return fake_node();
   int javascript=argc==3 && !strcmp(argv[2],"--js");
+  int cancun=argc==3 && !strcmp(argv[2],"--evm");
   int pages=argc==3 && !strcmp(argv[2],"--pages");
-  REQUIRE(argc==2 || pages || javascript || (argc==3 && !strcmp(argv[2],"--bytes")));
+  REQUIRE(argc==2 || pages || javascript || cancun || (argc==3 && !strcmp(argv[2],"--bytes")));
   langc=argv[1];
   const char *tmp=getenv("TMPDIR");
   char dir[1024];
@@ -419,6 +421,13 @@ int main(int argc, char **argv) {
   REQUIRE(mkdtemp(dir));
   snprintf(ir,sizeof ir,"%s/entry.pvi",dir);
   snprintf(wasm,sizeof wasm,"%s/entry.wasm",dir);
+  if (cancun) {
+    evm_files(dir);
+    REQUIRE(!rmdir(dir));
+    printf("EVM CLI: %u comparisons, %u images, %u successful calls, %u exact refusals\n",
+           comparisons,validated,calls-refused,refused);
+    return 0;
+  }
   if (javascript) {
     js_files(dir,argv[0]);
     REQUIRE(!rmdir(dir));

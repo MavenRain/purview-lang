@@ -288,7 +288,14 @@ canonical file binds the entry, hashes, layout, target charges and
 fixed runtime. The TinyCC launcher checks every result from a private
 Node process before admitting a bounded copy. `make check-js`
 compares all three profiles on the same inputs as Wasm and checks
-the JS host boundary separately. T3 stays at `REFUSE_TARGET`.
+the JS host boundary separately.
+
+S10 implements [T3](EVM-TARGETS.md) for the scalar profile and
+four fixed selectors. `make check-evm` reuses the checked inputs and
+answers, adds local geth and checks the caller and creation
+arithmetic separately. Each other selector still gives `REFUSE_TARGET`.
+Reusing the fixed-width instruction tables exceeds the runtime size
+limit. A different lowering must check its own sizes and all paths.
 
 Lower checked definitions to a common first-order intermediate
 representation (IR). Preserve any path or transport that affects a
@@ -409,7 +416,7 @@ paid listings and fundraising campaigns are separate decisions.
 | S7 | Implemented [publication, roots, differences, rebase and complete range replacement](ROOTS.md) for both modes. Checked [bounded byte entries](BYTE-TARGETS.md) on the evaluator, IR and Wasm. |
 | S8 | Implemented [verification](VERIFICATION.md), [completed transitions, page stability and finite correspondence](COMMANDS.md) and [page targets](PAGE-TARGETS.md). Actual wire, storage and Rust correspondence remain open. |
 | S9 | Implemented [JS ES modules](JS-TARGETS.md) for the scalar, row and page profiles. Compared the checked files and raw exports with the evaluator, IR and Wasm. |
-| S10 | Compare EVM bytecode with the same cases and check its gas and stack bounds. |
+| S10 | [Compare stateless EVM bytecode](EVM-TARGETS.md) with the same cases. Check creation, gas, stack and caller bounds. Refuse unsupported selectors. |
 | S11 | Build and test the small-field STARK, off-chain verifier and execution constraints. Study EVM verifier feasibility. Report quantum soundness and privacy separately. |
 | S12 | Exercise the formatter, JSON checks, Skill, TinyCC MCP server and token comparison. |
 | S13 | Validate discovery and funding metadata, prepare listings and define how to measure use. |

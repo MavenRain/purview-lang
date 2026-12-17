@@ -1,7 +1,9 @@
 # purview-lang status
 
-S9 adds [JS ES modules](JS-TARGETS.md) for the same checked entries
-as Wasm. S8 checks [finite verification](VERIFICATION.md), [completed commands
+Wasm is the first target. S9 adds [JS ES modules](JS-TARGETS.md) for
+the same checked entries. S10 adds [EVM bytecode](EVM-TARGETS.md)
+for stateless entries on Cancun.
+S8 checks [finite verification](VERIFICATION.md), [completed commands
 and correspondence](COMMANDS.md) and [page entries](PAGE-TARGETS.md).
 S7 checks [publication, roots and differences](ROOTS.md) and runs
 [bounded byte entries](BYTE-TARGETS.md). It builds on the S2 kernel,
@@ -18,6 +20,14 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
 [current commands](../README.md#try-purview-lang).
 
 ## What works
+
+- **S10 offline EVM.** `evm` describes or writes one creation image.
+  `check-evm` binds it to the checked entry. `run-evm` requires
+  `--gas G` and meters private execution before delivering an answer.
+  The 31 scalar entries, two digests and two page operations match
+  on 144358 ordinary answers, including 511 absent results, and
+  113 refused inputs. The independent integer and digest sweeps
+  are separate. See [the scope and checks](EVM-TARGETS.md).
 
 - **S9 JS ES modules.** `js` writes a self-contained module.
   `check-js` checks it against fresh source. `run-js` checks the
@@ -163,7 +173,9 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   The scalar body is straight-line. Both byte programs admit bounded
   loops and a checked acyclic graph of direct calls.
   JS requires the [separate host contract](JS-TARGETS.md#host-boundary-and-admission).
-  `evm` remains disabled with `REFUSE_TARGET` through S9.
+  The [EVM caller](EVM-TARGETS.md#caller-guarantee) must guarantee
+  the whole allowance. Fifteen row and nine page selectors still
+  return `REFUSE_TARGET`. No remote execution or deployment is needed.
   `src/wasm.c` belongs only to the S1 kit,
   which still allows arithmetic traps.
 - **Scalar evaluator scope.** The S2 evaluator covers straight-line scalar
