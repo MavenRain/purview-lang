@@ -509,6 +509,7 @@ check-clang: build/domain.c build/prelude.c build/sqlite3.o build/bytes.inc buil
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_PAGES test/s8/*.c test/s7/compare.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM $(T3) test/evm/*.c test/target/compare.c test/s7/compare.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM -DTEST_PAGES test/s7/compare.c
+	$(CC) $(CLANG_FLAGS) $(XFLAGS) src/execution/*.c test/execution/*.c
 	$(CC) $(CLANG_FLAGS) -DREFERENCE_ONLY test/s7/native.c $(S7_DATA)
 	$(CC) $(CLANG_FLAGS) $(SRC) build/domain.c
 	$(CC) $(CLANG_FLAGS) $(FRONT_TOOL)
@@ -557,7 +558,68 @@ check-dashes:
 	if [ "$$status" -eq 0 ]; then echo "FAIL: an em-dash or en-dash is in the repository"; exit 1; \
 	elif [ "$$status" -ne 1 ]; then exit "$$status"; fi
 
-check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-js check-evm check-roots-db kit check-dashes
+check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-js check-evm check-roots-db kit check-execution check-dashes
+
+# S11 is an offline reference experiment. No execution-proof object
+# is linked into langc, the target launchers or the S1 kit.
+XDIR ?= build/execution
+XCC ?= $(TCC) $(CFLAGS)
+XFLAGS = $(DBFLAGS) -Itest
+XREADER = $(addprefix src/execution/,field.c sha.c wire.c air.c verify.c)
+XPROVER = src/execution/trace.c src/execution/polynomial.c
+XTEST = $(addprefix test/execution/,main.c entry.c wire.c math.c poly.c trace.c proof.c)
+XIDEAL = $(addprefix test/execution/,ideal.c bounds.c simulate.c ideal-check.c)
+XDRIVER = $(CORE) $(PROOFS) build/prelude.c $(IR_WASM) $(BYTE_TARGET) src/target/entry.c $(T2) $(T3)
+XSTUDY = test/execution/cancun-build.c test/execution/cancun-machine.c \
+         src/target/evm-gas.c src/target/ir.c src/kernel/machine.c
+XHEAD = $(wildcard src/execution/*.h test/execution/*.h) src/bytes/internal.h Makefile
+XBASE = $(XREADER) src/bytes/hash.c
+XDEPS = $(XHEAD) $(KH) $(DBH) $(T1H) build/sqlite/sqlite3.h
+
+$(XDIR)/test: $(XTEST) $(XREADER) $(XPROVER) src/execution/bind.c src/execution/prove.c $(XDRIVER) $(XDEPS) $(T2H)
+	mkdir -p $(@D)
+	$(XCC) $(XFLAGS) -o $@ $(filter %.c,$^)
+
+$(XDIR)/replay: test/execution/replay.c $(XBASE) $(XHEAD)
+	mkdir -p $(@D)
+	$(XCC) -o $@ $(filter %.c,$^)
+
+$(XDIR)/ideal: $(XIDEAL) $(XBASE) src/execution/polynomial.c $(XHEAD)
+	mkdir -p $(@D)
+	$(XCC) -o $@ $(filter %.c,$^)
+
+$(XDIR)/faults: test/execution/faults.c src/execution/prove.c $(XBASE) $(XPROVER) $(XSTUDY) $(XDEPS)
+	mkdir -p $(@D)
+	$(XCC) $(XFLAGS) -o $@ $(filter-out src/execution/prove.c,$(filter %.c,$^))
+
+$(XDIR)/cancun: test/execution/cancun.c $(XBASE) $(XSTUDY) $(XDEPS)
+	mkdir -p $(@D)
+	$(XCC) $(XFLAGS) -o $@ $(filter %.c,$^)
+
+$(XDIR)/engine: test/execution/cancun-geth.c $(XBASE) $(XSTUDY) $(XDEPS) test/evm/engine.c test/evm/engine.h test/evm/samples.h
+	mkdir -p $(@D)
+	$(XCC) $(XFLAGS) -o $@ $(filter-out test/evm/engine.c,$(filter %.c,$^))
+
+$(XDIR)/vectors.bin: $(XDIR)/test test/execution/addition.lang kernel/prelude.lang
+	$(XDIR)/test vectors > $@
+
+.PHONY: check-execution check-execution-vectors check-execution-engine check-execution-bytes
+check-execution-vectors: $(XDIR)/vectors.bin
+	shasum -a 256 -c test/execution/vectors.sha256 < $<
+
+check-execution: check-execution-vectors $(XDIR)/replay $(XDIR)/ideal $(XDIR)/cancun $(XDIR)/faults
+	$(XDIR)/test
+	$(XDIR)/replay $(XDIR)/vectors.bin
+	$(XDIR)/ideal $(XDIR)/vectors.bin
+	$(XDIR)/cancun $(XDIR)/vectors.bin
+	$(XDIR)/faults $(XDIR)/vectors.bin
+
+check-execution-engine: check-evm-pins check-execution-vectors $(XDIR)/engine
+	$(XDIR)/engine $(XDIR)/vectors.bin
+
+check-execution-bytes: check-execution-vectors
+	$(CC) $(CFLAGS) -O2 -o $(XDIR)/replay-fast test/execution/replay.c $(XBASE)
+	$(XDIR)/replay-fast $(XDIR)/vectors.bin --each-byte
 
 SAN_CORE = $(patsubst %.c,$(SAN_DIR)/%.o,$(CORE))
 SAN_T1 = $(patsubst %.c,$(SAN_DIR)/%.o,$(T1) $(T2) $(T3))
@@ -646,6 +708,7 @@ check-sanitize: check-evm-pins $(SAN_TESTS) $(SAN_T1) build/views.lang $(VIEW_FI
 	$(SAN_DIR)/views indexed
 	$(SAN_DIR)/views roots
 	$(SAN_DIR)/views trie
+	$(MAKE) XDIR=$(SAN_DIR)/execution XCC="$(SAN)" check-execution
 
 clean:
 	rm -rf build

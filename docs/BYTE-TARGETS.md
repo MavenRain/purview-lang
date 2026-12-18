@@ -143,7 +143,9 @@ The witnessed execution therefore cannot reach a new address,
 exhaust its counters or produce a different length on the second run.
 This argument requires exclusive use of the reservation throughout.
 It establishes the admission discipline for these runs. A full formal
-simulation remains S11 work.
+simulation remains open. The [S11 addition experiment](EXECUTION.md)
+does not cover `byteRun`. In particular, the SHA-256 computation in
+its trace checks one fixed opening and length.
 
 ## R1 charges for one invocation
 

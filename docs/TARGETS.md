@@ -203,6 +203,13 @@ arithmetic and memory semantics on the host and the caller conditions
 below. It does not assert normalization of the entire kernel or supply
 an S11 execution proof.
 
+The name `plus` alone does not identify the [S11 entry](../test/execution/addition.lang).
+The experiment fixes its `Word` dependency, both entry hashes, the
+rules and all 206 IR bytes. It also commits to the emitted files and
+their allowances. The [row argument](EXECUTION-ARGUMENT.md) concerns
+that IR. Applying it to any target still requires the target checks
+and the caller assumptions.
+
 **Claim.** For a checked entry that the profile accepts, each canonical
 input and sufficient reservations, the source scalar result, its plan,
 the decoded IR and the validated Wasm export give the same answer bytes.

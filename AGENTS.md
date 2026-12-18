@@ -1,4 +1,9 @@
-# Working on purview-lang at S10
+# Working on purview-lang at S11
+
+The [execution experiment](docs/EXECUTION.md) uses test entry points
+only. Keep the prover separate from the standalone reader. Run
+`make check-execution` and the pinned `make check-execution-engine`
+when changing the relation or its framing.
 
 `build/langc` combines the S2 kernel and scalar evaluator with the
 S3 checked program database. [S4](docs/VIEWS.md) lives in `lib/*.lang`.
@@ -69,9 +74,12 @@ compiler on your search path may belong to a different language. See
 | `build/langc check-evm FILE ENTRY IMAGE` | Rebuild and verify the entire image and the embedded IR. |
 | `build/langc run-evm FILE ENTRY IMAGE 0xHEX --gas G` | Check the grant and deliver the complete framed result. Optional `--limits` follows the gas. |
 | `make check-evm` | Run the bounds, CLI and cross-engine checks using the local pinned geth binary. |
+| `make check-execution` | Check the fixed addition relation, replay the public vectors, test the ideal model and compare the C and Cancun readers. |
+| `make check-execution-engine` | Check creation and six calls with the pinned local engine. Run separately. |
+| `make check-execution-bytes` | Run the separate extended replay with one bit changed at each proof byte in turn. |
 | `make check-sanitize SAN_DIR=PATH` | Run the kernel, library, database and target suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
 | `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
-| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-s8-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-s8`, `check-js`, `check-evm`, `check-roots-db`, `kit` and `check-dashes`. Run before handoff. |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-s8-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-s8`, `check-js`, `check-evm`, `check-roots-db`, `kit`, `check-execution` and `check-dashes`. Run before handoff. |
 
 Use [the S6 caller contract](docs/TARGETS.md#certificate-and-caller-obligations),
 [S7 byte contract](docs/BYTE-TARGETS.md) and [S8 page contract](docs/PAGE-TARGETS.md)
@@ -141,7 +149,7 @@ The following work belongs to later slices in [the plan](docs/PLAN.md).
 
 | Slice | Planned work |
 |---|---|
-| S11 | Post-quantum STARK/FRI execution proofs against the common machine and separate soundness and privacy arguments. |
+| S11 open | Quantum soundness and privacy of the concrete execution protocol. |
 | S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |
 | S13 | Discovery, funding metadata and synthetic USD 0.01 page-check fixtures. |
 

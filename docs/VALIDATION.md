@@ -1,5 +1,98 @@
 # Purview validation
 
+## S11 trial gates
+
+Use separate fresh copies with the tools in [PIN](../PIN) and a private
+temporary directory outside them. Set `TMPDIR` to that directory. Run
+each command through `python3 -P probe/guard.py --rss-mb 4096 --timeout S --`
+with the indicated limit in seconds. Check the guard verdict, exit and
+both peaks as well as the command status. Give the sanitizer a fresh
+absolute output path. The focused engine and byte checks run separately
+from `make check`.
+
+| Command | Limit (s) | Wall (s) | Polled / child peak (MiB) |
+|---|---:|---:|---:|
+| `make check` | 64800 | 2433.098 | 324.8 / 272.5 |
+| `make check-s8-programs` | 43200 | 2369.998 | 207.3 / 207.0 |
+| `make check-sanitize SAN_DIR=PATH` | 64800 | 2147.222 | 736.9 / 721.6 |
+| `make check-dashes check-execution-bytes` | 14400 | 487.154 | 70.8 / 54.6 |
+
+All four commands and guards reported exit 0. The three main gates
+ran on copies of the same source archive. Later changes were confined
+to documentation. The sanitizer rebuilt the execution checks with
+Clang, ASan and UBSan. Its vector file matched the TinyCC output.
+
+The regular gate had 304 CLI accepts and 443 expected refusals in
+twelve suites. All 31 corpus files passed with 248 definitions and
+3699 replays. The isolated kit matched on 813 cases. The six ordinary
+and eight additional program runs counted shared definitions per row.
+Across those 14 rows there were 6310 definitions, 2224 proofs on add,
+399 rebindings, 22889 update comparisons and 214208 verification
+comparisons. Each row rejected two edits, reopened the store and
+matched a fresh check. The successful edits needed zero ordinary
+dependent rechecks.
+
+In separate unedited stores the [eight named proofs](#program-database-checks-for-s8)
+had `flags=4 checked=1` with stable generation and root. All eight
+files matched the baseline. Their 3719 definitions, 1263 proofs and
+122017 verification comparisons are included in the corresponding
+program counts above. The three retained old database samples gave
+`DB_VERSION` on private copies. Their file bytes stayed unchanged.
+Historical S8 replay is blocked for missing original inputs, including
+the old `rootRows` and `checkRange` IR and Wasm files. Current images
+do not establish those checks. The earlier S10 export manifests were
+also unavailable for a fresh audit.
+
+Wasm and JS agreed on 193465 answers across 59 modules, including
+1300 absent results. JS also checked 42756 integer comparisons.
+The five file clients retained the counts in the target sections
+below. The Cancun suite matched 144358 answers, including 511 absent,
+with 113 input refusals and 24 excluded selectors. The separate
+fixtures and word cases matched 1571 and 42756 answers. The local
+limits test counted 750979 assertions and 4306 exact refusals.
+
+The separate digest sweep checked both hashes for every prefix length
+from 0 through 8192. All 16386 complete 42-byte replies matched the
+reference, evaluator, IR, Wasm, JS and pinned Cancun execution. The
+source and Wasm run recorded 1215 refusals and ten bad exports.
+JS had ten input and 202 host refusals. Cancun had ten input
+refusals. The regenerated corpus matched the baseline byte for byte.
+The independent finite models, normal and mixed SQLite visibility
+tests, hash vectors, 49 guide checks and 224 generated artifacts also
+passed. These are finite comparisons under the stated assumptions.
+
+### Execution experiment
+
+On 2026-12-17 Pacific time the offline trial ran
+`make check-execution check-execution-engine check-dashes` under
+`python3 -P probe/guard.py` with 4096 MiB and 14400 seconds.
+The guard reported exit 0 in 128.025 seconds, polled peak 66.8 MiB
+and child peak 68.1 MiB. The outer command exited 0.
+
+The run compared seven complete frames, 8192 field vectors and 4064
+direct evaluations. It checked 131 traces, 61440 single-cell changes,
+nine valid proofs and 1532 refusals. The standalone reader accepted
+both public vectors. Nine simulated views reached 48 distinct rows
+at most and exercised a repeated draw and two shared rows. C and
+Cancun agreed on one honest rebuild and 33 rebuilt counterexamples.
+The extended reader accepted both originals and refused one selected
+bit change at each of 156072 proof bytes per vector. This checks
+312144 changes. It does not enumerate every possible replacement.
+The 313490-byte vector pair has SHA-256
+`e07885f3009d37854d52cc7638f9df6c57b35fe3f637310135141bc5c1a7d34c`.
+
+The pinned reader experiment checked creation at the exact allowance
+and one short, then six direct or nested calls. A separate instrumented
+trial counted 1975 and 1974 Keccak calls, including 1944 leaf and path
+hashes each. It checked exact and one-short parent budgets through
+11608972 child gas with both access costs and rejected insufficient
+depth. TinyCC and Clang with ASan and UBSan agreed. See
+[the argument](EXECUTION-ARGUMENT.md) for the assumptions, scope and
+open quantum soundness and privacy obligations. No production proof
+profile is enabled.
+
+## Earlier gates
+
 The S2 and S3 measurements date from 2026-12-13 Pacific time on
 AArch64 Darwin (`Darwin 25.4.0 arm64`)
 using [PIN](../PIN) with TinyCC `0.9.28rc 2026-09-04 mob@0fb54300`,

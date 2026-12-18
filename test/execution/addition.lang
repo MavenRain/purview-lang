@@ -1,0 +1,10 @@
+def Word : Type 0 := Nat
+def plus : Word -> Word -> Option Word := fun x y => checkedAdd x y
+
+def agrees : (x y : Nat) -> Path (Option Nat) (plus x y) (checkedAdd x y) :=
+  fun x y => refl
+
+def boundaries :
+  Path (Prod (Option Nat) (Option Nat))
+    (pair (plus 18446744073709551614 1) (plus 18446744073709551615 1))
+    (pair (some 18446744073709551615) none) := refl

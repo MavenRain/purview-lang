@@ -1,5 +1,12 @@
 # Evidence for execution proofs
 
+For the S11 test profile see [the relation and arguments](EXECUTION-ARGUMENT.md).
+Run `make check-execution` for the checked operation, trace, prover,
+standalone reader, simulation and local cost model. Run
+`make check-execution-engine` for the pinned offline engine and
+`make check-execution-bytes` for the extended replay. The public
+vectors use reproducible coins. Never use them as private examples.
+
 Q-S1-8 selects a transparent small-field STARK with FRI. Start with
 an off-chain verifier. Study an EVM verifier separately. R6 requires
 post-quantum soundness and zero knowledge without lattice assumptions.
@@ -10,8 +17,8 @@ for scalar entries. Its identity, sizes, instruction stream, budget and
 complete encoded input and output give concrete fields for the future
 relation. S6 checks correspondence by a hand argument and finite tests.
 The custom section is public metadata. It gives neither evidence of
-execution nor a hiding commitment. The circuit, proof system, quantum
-security and privacy arguments remain S11 work.
+execution nor a hiding commitment. S11 tests one fixed IR. A proof
+for the full scalar instruction set remains open.
 
 [S7](BYTE-TARGETS.md) adds a byte instruction and separate checked
 Wasm program. A future execution proof must constrain the work
@@ -68,7 +75,41 @@ checks a page, constrain the verification itself or bind an independently
 checked result to that exact request. Proving that a program returned a
 particular value cannot supply an omitted trust premise.
 
-## Candidate construction for S11
+## Replay the public vectors
+
+Use a fresh build with the [pinned tools](../PIN). From the project
+root, run the following commands separately under the
+[validation guard](VALIDATION.md#s11-trial-gates).
+
+```text
+make check-execution
+build/execution/replay build/execution/vectors.bin
+make check-execution-engine
+make check-execution-bytes
+```
+
+The first command checks the [source laws](../test/execution/addition.lang),
+rebuilds the program record from checked source and verifies the
+[vector digest](../test/execution/vectors.sha256). The second repeats
+just the standalone read. The last two run the separate engine and
+mutation checks. The reader takes two consecutive pairs, each with
+673 statement bytes followed by 156072 proof bytes. A short file,
+trailing data or a failed check gives exit 1. Success gives exit 0.
+
+| Public word | Result bytes in hex | Meaning |
+|---|---|---|
+| 19 | `0001000000000000002a` | Successful sum of 42 |
+| 18446744073709551615 | `0000` | Successful absence on overflow |
+
+The [fixture reader](../test/execution/replay.c) uses fixed expected
+claims and checks a pin on the record in the file. In the
+[C interface](../src/execution/execution.h), supply an independently
+checked program and a trusted current claim to `xp_verify`. Keep all
+live objects disjoint and the inputs fixed. A matching header or
+record pin cannot authenticate the authority or establish freshness.
+The tests publish the inputs and coins. They provide no confidentiality.
+
+## Construction and remaining obligations
 
 1. Specify a small first-order machine and prove that its traces agree
    with evaluation. Encode initial and final states, opcode selection,

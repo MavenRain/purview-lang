@@ -38,7 +38,8 @@ commands](docs/COMMANDS.md) and finite implementation laws, with
 [bounded page and trace entries](docs/PAGE-TARGETS.md).
 [S9](docs/JS-TARGETS.md) implements the JS ES module for those same
 entries. [S10](docs/EVM-TARGETS.md) checks a stateless subset on
-the EVM. Execution proofs and authenticated stores remain open.
+the EVM. [S11](docs/EXECUTION.md) tests a proof of one scalar operation.
+General execution proofs and authenticated stores remain open.
 
 ## 2. Programs
 
@@ -678,6 +679,21 @@ lowering and certification. Prove that each emitted program implements
 the IR. [Execution proofs](docs/EXECUTION.md) bind that machine and
 its public statement independently of page authentication.
 
+**S11 execution relation.** For the fixed [addition](test/execution/addition.lang)
+bind the checked entry, its `Word` dependency, rules, IR, target digests,
+charges, request, authority, epoch, observed word, private input commitment
+and result. Require the trusted observation to match the public input.
+A witness opens the second word and supplies a trace of the fixed plan.
+The relation asks whether such an execution exists. Addition yields
+`some` with a word or `none` on overflow. Both have success status.
+Refusal before entry supplies no result. There is no completed error,
+program edit or view transition in this profile.
+
+The [experiment](docs/EXECUTION-ARGUMENT.md) has a fixed proof size
+and verifier bounds. It makes no change to `s8-v6`, target admission
+or program transactions. Keep the test reader separate from the
+compiler. O6 still requires arguments for the concrete protocol.
+
 ## 8. Host and target
 
 Use TinyCC and [PIN](PIN). The kit comes from lang-template
@@ -772,9 +788,13 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   dependent elimination, S5 free induction and S7 and S8 byte operations.
   Replay checks each new conversion under `s8-v6`. Mechanizing this
   correspondence and testing additional hosts remain open.
-- **O6, S11.** Supply parameters, constraints, target correspondence,
-  quantum soundness and a quantum privacy simulator. Check actual
-  EVM feasibility separately. No production protocol is established.
+- **O6, S11.** The [addition experiment](docs/EXECUTION-ARGUMENT.md)
+  fixes one checked IR, a public observation, a committed word, an
+  optional result and 128 rows. It tests the same complete frames on
+  Wasm, JS and EVM and studies a separate Cancun reader. The classical
+  word argument and single-view simulation rely on ideal models.
+  Quantum soundness and privacy of the concrete transform remain open.
+  No production protocol is established.
 - **O7, S12 and S13.** Build the tools, examples and measurements.
   No deployment, registry submission, charging or fundraising follows
   from the price decision.
@@ -795,7 +815,8 @@ roots, differences, complete range replacement and bounded byte IR v2
 and Wasm v1 (see [docs/ROOTS.md](docs/ROOTS.md) and
 [docs/BYTE-TARGETS.md](docs/BYTE-TARGETS.md)). S8 adds finite
 verification, completed commands, the finite D8 relation and
-bounded page IR v3 and Wasm. See
+bounded page IR v3 and Wasm. S9 adds JS ES modules and S10 adds the
+offline Cancun subset. S11 tests a bounded STARK with FRI. See
 [the slice order](docs/PLAN.md#11-slices) for dependencies.
 
 | Requirement | Basis | Check before claiming support | Slice |

@@ -1,5 +1,9 @@
 # EVM bytecode for checked entries
 
+The [S11 verifier study](EXECUTION-ARGUMENT.md#offline-cancun-study)
+uses a separate test caller. Its input exceeds the comparison caller's
+limit. None of the selectors or allowances below admits that reader.
+
 Wasm comes first and the JS ES module second. The third target uses
 legacy EVM bytecode with the Cancun rules in [PIN](../PIN). All commands
 here are local. They need no node service, account, wallet or network.

@@ -318,6 +318,10 @@ for reusable code. The seed includes only the Wasm kit.
 
 ## 8. Proof of execution (R6)
 
+S11 tests [one checked addition](EXECUTION-ARGUMENT.md). The concrete
+commitment and transcript still need a quantum soundness argument and
+a privacy proof under composition. Keep production admission closed.
+
 A proof of an execution and a proof about a page in design section 6
 answer different questions. For an execution, bind a checked definition
 hash, the IR semantics and program, the public input and output, and
@@ -417,7 +421,7 @@ paid listings and fundraising campaigns are separate decisions.
 | S8 | Implemented [verification](VERIFICATION.md), [completed transitions, page stability and finite correspondence](COMMANDS.md) and [page targets](PAGE-TARGETS.md). Actual wire, storage and Rust correspondence remain open. |
 | S9 | Implemented [JS ES modules](JS-TARGETS.md) for the scalar, row and page profiles. Compared the checked files and raw exports with the evaluator, IR and Wasm. |
 | S10 | [Compare stateless EVM bytecode](EVM-TARGETS.md) with the same cases. Check creation, gas, stack and caller bounds. Refuse unsupported selectors. |
-| S11 | Build and test the small-field STARK, off-chain verifier and execution constraints. Study EVM verifier feasibility. Report quantum soundness and privacy separately. |
+| S11 | Tested a [small-field STARK with FRI](EXECUTION.md) for one checked addition, an off-chain reader and a separate Cancun reader. The [soundness and privacy arguments](EXECUTION-ARGUMENT.md) leave concrete R6 open. |
 | S12 | Exercise the formatter, JSON checks, Skill, TinyCC MCP server and token comparison. |
 | S13 | Validate discovery and funding metadata, prepare listings and define how to measure use. |
 

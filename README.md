@@ -76,8 +76,10 @@ directed twisted cubes, separate Dedekind equality paths, `hcomp`,
 higher inductive types (`Coeq`, `Trunc`, `SetTrunc`) and a bounded
 scalar evaluator with R1 refusals.
 The S1 Wasm kit remains available separately via `make kit`
-as a comparison baseline. Authenticated publication, physical traversal
-and execution proofs remain future work.
+as a comparison baseline. Authenticated publication and physical
+traversal remain future work. S11 tests a [proof of checked addition](docs/EXECUTION-ARGUMENT.md)
+with a private operand. It has no production entry or established
+post-quantum security level.
 
 The goal is to reject every program that could cause a run-time error.
 The [plan](docs/PLAN.md) calls for a Wasm executable first, then a
@@ -96,6 +98,7 @@ lattice assumptions.
 | Compare scalar entries across the evaluator, IR and Wasm | `make check-target` | Check all inputs of `invert` and `presenceEntry` and all byte pairs for `byteEq` and `byteLe`. |
 | Compare JS with the evaluator, IR and Wasm | `make check-js` | Check the same 59 entries, host limits, byte encodings and failures. |
 | Compare EVM with those targets | `make check-evm` | Check Cancun stack, memory, gas and creation bounds. Compare complete replies with the local geth engine. |
+| Replay the addition experiment | `make check-execution` | Check [two public vectors](docs/EXECUTION.md#replay-the-public-vectors), one returning 42 and one overflowing. |
 | Compare against the S1 Wasm sample kit | `make kit` | Run the unchanged S1 differential suite under `build/kit/`. |
 | Check the independent finite models | [S1 probes](probe/CAPABILITY.md) | Compare directed graphs, Dedekind forms, histories and update replays. |
 | Compute roots, rebase or replace a complete range | `make check-s7` | Replace a prefix through `ab` and keep `b`. |
@@ -156,9 +159,11 @@ use the built-in machine. They need no network or external engine.
 the S2 kernel suite (210 CLI cases), the S3, S7 and S8 database CLI
 tests, the S4 library tests (58 CLI cases), the S5 tests, six database
 bundles, the three Wasm suites (`check-target`, `check-s7` and
-`check-s8`), `check-js`, `check-evm`, the isolated S1 kit and the dash check. Allow
-time for the database to check the edited sources again in independent
-stores.
+`check-s8`), `check-js`, `check-evm`, the isolated S1 kit, `check-execution`
+and the dash check. Allow time for the database to check the edited
+sources again in independent stores. The eight extra program checks,
+the S11 pinned engine comparison and the extended byte replay have
+[separate commands](docs/VALIDATION.md#s11-trial-gates).
 
 ### Try a checked update
 

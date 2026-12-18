@@ -21,6 +21,13 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
 
 ## What works
 
+- **S11 offline experiment.** [Checked addition](EXECUTION.md) has a
+  reference prover and a bounded reader for two public test vectors.
+  The comparison uses the same checked entry on Wasm, JS and EVM.
+  A separate Cancun test reads a proof. The compiler admits no proof
+  command. No result establishes who ran a program or authenticates a
+  page. See the [trial and limits](VALIDATION.md#s11-trial-gates).
+
 - **S10 offline EVM.** `evm` describes or writes one creation image.
   `check-evm` binds it to the checked entry. `run-evm` requires
   `--gas G` and meters private execution before delivering an answer.
@@ -205,7 +212,8 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   There is no arbitrary recursive HIT declaration or general
   productivity inference. Full `Hist` can be infinite. Finite views
   cannot justify a new key, root, rebase or commit decision.
-  Execution proofs (STARK/FRI) belong to S11, and formatter, JSON
+  S11 tests [STARK/FRI for addition](EXECUTION-ARGUMENT.md). R6 is
+  open for the concrete protocol. The formatter, JSON
   diagnostics, Skill and MCP tools belong to S12 and S13. Mechanized
   metatheory for global subject reduction, confluence and presheaf model
   soundness remains open. See [SPEC section 9](../SPEC.md#9-decisions-and-remaining-limits)
