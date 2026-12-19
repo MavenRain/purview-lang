@@ -18,7 +18,8 @@ WASM_OBJECTS = $(patsubst src/bytes/%.c,build/wasm/%.o,src/bytes/run.c src/bytes
 PAGE_OBJECTS = $(patsubst src/bytes/%.c,build/page-wasm/%.o,src/bytes/run.c src/bytes/export.c \
                src/bytes/hash.c src/bytes/tree.c $(PAGES))
 KERNEL = src/front/base.c src/front/lexer.c src/front/parser.c $(wildcard src/kernel/*.c) $(BYTES) $(PAGES)
-KH = $(wildcard src/kernel/*.h src/bytes/*.h) $(HEADERS)
+AGENT = $(wildcard src/agent/*.c)
+KH = $(wildcard src/kernel/*.h src/bytes/*.h src/agent/*.h) $(HEADERS)
 CORE = $(filter-out src/kernel/main.c,$(KERNEL))
 RECORDS = src/db/fr.c src/db/poseidon2.c src/db/record.c
 PROOFS = $(RECORDS) src/db/proof.c src/db/replay.c
@@ -330,8 +331,24 @@ build/prelude.c: kernel/prelude.lang gen/embed.c
 	mkdir -p build
 	$(TCC) -run gen/embed.c $< $@
 
-build/langc: $(KERNEL) $(KH) $(DATABASE) $(DBH) $(T1) $(T1H) $(T2) $(T2H) $(T3) build/prelude.c build/sqlite3.o Makefile
-	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(DATABASE) $(T1) $(T2) $(T3) build/prelude.c
+build/langc: $(KERNEL) $(AGENT) $(KH) $(DATABASE) $(DBH) $(T1) $(T1H) $(T2) $(T2H) $(T3) build/prelude.c build/sqlite3.o Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ build/sqlite3.o $(KERNEL) $(AGENT) $(DATABASE) $(T1) $(T2) $(T3) build/prelude.c
+
+.PHONY: check-agent
+check-agent: build/langc build/agent-surface build/agent-mcp build/agent-examples
+	build/agent-surface build/langc json
+	build/agent-surface build/langc fmt
+	build/agent-examples build/langc
+	build/agent-mcp build/langc
+
+build/agent-examples: test/agent/examples.c test/agent/driver.h build/sqlite3.o Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ $< build/sqlite3.o
+
+build/agent-mcp: test/agent/mcp.c test/agent/driver.h test/agent/pages.h test/s7/reference.c test/s7/checks.h build/sqlite3.o Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ $< test/s7/reference.c build/sqlite3.o
+
+build/agent-surface: test/agent/surface.c test/agent/driver.h build/sqlite3.o Makefile
+	$(TCC) $(CFLAGS) $(DBFLAGS) -o $@ $< build/sqlite3.o
 
 # No Wasmtime dependency in the compiler or the isolated kit.
 build/target-limits build/target-decoder: build/target-%: test/target/%.c $(IR_WASM) $(T1H) $(KH) $(DBH) src/kernel/machine.c Makefile
@@ -504,7 +521,7 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS)
 	$(TCC) $(CFLAGS) -o build/fronttool $(FRONT_TOOL)
 
 check-clang: build/domain.c build/prelude.c build/sqlite3.o build/bytes.inc build/pages.inc $(T2H)
-	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(KERNEL) $(DATABASE) build/prelude.c test/kernel/*.c test/db/*.c
+	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(KERNEL) $(AGENT) $(DATABASE) build/prelude.c test/kernel/*.c test/db/*.c test/agent/*.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) $(T1) $(T2) test/target/*.c test/s7/*.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_PAGES test/s8/*.c test/s7/compare.c
 	$(CC) $(CLANG_FLAGS) $(DBFLAGS) $(WASMTIME_CFLAGS) -DTEST_EVM $(T3) test/evm/*.c test/target/compare.c test/s7/compare.c
@@ -558,7 +575,7 @@ check-dashes:
 	if [ "$$status" -eq 0 ]; then echo "FAIL: an em-dash or en-dash is in the repository"; exit 1; \
 	elif [ "$$status" -ne 1 ]; then exit "$$status"; fi
 
-check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-js check-evm check-roots-db kit check-execution check-dashes
+check: check-clang check-kernel check-db check-s7-db-cli check-s8-db-cli check-views check-views-db check-cells check-cells-db check-target check-s7 check-s8 check-js check-evm check-roots-db kit check-execution check-dashes check-agent
 
 # S11 is an offline reference experiment. No execution-proof object
 # is linked into langc, the target launchers or the S1 kit.
@@ -639,7 +656,14 @@ $(SAN_TESTS): $(SAN_DIR)/%: test/db/%.c test/db/temp.h $(SAN_CORE) $(SAN_DB)
 
 check-sanitize: check-evm-pins $(SAN_TESTS) $(SAN_T1) build/views.lang $(VIEW_FILES) $(S5_FILES) $(S7_FILES) $(S8_FILES)
 	mkdir -p $(SAN_DIR)
-	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/langc src/kernel/main.c $(SAN_CORE) $(SAN_DB) $(SAN_T1)
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/langc src/kernel/main.c $(AGENT) $(SAN_CORE) $(SAN_DB) $(SAN_T1)
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/agent-surface test/agent/surface.c $(SAN_DIR)/sqlite3.o
+	$(SAN_DIR)/agent-surface $(SAN_DIR)/langc json
+	$(SAN_DIR)/agent-surface $(SAN_DIR)/langc fmt
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/agent-examples test/agent/examples.c $(SAN_DIR)/sqlite3.o
+	$(SAN_DIR)/agent-examples $(SAN_DIR)/langc
+	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/agent-mcp test/agent/mcp.c test/s7/reference.c $(SAN_DIR)/sqlite3.o
+	$(SAN_DIR)/agent-mcp $(SAN_DIR)/langc
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-decoder test/target/decoder.c $(IR_WASM) src/kernel/machine.c
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-limits test/target/limits.c $(IR_WASM) src/kernel/machine.c
 	$(SAN) $(DBFLAGS) -o $(SAN_DIR)/target-client test/target/client.c

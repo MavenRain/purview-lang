@@ -7,6 +7,13 @@ can the client delete? The [design](design/DESIGN.md) lets the client
 replace that certified prefix and keep the remaining keys until the
 next page arrives.
 
+**S12 local tools.** Try the [four lessons](SKILL.md). The
+[tool guide](docs/AGENT-TOOLS.md) covers checking, formatting and a
+local MCP client that checks exactly the prefix above. See the
+[fixed arithmetic comparison](docs/TOKEN-COMPARISON.md) for source
+and repair token counts. Run `make check-agent` to repeat the
+[source and page checks](docs/VALIDATION.md#s12-local-tools).
+
 **S10 offline EVM bytecode.** The third target checks scalar entries,
 SHA-256, Keccak-256, `collectItems` and `checkEnvelope` on Cancun.
 [Try the price example](docs/EVM-TARGETS.md#try-a-scalar) to inspect
@@ -91,6 +98,9 @@ lattice assumptions.
 
 | Task | Use | Example |
 |---|---|---|
+| Repair a source file | `build/langc check --json FILE` | Check `examples/skill/squares.lang`. Look for seven typed declarations and one discharged law. |
+| Review canonical source | `build/langc fmt FILE` | Print to stdout and review before saving. Input comments are discarded. Use `fmt --check FILE` for a silent check. |
+| Inspect in-memory definitions or a supplied finite page | `build/langc mcp` | Use [stdio](docs/AGENT-TOOLS.md#local-mcp-session) for a check, type and direct links, or exact certified coverage. Raw proofs are refused. |
 | Check cubical proofs, directed maps, HITs or total scalar entries | This checkout (`build/langc`) | Check `test/kernel/action.lang` or run `eval` on `test/kernel/entries.lang`. |
 | Edit checked definitions together | `build/langc --db PATH` | Update a price and replay every proof and index conversion that depends on it. |
 | Check view and patch laws | `make check-views` | Check both directions of commutation, prefix deletion and the equivalence of a normalized batch and the direct interpreter. |
@@ -159,8 +169,8 @@ use the built-in machine. They need no network or external engine.
 the S2 kernel suite (210 CLI cases), the S3, S7 and S8 database CLI
 tests, the S4 library tests (58 CLI cases), the S5 tests, six database
 bundles, the three Wasm suites (`check-target`, `check-s7` and
-`check-s8`), `check-js`, `check-evm`, the isolated S1 kit, `check-execution`
-and the dash check. Allow time for the database to check the edited
+`check-s8`), `check-js`, `check-evm`, the isolated S1 kit, `check-execution`,
+the dash check and `check-agent`. Allow time for the database to check the edited
 sources again in independent stores. The eight extra program checks,
 the S11 pinned engine comparison and the extended byte replay have
 [separate commands](docs/VALIDATION.md#s11-trial-gates).

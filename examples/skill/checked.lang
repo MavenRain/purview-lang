@@ -1,0 +1,3 @@
+def Word : Type 0 := Nat
+def plus : Word -> Word -> Option Word := fun x => fun y => checkedAdd x y
+def boundaries : Path (Prod (Option Word) (Option Word)) (pair (plus 19 23) (plus 18446744073709551615 1)) (pair (some 42) none) := refl

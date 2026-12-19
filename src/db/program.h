@@ -3,6 +3,8 @@
 
 #include "db/store.h"
 
+int checked_law(Kernel *k, N *head);
+
 enum { MAX_BINDINGS=512, MAX_NAME=63, MAX_FILE=1023, MAX_TX=64 };
 enum { MAX_CHAIN=MAX_BINDINGS*(MAX_NAME+4)+1 };
 enum { READY, RECORDS_WRITTEN, NAMES_WRITTEN, EVIDENCE_WRITTEN, EDGES_WRITTEN,

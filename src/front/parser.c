@@ -68,7 +68,7 @@ static int oom(Parser *p) {
 }
 
 static int fail_at(Parser *p, const Token *tok, const char *what) {
-  return diag_fail(p->diag, "PARSE_EXPECT", p->def, "%s:%d:%d: expected %s, found %s",
+  return diag_fail(diag_subject(p->diag,p->def,tok->line,tok->col), "PARSE_EXPECT", p->def, "%s:%d:%d: expected %s, found %s",
                    p->source, tok->line, tok->col, what, tok_kind_name(tok->kind));
 }
 
@@ -79,7 +79,7 @@ static int expect(Parser *p, TokKind kind, const char *what) {
 static int enter(Parser *p) {
   p->depth++;
   if (p->depth <= PARSE_MAX_DEPTH) return 1;
-  return diag_fail(p->diag, "PARSE_DEPTH", p->def, "%s:%d:%d: terms nest deeper than %d levels",
+  return diag_fail(diag_subject(p->diag,p->def,cur(p)->line,cur(p)->col), "PARSE_DEPTH", p->def, "%s:%d:%d: terms nest deeper than %d levels",
                    p->source, cur(p)->line, cur(p)->col, PARSE_MAX_DEPTH);
 }
 
@@ -520,6 +520,9 @@ int parse_source(Arena *arena, const char *source, Origin origin, const TokenLis
     items = grow(&p, items, count, &cap, sizeof *items);
     if (items == NULL || !parse_decl(&p, &items[count])) return 0;
     count++;
+#ifdef PURVIEW_KERNEL
+    if (origin==ORIGIN_PROGRAM) diag->parsed++;
+#endif
   }
   list->items = items;
   list->count = count;

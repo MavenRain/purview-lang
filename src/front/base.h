@@ -27,7 +27,33 @@ typedef struct {
   const char *code;
   char def[64];
   char msg[512];
+#ifdef PURVIEW_KERNEL
+  int line, col;
+  size_t parsed;
+  /* Parser and checker names live in the source arena. The fixed def
+     field remains the short label for the existing text diagnostic. */
+  const char *subject;
+#endif
 } Diag;
+
+/* Keep the coordinates separate from the bounded human message. */
+static inline Diag *diag_at(Diag *d,int line,int col) {
+#ifdef PURVIEW_KERNEL
+  if (!d->set) { d->line=line; d->col=col; }
+#else
+  (void)line;
+  (void)col;
+#endif
+  return d;
+}
+static inline Diag *diag_subject(Diag *d,const char *name,int line,int col) {
+#ifdef PURVIEW_KERNEL
+  if (!d->set) d->subject=name;
+#else
+  (void)name;
+#endif
+  return diag_at(d,line,col);
+}
 
 void diag_init(Diag *diag);
 /* Records the failure and returns 0, so a caller can write

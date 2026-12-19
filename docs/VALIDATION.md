@@ -1,5 +1,137 @@
 # Purview validation
 
+## S12 local tools
+
+Use the [pinned toolchain](../PIN) and a fresh export per full gate.
+Keep each temporary directory and database private. Put the sanitizer
+directory outside the checkout. The commands below use
+`python3 -P probe/guard.py --rss-mb 4096 --timeout S --` followed by
+the command. Check the guard verdict and child exit separately.
+
+The unmodified S11 checkout first passed `make check` in 3265.772 s
+with 281.5 / 273.9 MiB polled and child peaks. Its separate
+`make check-s8-programs` took 1884.155 s with peaks 205.4 / 204.8 MiB.
+The respective limits were 64800 and 43200 s. Both commands and
+guards exited 0. The new tests first exposed missing JSON, formatting,
+stdio and example support. Later checks exposed a shortened diagnostic
+name, a wrong declaration location and acceptance of invalid
+initialization metadata. The tests now require the full name, the
+actual location and a pending session after a bad notification.
+
+### Private trial
+
+Three fresh copies of the same source archive ran the main gates on
+2026-12-18 UTC. All commands and guards in the table reported exit 0.
+The engine and byte checks used the regular build after its vectors
+were available. The two prefix checks used separate local clients.
+These measurements belong to the trial. Subsequent edits changed
+only documentation, including one escaped newline example.
+
+| Trial command or client | Limit (s) | Wall (s) | Polled / child peak (MiB) |
+|---|---:|---:|---:|
+| `make check` | 64800 | 3971.630 | 320.2 / 258.8 |
+| `make check-s8-programs` | 43200 | 2773.511 | 196.8 / 196.2 |
+| `make check-sanitize SAN_DIR=PATH` | 64800 | 2572.406 | 729.2 / 713.8 |
+| `make check-execution-engine` | 14400 | 38.926 | 39.2 / 35.6 |
+| `make check-execution-bytes` | 14400 | 747.052 | 71.9 / 54.5 |
+| Native prefix sweep | 43200 | 1195.425 | 90.3 / 67.5 |
+| JS prefix replay | 21600 | 444.388 | 125.1 / 125.1 |
+
+Compared with the reviewed S11 checkout, the regular and sanitized
+logs added the agent sources and clients below. The private sanitizer
+path and four rename timings varied. Each rename still took 244 VM
+steps. The separate S8 program output matched byte for byte.
+
+* The twelve earlier CLI suites kept 304 accepts and 443 expected
+  refusals. The 31-file corpus kept 248 definitions and 3699 replays.
+  The isolated kit matched 813 cases. The 14 program rows kept 399
+  rebindings, 22889 update and 214208 verification comparisons with
+  two rejected edits per row and zero ordinary dependent rechecks.
+  Eight unedited proof databases matched the original files. Three
+  older private copies gave `DB_VERSION` and stayed byte-identical.
+* Wasm and JS ES modules matched 193465 answers across 59 modules.
+  The ordinary Cancun cases matched 144358 answers in 35 images.
+  The five client results, finite models, 49 earlier guide outputs
+  and 224 current image hashes agreed with S11. Both hashes at
+  lengths 0 through 8192 gave 16386 matching prefix replies. The
+  frame and digest controls failed at their respective checks.
+* Both compilers produced the same execution vectors as S11.
+  Nine proofs passed and 1532 mutations failed. C and Cancun agreed
+  on the honest rebuild and 33 altered cases. The pinned engine
+  repeated the six call results. Both originals passed the extended
+  replay and 312144 selected bit changes failed. The cleanup test
+  saw all 14 allocations cleared before release on both compilers.
+  With an extra random draw injected for each invalid length, the
+  zero-block assertion failed in all four controls.
+
+Historical S8 replay still requires its original inputs. Current
+images serve only the current comparisons. Deleted S10 evidence
+remains unavailable. The [execution study](EXECUTION-ARGUMENT.md)
+uses ideal assumptions. Concrete non-lattice post-quantum soundness,
+zero knowledge and privacy remain open. Production admission stays off.
+
+### Source, lessons and pages
+
+Run `make check-agent` from a fresh build. It is also in `make check`
+and runs with the sanitizer compiler in `make check-sanitize`. Use
+[the local tool guide](AGENT-TOOLS.md) for limits and failure codes.
+
+| Client | Processes | What was counted |
+|---|---:|---|
+| JSON and refusal handling | 47 | 3 successful and 17 refused JSON checks, plus checks of diagnostics, formatting and unchanged files |
+| Canonical source | 158 | 4 successful JSON checks, printing, reparsing, a second print, `--check`, evaluation and database comparisons |
+| Source lessons | 5 | Three [Skill](../SKILL.md) examples, including a path, an absent sum and the moving action |
+| Local MCP | 94 | 18 accepted and 76 refused test cases including a CLI usage case. This client also runs the fourth lesson. |
+
+These are separate client counts. A process can check more than one
+condition. An MCP process can read several frames. Do not add frame
+counts or these client totals to the twelve earlier CLI suites.
+
+The two stores gave identical `query details` rows after the header
+for all five names. This compared definition and type hashes and
+checked status. Both stores verified at generation 1. The roots
+differed because the snapshot includes source metadata.
+The printer discarded input comments and rendered inferred types as
+comments. An expanding type printed at level 15 and was refused at 16
+without a partial print. A 1 MiB source passed and one extra byte failed.
+The error cases included escaped paths, malformed UTF-8, early failures,
+long definition names, declaration positions, partial progress, a type
+repair, arithmetic evidence and outer paths over pairs.
+
+A separate C client checked 31 accepted kernel files, 91 exact source
+refusals and one argument refusal in 492 processes. The pre-S12 compiler
+failed the JSON check. The same client used 70 processes to compare
+14 assembled programs with their formatted versions. Per program it
+checked the counts, formatted, checked canonical form, reprinted and
+checked the counts again. Both sets totalled 6310 user declarations
+and 2224 discharged laws, counting shared definitions per program.
+
+The MCP client used SQLite to parse responses. It checked the handshake,
+tool schemas, type, callers, direct references, diagnostics, framing and
+refusals. The [prefix example](PAGE-TARGETS.md#a-prefix-you-can-run)
+checked both copies of the exact result. It kept the local values at
+`b` and `c` and resumed at `ab` followed by byte zero. A separate
+client checked recovery after invalid initialization metadata. Empty
+and 1024-byte deletion keys produced 1- and 1025-byte bounds. A
+1025-byte write key failed without a receiver.
+
+The finite tests distinguish range omission, change omission and
+deletion. They compare physical and logical accounts with an independent
+Keccak calculation and check a changed derived root. They accept 16
+rows and 8192 packet bytes at their respective limits, then refuse
+17 rows or 8193 bytes. They also reject a changed trusted root, a
+bad boundary, an invalid receiver and unsupported raw proofs. The
+[verification assumptions](VERIFICATION.md#assumptions-and-scope)
+still apply. These checks provide no production wire decoder.
+
+Run the [vocabulary comparison](TOKEN-COMPARISON.md) separately. On the
+fixed task all six executions returned 385. Correcting the common
+expectation from 384 to 385 took 16 tokens for the failed check and
+10 for the repair in each language. Source plus those two costs gave
+214 tokens for Purview, 144 for Python and 184 for Rust. The programs
+did not change. This used local tokenization only, with no inference
+or server.
+
 ## S11 trial gates
 
 Use separate fresh copies with the tools in [PIN](../PIN) and a private

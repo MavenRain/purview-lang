@@ -7,7 +7,12 @@
 void refuse(Kernel *k, const char *code, const char *why) {
   int line = k->site ? k->site->line : 1;
   int col = k->site ? k->site->col : 1;
-  diag_fail(&k->diag,code,k->name,"%s:%d:%d: %s",k->file,line,col,why);
+  /* A family declaration has neither a body nor a type term. */
+  if (!k->site && k->name && k->done<k->decls.count) {
+    const Decl *d=&k->decls.items[k->done];
+    if (d->name==k->name) { line=d->line; col=d->col; }
+  }
+  diag_fail(diag_subject(&k->diag,k->name,line,col),code,k->name,"%s:%d:%d: %s",k->file,line,col,why);
   longjmp(*k->abort,1);
 }
 

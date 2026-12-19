@@ -9,8 +9,9 @@
 #include "db/program.h"
 #include "target/command.h"
 #include "target/byte.h"
+#include "agent/agent.h"
 
-static int read_file(Kernel *k) {
+static int read_file(Kernel *k,char **source,size_t *length) {
   char *buf = allocate(k,SOURCE_MAX_BYTES+1);
   FILE *f = fopen(k->file,"rb");
   if (!f) return diag_fail(&k->diag,"IO",NULL,"cannot open %s",k->file);
@@ -18,12 +19,9 @@ static int read_file(Kernel *k) {
   int fail = ferror(f);
   if (fclose(f) || fail) return diag_fail(&k->diag,"IO",NULL,"cannot read %s",k->file);
   if (len > SOURCE_MAX_BYTES) return diag_fail(&k->diag,"IO_SIZE",NULL,"file exceeds 1 MiB");
-  TokenList tokens;
-  const char *prelude = "kernel/prelude.lang";
-  return lex_source(&k->arena,prelude,(const char *)domain_source,domain_source_len,&tokens,&k->diag) &&
-         parse_source(&k->arena,prelude,ORIGIN_DOMAIN,&tokens,&k->decls,&k->diag) &&
-         lex_source(&k->arena,k->file,buf,len,&tokens,&k->diag) &&
-         parse_source(&k->arena,k->file,ORIGIN_PROGRAM,&tokens,&k->decls,&k->diag);
+  *source=buf;
+  *length=len;
+  return parse_program(k,buf,len);
 }
 
 static size_t select_entry(Kernel *k, const char *name) {
@@ -49,13 +47,14 @@ static int is_target_command(const char *cmd) {
 }
 
 static int is_kernel_command(const char *cmd) {
-  return !strcmp(cmd,"check") || !strcmp(cmd,"evidence") ||
+  return !strcmp(cmd,"check") || !strcmp(cmd,"fmt") || !strcmp(cmd,"evidence") ||
          !strcmp(cmd,"certify") || !strcmp(cmd,"eval") || !strcmp(cmd,"eval-hex");
 }
 
 static int usage(void) {
-  fputs("usage: langc check FILE | evidence FILE NAME | certify FILE NAME | eval FILE NAME [ARG ...] | "
+  fputs("usage: langc check [--json] FILE | fmt [--check] FILE | evidence FILE NAME | certify FILE NAME | eval FILE NAME [ARG ...] | "
         "eval-hex FILE NAME 0xHEX\n"
+        "       langc mcp\n"
         "       langc ir|build|js|evm FILE NAME [-o NEW] | abi FILE NAME\n"
         "       langc check-wasm|check-js|check-evm FILE NAME ARTIFACT\n"
         "       langc run-ir|run-wasm|run-js FILE NAME ARTIFACT 0xHEX [--limits STEPS FRAMES STACK BYTES]\n"
@@ -63,25 +62,30 @@ static int usage(void) {
   return 2;
 }
 
-static int run(Kernel *k, int argc, char **argv) {
+static int run(Kernel *k, int argc, char **argv,int json) {
   jmp_buf failure;
   k->abort = &failure;
   if (setjmp(failure)) return 1;
-  k->file = argv[2];
+  int fmt=!strcmp(argv[1],"fmt"), compare=fmt && !strcmp(argv[2],"--check");
+  if (fmt && argc!=3+compare) return usage();
+  k->file = argv[2+compare];
   if (!strcmp(argv[1],"check") && argc != 3)
     refuse(k,"REFUSE_ARGS","check expects one file");
   if (!strcmp(argv[1],"evidence")) {
     if (argc < 4) refuse(k,"REFUSE_ARGS","missing entry name");
     if (argc > 4) refuse(k,"REFUSE_ARGS","evidence expects one entry name");
   }
-  if (strcmp(argv[1],"check") && argc < 4)
+  if (!fmt && strcmp(argv[1],"check") && argc < 4)
     refuse(k,"REFUSE_ARGS","missing entry name");
-  if (!read_file(k)) return !strncmp(k->diag.code,"IO",2) ? 2 : 1;
+  char *source=NULL;
+  size_t length=0;
+  if (!read_file(k,&source,&length)) return !strncmp(k->diag.code,"IO",2) ? 2 : 1;
   program(k);
   k->name = NULL;
   k->site = NULL;
+  if (fmt) return format_program(k,source,length,compare);
   if (!strcmp(argv[1],"check")) {
-    puts("ok");
+    if (!json) puts("ok");
     return 0;
   }
   if (!strcmp(argv[1],"evidence")) {
@@ -98,6 +102,7 @@ static int run(Kernel *k, int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+  if (argc==2 && !strcmp(argv[1],"mcp")) return serve_mcp();
   if (argc>=2 && (!strcmp(argv[1],"--db") || !strcmp(argv[1],"--tx") ||
       !strcmp(argv[1],"add") || !strcmp(argv[1],"update") ||
       !strcmp(argv[1],"rename") || !strcmp(argv[1],"query") ||
@@ -108,9 +113,23 @@ int main(int argc, char **argv) {
   Kernel k = {0};
   k.fuel = 4000000;
   arena_init(&k.arena,(size_t)256 << 20);
-  int status = run(&k,argc,argv);
-  if (!status && (fflush(stdout) || ferror(stdout))) status = 2;
-  if (k.diag.set) diag_print(&k.diag,stderr);
+  int json=!strcmp(argv[1],"check") && !strcmp(argv[2],"--json");
+  int status;
+  if (json) {
+    const char *path=argc>3 ? argv[3] : "";
+    if (argc!=4) {
+      diag_fail(&k.diag,"USAGE",NULL,"check --json expects one file");
+      status=2;
+    } else {
+      char *check[]={argv[0],argv[1],argv[3],NULL};
+      status=run(&k,3,check,1);
+    }
+    status=check_report(&k,path,status,stdout);
+  } else {
+    status=run(&k,argc,argv,0);
+    if (k.diag.set) diag_print(&k.diag,stderr);
+  }
+  if (fflush(stdout) || ferror(stdout)) status = 2;
   arena_release(&k.arena);
   return status;
 }

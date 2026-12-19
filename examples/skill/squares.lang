@@ -1,0 +1,7 @@
+def firstTwo : Nat := natAdd (natMul 1 1 fits) (natMul 2 2 fits) fits
+def nextTwo : Nat := natAdd (natMul 3 3 fits) (natMul 4 4 fits) fits
+def middle : Nat := natAdd (natMul 5 5 fits) (natMul 6 6 fits) fits
+def anotherTwo : Nat := natAdd (natMul 7 7 fits) (natMul 8 8 fits) fits
+def lastTwo : Nat := natAdd (natMul 9 9 fits) (natMul 10 10 fits) fits
+def total : Nat := natAdd (natAdd firstTwo nextTwo fits) (natAdd middle (natAdd anotherTwo lastTwo fits) fits) fits
+def answerLaw : Path Nat total 385 := refl

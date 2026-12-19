@@ -21,6 +21,15 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
 
 ## What works
 
+- **S12 local tools.** [Check and format](AGENT-TOOLS.md) source,
+  inspect a definition and its direct links, or check a supplied
+  range or change page on stdio. The [Skill](../SKILL.md) has four
+  lessons in `make check-agent`. The [comparison](TOKEN-COMPARISON.md)
+  uses one fixed input and repairs an incorrect expected answer.
+  The page fixture assumes binding and correct reconstruction. It
+  refuses raw proofs and makes no production admission decision.
+  See [the S12 checks](VALIDATION.md#s12-local-tools) for the separate
+  source, client and program counts.
 - **S11 offline experiment.** [Checked addition](EXECUTION.md) has a
   reference prover and a bounded reader for two public test vectors.
   The comparison uses the same checked entry on Wasm, JS and EVM.
@@ -213,8 +222,8 @@ The S1 sample kit remains available unchanged under `build/kit/build/langc`
   productivity inference. Full `Hist` can be infinite. Finite views
   cannot justify a new key, root, rebase or commit decision.
   S11 tests [STARK/FRI for addition](EXECUTION-ARGUMENT.md). R6 is
-  open for the concrete protocol. The formatter, JSON
-  diagnostics, Skill and MCP tools belong to S12 and S13. Mechanized
+  open for the concrete protocol. Discovery and funding fixtures
+  remain for S13. Mechanized
   metatheory for global subject reduction, confluence and presheaf model
   soundness remains open. See [SPEC section 9](../SPEC.md#9-decisions-and-remaining-limits)
   and [validation](VALIDATION.md).

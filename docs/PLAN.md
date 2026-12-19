@@ -355,9 +355,11 @@ ships no prover or verifier.
 
 ## 9. Agent surface and adoption (R9)
 
-At S1 the [README table](../README.md#when-to-use-purview-lang)
-and [agent guide](../AGENTS.md) describe what runs. The following
-work belongs to later slices.
+The [README table](../README.md#when-to-use-purview-lang) and
+[agent guide](../AGENTS.md) describe what runs. S12 exercises the
+first four rows locally with [checked examples](../SKILL.md),
+[bounded stdio calls](AGENT-TOOLS.md) and a [token comparison](TOKEN-COMPARISON.md).
+The remaining rows belong to S13 or require separate authorization.
 
 | Need | Deliverable and check |
 |---|---|
@@ -369,8 +371,10 @@ work belongs to later slices.
 | Fund | Add `.github/FUNDING.yml` and `funding.json`. For a project site prepare `llms.txt` and, where useful, `.well-known/ai-donate.json`. Explain where funds go and whether agent payments are welcome. |
 | Charge per use | Model a price of USD 0.01 per page and coverage call in the HTTP 402 fixture. Check the price and receipt with synthetic data only. |
 
-Proposed tool contract for S12 and S13. Accept a trusted mode and
-root, claim, request bounds, proof data and a finite receiver.
+The S12 page tool implements the finite part of this contract.
+See [the validation results](VALIDATION.md#s12-local-tools).
+Accept a trusted mode and root, claim, request bounds, proof data
+and a finite receiver.
 Validate the size profile and supported verification interface first.
 Return either a typed refusal or the exact certified interval, checked
 rows, continuation and receiver after replacing **only** that interval.
@@ -422,7 +426,7 @@ paid listings and fundraising campaigns are separate decisions.
 | S9 | Implemented [JS ES modules](JS-TARGETS.md) for the scalar, row and page profiles. Compared the checked files and raw exports with the evaluator, IR and Wasm. |
 | S10 | [Compare stateless EVM bytecode](EVM-TARGETS.md) with the same cases. Check creation, gas, stack and caller bounds. Refuse unsupported selectors. |
 | S11 | Tested a [small-field STARK with FRI](EXECUTION.md) for one checked addition, an off-chain reader and a separate Cancun reader. The [soundness and privacy arguments](EXECUTION-ARGUMENT.md) leave concrete R6 open. |
-| S12 | Exercise the formatter, JSON checks, Skill, TinyCC MCP server and token comparison. |
+| S12 | Tested [formatting, JSON and the TinyCC MCP server](AGENT-TOOLS.md), four Skill lessons and the [offline comparison](TOKEN-COMPARISON.md). |
 | S13 | Validate discovery and funding metadata, prepare listings and define how to measure use. |
 
 ## 12. S1 decisions

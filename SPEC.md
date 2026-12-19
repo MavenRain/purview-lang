@@ -795,7 +795,16 @@ The [plan](docs/PLAN.md#12-s1-decisions) records the consequences.
   word argument and single-view simulation rely on ideal models.
   Quantum soundness and privacy of the concrete transform remain open.
   No production protocol is established.
-- **O7, S12 and S13.** Build the tools, examples and measurements.
+- **O7, S12 and S13.** For R9 the [S12 tools](docs/AGENT-TOOLS.md)
+  work locally. Formatting must preserve parsed declarations and
+  inferred versus declared types, pass rechecking and be idempotent.
+  A machine check counts parsed and typed user declarations and
+  discharged outer laws through the first failure. The TinyCC stdio
+  server checks sources, reports direct links and applies the S8
+  verifier to finite pages. Only verified coverage permits replacing
+  local answers. Unsupported proof formats fail. See the
+  [examples](SKILL.md) and [fixed task](docs/TOKEN-COMPARISON.md).
+  Discovery and funding fixtures remain for S13.
   No deployment, registry submission, charging or fundraising follows
   from the price decision.
 

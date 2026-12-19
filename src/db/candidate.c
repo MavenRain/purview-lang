@@ -168,6 +168,13 @@ void check_obligations(Session *s, Binding *v, Judgement j) {
              result && result->tag==BIT ? "expected flagYes, observed flagNo" :
              "expected flagYes, observed a non-boolean or neutral result");
   }
+  if (checked_law(k,type)) stats->proofs++;
+  else if (v->flags&PROOF)
+    refuse(k,"DB_PROOF","expected a Path or arithmetic proof, observed another type");
+}
+
+/* Follow the checked telescope under its own dimension assumptions. */
+int checked_law(Kernel *k,N *type) {
   Context saved=k->ctx;
   k->computing++;
   while (type->tag==PI) {
@@ -195,9 +202,7 @@ void check_obligations(Session *s, Binding *v, Judgement j) {
   }
   k->computing--;
   k->ctx=saved;
-  if (type->tag==PATH || type->tag==FIT_ADD || type->tag==FIT_MUL) stats->proofs++;
-  else if (v->flags&PROOF)
-    refuse(k,"DB_PROOF","expected a Path or arithmetic proof, observed another type");
+  return type->tag==PATH || type->tag==FIT_ADD || type->tag==FIT_MUL;
 }
 
 static void build_one(Session *s, int i) {

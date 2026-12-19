@@ -1,4 +1,12 @@
-# Working on purview-lang at S11
+# Working on purview-lang at S12
+
+Start with the [Skill](SKILL.md) and the [local tool guide](docs/AGENT-TOOLS.md).
+Use this language for checked definitions, laws and bounded entries.
+Use errand-lang for file and process automation. Start a behavior change
+with a failing law or refusal. Record the input, expected result and
+observed failure. Implement it and rerun the same checks.
+See [S12 validation](docs/VALIDATION.md#s12-local-tools) for the
+separate suites, comparison method and limits.
 
 The [execution experiment](docs/EXECUTION.md) uses test entry points
 only. Keep the prover separate from the standalone reader. Run
@@ -18,7 +26,7 @@ entries. S10 adds [offline EVM bytecode](docs/EVM-TARGETS.md) for
 scalars, both hashes, the collector and the envelope. Keep Wasm
 first, JS second and EVM third.
 TinyCC builds the compiler
-with `src/kernel/`, `src/bytes/`, `src/db/` and `kernel/prelude.lang`.
+with `src/kernel/`, `src/bytes/`, `src/db/`, `src/agent/` and `kernel/prelude.lang`.
 Both byte modules need the pinned Wasm tools in [PIN](PIN). The S1 sample kit
 remains isolated under `build/kit/build/langc` (`make kit`). Use the
 [README table](README.md#when-to-use-purview-lang) to decide when this
@@ -33,6 +41,11 @@ compiler on your search path may belong to a different language. See
 
 | Command | Expected result |
 |---|---|
+| `build/langc check --json FILE` | One purview-check-v1 record on stdout. Read parsed, typed, laws_discharged and the first diagnostic even on refusal. |
+| `build/langc fmt FILE` | Checked canonical source on stdout. Input comments are dropped. Review a separate file before replacing the original. |
+| `build/langc fmt --check FILE` | Silent success or FMT_DIFF for checked but noncanonical source. |
+| `build/langc mcp` | Bounded stdio session for check, inspect and page. Supply a trusted mode, root, request, receiver and finite S8 witness. No raw proofs. |
+| `make check-agent` | Check JSON, formatting, all four lessons and the local MCP client. Run the [offline token comparison](docs/TOKEN-COMPARISON.md) separately. |
 | `make build` | Check the pinned SQLite sources with `gzip` and `shasum`, build and digest-check `build/bytes.wasm` and `build/pages.wasm` with pinned Clang and `wasm-ld`, embed the prelude and byte libraries, and build `build/langc`. |
 | `build/langc check test/kernel/action.lang` | The checker verifies D3 `actionComputes` and `d3Computes` and prints `ok`. |
 | `build/langc evidence test/kernel/support.lang tagged` | Prints the in-memory S3 conversion dependency summary for `tagged`. |
@@ -79,7 +92,7 @@ compiler on your search path may belong to a different language. See
 | `make check-execution-bytes` | Run the separate extended replay with one bit changed at each proof byte in turn. |
 | `make check-sanitize SAN_DIR=PATH` | Run the kernel, library, database and target suites under Clang ASan and UBSan, including SQLite. Choose a fresh temporary directory outside the repo. |
 | `make kit` | Runs the unchanged S1 kit gate under `build/kit/` (813 differential cases). |
-| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-s8-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-s8`, `check-js`, `check-evm`, `check-roots-db`, `kit`, `check-execution` and `check-dashes`. Run before handoff. |
+| `make check` | Runs `check-clang`, `check-kernel`, `check-db`, `check-s7-db-cli`, `check-s8-db-cli`, `check-views`, `check-views-db`, `check-cells`, `check-cells-db`, `check-target`, `check-s7`, `check-s8`, `check-js`, `check-evm`, `check-roots-db`, `kit`, `check-execution`, `check-dashes` and `check-agent`. Run before handoff. |
 
 Use [the S6 caller contract](docs/TARGETS.md#certificate-and-caller-obligations),
 [S7 byte contract](docs/BYTE-TARGETS.md) and [S8 page contract](docs/PAGE-TARGETS.md)
@@ -150,7 +163,6 @@ The following work belongs to later slices in [the plan](docs/PLAN.md).
 | Slice | Planned work |
 |---|---|
 | S11 open | Quantum soundness and privacy of the concrete execution protocol. |
-| S12 | `langc fmt`, `langc check --json`, a Skill, `langc mcp` and token comparisons. |
 | S13 | Discovery, funding metadata and synthetic USD 0.01 page-check fixtures. |
 
 Support [MavenRain on GitHub Sponsors](https://github.com/sponsors/MavenRain).
